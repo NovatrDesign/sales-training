@@ -1,0 +1,351 @@
+import "server-only";
+import { and, asc, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { db, schema as s } from "@/db";
+import { elapsedWorkingDays, istYmd } from "@/lib/time";
+
+/* PRD 8.4: who needs attention */
+const BEHIND_POINTS = 10;
+const BEHIND_DAYS = 2;
+const INACTIVE_DAYS = 4;
+const HOUR = 3_600_000;
+
+export type Attention = "retraining" | "behind" | "inactive";
+
+export type EnrolmentRow = {
+  enrolmentId: string;
+  userId: string;
+  name: string;
+  departmentId: string | null;
+  lastActiveAt: Date | null;
+  status: (typeof s.enrolments.$inferSelect)["status"];
+  joinedAt: Date;
+  batchId: string;
+  batchName: string;
+  batchStart: string;
+  started: boolean;
+  programName: string;
+  percent: number;
+  expected: number;
+  plannedDays: number;
+  elapsedDays: number;
+  daysBehind: number;
+  attention: Attention | null;
+  issue: string | null;
+};
+
+const name = (u: { firstName: string; lastName: string }) => `${u.firstName} ${u.lastName}`.trim();
+
+/**
+ * Progress for many enrolments at once. Completion rules match the trainee view
+ * (src/server/learning.ts): assignments count once reviewed, assessments once attempted,
+ * Q&A once attended, everything else once marked complete. Required items are the basis
+ * when a program has any.
+ */
+export async function enrolmentRows(where: { batchIds?: string[]; all?: boolean }, now = new Date()): Promise<EnrolmentRow[]> {
+  if (!where.all && !where.batchIds?.length) return [];
+  const rows = await db
+    .select({ e: s.enrolments, u: s.users, b: s.batches, p: s.programs, v: s.programVersions })
+    .from(s.enrolments)
+    .innerJoin(s.users, eq(s.users.id, s.enrolments.userId))
+    .innerJoin(s.batches, eq(s.batches.id, s.enrolments.batchId))
+    .innerJoin(s.programVersions, eq(s.programVersions.id, s.batches.programVersionId))
+    .innerJoin(s.programs, eq(s.programs.id, s.programVersions.programId))
+    .where(and(where.all ? undefined : inArray(s.enrolments.batchId, where.batchIds!), eq(s.users.role, "trainee")));
+  if (!rows.length) return [];
+
+  const versionIds = [...new Set(rows.map((r) => r.v.id))];
+  const enrolmentIds = rows.map((r) => r.e.id);
+  const dayRows = await db.query.days.findMany({ where: inArray(s.days.versionId, versionIds), orderBy: asc(s.days.order) });
+  const acts = dayRows.length ? await db.query.activities.findMany({ where: inArray(s.activities.dayId, dayRows.map((d) => d.id)) }) : [];
+  const [progress, reviewed, attempts, attend] = await Promise.all([
+    db
+      .select({ e: s.activityProgress.enrolmentId, a: s.activityProgress.activityId })
+      .from(s.activityProgress)
+      .where(and(inArray(s.activityProgress.enrolmentId, enrolmentIds), eq(s.activityProgress.status, "completed"))),
+    db
+      .select({ e: s.submissions.enrolmentId, a: s.submissions.activityId })
+      .from(s.submissions)
+      .where(and(inArray(s.submissions.enrolmentId, enrolmentIds), eq(s.submissions.status, "reviewed"))),
+    db
+      .select({ e: s.assessmentAttempts.enrolmentId, a: s.assessmentAttempts.activityId })
+      .from(s.assessmentAttempts)
+      .where(and(inArray(s.assessmentAttempts.enrolmentId, enrolmentIds), isNotNull(s.assessmentAttempts.submittedAt))),
+    db.select({ e: s.attendance.enrolmentId, a: s.attendance.activityId }).from(s.attendance).where(inArray(s.attendance.enrolmentId, enrolmentIds)),
+  ]);
+  const key = (e: string, a: string) => `${e}:${a}`;
+  const doneProgress = new Set(progress.map((r) => key(r.e, r.a)));
+  const doneReviewed = new Set(reviewed.map((r) => key(r.e, r.a)));
+  const doneAttempt = new Set(attempts.map((r) => key(r.e, r.a)));
+  const doneAttend = new Set(attend.map((r) => key(r.e, r.a)));
+  const isDone = (e: string, a: typeof s.activities.$inferSelect) => {
+    const k = key(e, a.id);
+    if (a.type === "assignment") return doneReviewed.has(k);
+    if (a.type === "assessment") return doneAttempt.has(k);
+    if (a.type === "qa") return doneAttend.has(k);
+    return doneProgress.has(k);
+  };
+
+  // per version: ordered days, each with its basis items
+  const byVersion = new Map<string, { dayActs: (typeof s.activities.$inferSelect)[][]; basis: (typeof s.activities.$inferSelect)[] }>();
+  for (const vid of versionIds) {
+    const vDays = dayRows.filter((d) => d.versionId === vid);
+    const vActs = acts.filter((a) => vDays.some((d) => d.id === a.dayId));
+    const req = vActs.filter((a) => a.required);
+    const basis = req.length ? req : vActs;
+    const basisIds = new Set(basis.map((a) => a.id));
+    byVersion.set(vid, { dayActs: vDays.map((d) => vActs.filter((a) => a.dayId === d.id && basisIds.has(a.id))), basis });
+  }
+
+  const today = istYmd(now);
+  return rows.map(({ e, u, b, p, v }) => {
+    const { dayActs, basis } = byVersion.get(v.id)!;
+    const plannedDays = Math.max(1, dayActs.length || p.lengthDays);
+    const started = b.startDate <= today;
+    const elapsedDays = p.freeAccess ? plannedDays : elapsedWorkingDays(b.startDate, plannedDays, now);
+    const doneCount = basis.filter((a) => isDone(e.id, a)).length;
+    const percent = basis.length ? Math.round((doneCount / basis.length) * 100) : 0;
+    const expected = Math.round((elapsedDays / plannedDays) * 100);
+    // leading run of finished days; today's day is still in progress, so it doesn't count against them
+    let daysDone = 0;
+    for (const items of dayActs) {
+      if (items.every((a) => isDone(e.id, a))) daysDone++;
+      else break;
+    }
+    const daysBehind = Math.max(0, elapsedDays - 1 - daysDone);
+    const running = started && e.status !== "completed";
+    const idleDays = u.lastActiveAt ? Math.floor((now.getTime() - u.lastActiveAt.getTime()) / (24 * HOUR)) : null;
+
+    let attention: Attention | null = null;
+    let issue: string | null = null;
+    if (e.status === "retraining") {
+      attention = "retraining";
+      issue = "On a retraining plan";
+    } else if (running && (idleDays == null ? elapsedDays >= INACTIVE_DAYS : idleDays >= INACTIVE_DAYS)) {
+      // checked before "behind": not signing in is usually the cause, and the fix is a nudge
+      attention = "inactive";
+      issue = idleDays == null ? "Hasn't signed in yet" : `No sign-in for ${idleDays} days`;
+    } else if (running && !p.freeAccess && (expected - percent > BEHIND_POINTS || daysBehind >= BEHIND_DAYS)) {
+      attention = "behind";
+      issue = daysBehind >= BEHIND_DAYS ? `${daysBehind} days behind` : `${expected - percent} points under expected`;
+    }
+
+    return {
+      enrolmentId: e.id,
+      userId: u.id,
+      name: name(u),
+      departmentId: u.departmentId,
+      lastActiveAt: u.lastActiveAt,
+      status: e.status,
+      joinedAt: e.joinedAt,
+      batchId: b.id,
+      batchName: b.name,
+      batchStart: b.startDate,
+      started,
+      programName: p.name,
+      percent,
+      expected,
+      plannedDays,
+      elapsedDays,
+      daysBehind,
+      attention,
+      issue,
+    };
+  });
+}
+
+const avg = (xs: number[]) => (xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : null);
+
+/* ───────────────────────── Trainer ───────────────────────── */
+
+export async function trainerBatches(userId: string) {
+  return db
+    .select({ id: s.batches.id, name: s.batches.name, startDate: s.batches.startDate, departmentId: s.batches.departmentId, programName: s.programs.name })
+    .from(s.batchTrainers)
+    .innerJoin(s.batches, eq(s.batches.id, s.batchTrainers.batchId))
+    .innerJoin(s.programVersions, eq(s.programVersions.id, s.batches.programVersionId))
+    .innerJoin(s.programs, eq(s.programs.id, s.programVersions.programId))
+    .where(eq(s.batchTrainers.userId, userId))
+    .orderBy(asc(s.batches.startDate));
+}
+
+export async function openQueryCount(ownerId: string) {
+  const [r] = await db.select({ n: sql<number>`count(*)::int` }).from(s.queries).where(and(eq(s.queries.ownerId, ownerId), eq(s.queries.status, "open")));
+  return r?.n ?? 0;
+}
+
+export async function trainerDashboard(userId: string, batchFilter: string | null, now = new Date()) {
+  const batches = await trainerBatches(userId);
+  const today = istYmd(now);
+  const scoped = batchFilter ? batches.filter((b) => b.id === batchFilter) : batches;
+  const rows = await enrolmentRows({ batchIds: scoped.map((b) => b.id) }, now);
+
+  // a batch is active once it has started and still has someone working through it
+  const activeBatchIds = new Set(
+    scoped.filter((b) => b.startDate <= today && rows.some((r) => r.batchId === b.id && r.status !== "completed")).map((b) => b.id),
+  );
+  const active = rows.filter((r) => activeBatchIds.has(r.batchId) && r.status !== "completed");
+
+  const batchIds = scoped.map((b) => b.id);
+  const enrolmentIds = rows.map((r) => r.enrolmentId);
+  const [pending, openQ] = await Promise.all([
+    enrolmentIds.length
+      ? db
+          .select({ id: s.submissions.id, submittedAt: s.submissions.submittedAt, title: s.activities.title, enrolmentId: s.submissions.enrolmentId })
+          .from(s.submissions)
+          .innerJoin(s.activities, eq(s.activities.id, s.submissions.activityId))
+          .where(and(inArray(s.submissions.enrolmentId, enrolmentIds), inArray(s.submissions.status, ["submitted", "under_review"])))
+          .orderBy(asc(s.submissions.submittedAt))
+      : [],
+    db
+      .select({ id: s.queries.id, createdAt: s.queries.createdAt })
+      .from(s.queries)
+      .where(and(eq(s.queries.ownerId, userId), eq(s.queries.status, "open")))
+      .orderBy(asc(s.queries.createdAt)),
+  ]);
+  const byEnrolment = new Map(rows.map((r) => [r.enrolmentId, r]));
+  const overdueReviews = pending.filter((p) => p.submittedAt && now.getTime() - p.submittedAt.getTime() > 48 * HOUR).length;
+
+  const batchCards = scoped
+    .filter((b) => activeBatchIds.has(b.id))
+    .map((b) => {
+      const rs = active.filter((r) => r.batchId === b.id);
+      const first = rs[0];
+      return {
+        id: b.id,
+        name: b.name,
+        programName: b.programName,
+        trainees: rs.length,
+        percent: avg(rs.map((r) => r.percent)) ?? 0,
+        expected: first?.expected ?? 0,
+        day: first ? Math.max(1, first.elapsedDays) : 1,
+        plannedDays: first?.plannedDays ?? 0,
+      };
+    });
+
+  const order: Record<Attention, number> = { retraining: 0, inactive: 1, behind: 2 };
+  const attention = active.filter((r) => r.attention).sort((a, b) => order[a.attention!] - order[b.attention!] || a.name.localeCompare(b.name));
+
+  // new joinees: anyone joining an upcoming batch, or who joined a running one in the last 7 days
+  const joinees = rows
+    .filter((r) => !r.started || now.getTime() - r.joinedAt.getTime() < 7 * 24 * HOUR)
+    .sort((a, b) => (a.started === b.started ? b.joinedAt.getTime() - a.joinedAt.getTime() : a.started ? -1 : 1))
+    .slice(0, 5);
+
+  return {
+    batches,
+    scoped,
+    activeBatchCount: activeBatchIds.size,
+    activeTrainees: active.length,
+    avgProgress: avg(active.map((r) => r.percent)),
+    avgExpected: avg(active.map((r) => r.expected)),
+    pendingCount: pending.length,
+    overdueReviews,
+    openQueries: openQ.length,
+    oldestQueryAt: openQ[0]?.createdAt ?? null,
+    batchCards,
+    attention,
+    waiting: pending
+      .slice(-3)
+      .reverse()
+      .map((p) => ({ id: p.id, title: p.title, submittedAt: p.submittedAt, trainee: byEnrolment.get(p.enrolmentId)?.name ?? "Trainee" })),
+    joinees,
+    batchIds,
+  };
+}
+
+/* ───────────────────────── Admin ───────────────────────── */
+
+export async function adminDashboard(now = new Date()) {
+  const [rows, departments, programs, openQ, events] = await Promise.all([
+    enrolmentRows({ all: true }, now),
+    db.query.departments.findMany({ orderBy: asc(s.departments.name) }),
+    db.query.programs.findMany({ orderBy: desc(s.programs.updatedAt) }),
+    db.select({ createdAt: s.queries.createdAt }).from(s.queries).where(eq(s.queries.status, "open")),
+    db
+      .select({ ev: s.auditEvents, actorFirst: s.users.firstName, actorLast: s.users.lastName })
+      .from(s.auditEvents)
+      .leftJoin(s.users, eq(s.users.id, s.auditEvents.actorId))
+      .orderBy(desc(s.auditEvents.createdAt))
+      .limit(6),
+  ]);
+  const trainers = programs.length
+    ? await db
+        .select({ programId: s.programTrainers.programId, first: s.users.firstName, last: s.users.lastName })
+        .from(s.programTrainers)
+        .innerJoin(s.users, eq(s.users.id, s.programTrainers.userId))
+        .where(inArray(s.programTrainers.programId, programs.map((p) => p.id)))
+    : [];
+
+  const active = rows.filter((r) => r.started && r.status !== "completed");
+  const learners = new Set(active.map((r) => r.userId));
+  const live = programs.filter((p) => p.status === "live");
+  const deptName = new Map(departments.map((d) => [d.id, d.name]));
+
+  const deptRows = departments.map((d) => {
+    const rs = active.filter((r) => r.departmentId === d.id);
+    return {
+      id: d.id,
+      name: d.name,
+      learners: new Set(rs.map((r) => r.userId)).size,
+      programs: live.filter((p) => p.audienceDepartmentIds == null || p.audienceDepartmentIds.includes(d.id)).length,
+      completion: avg(rs.map((r) => r.percent)),
+      atRisk: new Set(rs.filter((r) => r.attention).map((r) => r.userId)).size,
+    };
+  });
+
+  return {
+    activeLearners: learners.size,
+    departmentsWithLearners: new Set(active.map((r) => r.departmentId).filter(Boolean)).size,
+    livePrograms: live.length,
+    allEmployeePrograms: live.filter((p) => p.audienceDepartmentIds == null).length,
+    avgCompletion: avg(active.map((r) => r.percent)),
+    avgExpected: avg(active.map((r) => r.expected)),
+    openQueries: openQ.length,
+    oldOpenQueries: openQ.filter((q) => now.getTime() - q.createdAt.getTime() > 48 * HOUR).length,
+    departments: deptRows,
+    activity: events.map(({ ev, actorFirst, actorLast }) => ({
+      id: ev.id,
+      actor: actorFirst ? `${actorFirst} ${actorLast ?? ""}`.trim() : "System",
+      action: ev.action,
+      targetType: ev.targetType,
+      reason: ev.reason,
+      createdAt: ev.createdAt,
+    })),
+    programs: programs.slice(0, 6).map((p) => ({
+      id: p.id,
+      name: p.name,
+      status: p.status,
+      audience:
+        p.audienceDepartmentIds == null
+          ? "All employees"
+          : p.audienceDepartmentIds.map((id) => deptName.get(id) ?? "Unknown").join(", ") || "No audience yet",
+      trainer: trainers.filter((t) => t.programId === p.id).map((t) => `${t.first} ${t.last}`.trim()).join(", ") || "Unassigned",
+    })),
+  };
+}
+
+/** "program.publish" → "published a program" — readable audit lines for the dashboard. */
+export function describeAudit(action: string, targetType: string): string {
+  const verbs: Record<string, string> = {
+    publish: "published",
+    create: "created",
+    update: "updated",
+    archive: "archived",
+    unpublish: "unpublished",
+    delete: "deleted",
+    invite: "invited",
+    deactivate: "deactivated",
+    sign_in: "signed in",
+    sign_out: "signed out",
+    password_set: "set a password",
+    password_reset: "reset a password",
+    routed_to_admins: "routed a query to admins",
+    import: "imported",
+    override: "overrode",
+  };
+  const [, verb = action] = action.split(".");
+  const v = verbs[verb] ?? verb.replace(/_/g, " ");
+  if (["sign_in", "sign_out", "password_set", "password_reset", "routed_to_admins"].includes(verb)) return v;
+  const article = /^[aeio]/i.test(targetType) ? "an" : "a";
+  return `${v} ${article} ${targetType.replace(/_/g, " ")}`;
+}

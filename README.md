@@ -3,7 +3,8 @@
 The internal training platform for Novatr sales hires: trainees, trainers and the L&D team.
 This repository holds **Phase 1**: the app shell, the design system, sign-in, and the full
 trainee loop (dashboard, Training Studio, every item type, assessments and queries). The
-trainer and admin portals are placeholders until Phase 2.
+trainer and admin portals have their full menus, a live dashboard each and a read-only audit
+log; the other menu pages are placeholders until Phase 2.
 
 Built from `Developer_Design_Handoff.md` and `PRD_v2_Final_Screens.md`. The Figma file is the
 visual source of truth.
@@ -44,8 +45,9 @@ development; the seed script refuses to run when `NODE_ENV=production`.
 | `test.trainee@novatr.com` | Batch A of the Foundation Program, on Day 03, with progress, reviewed work and queries |
 | `test.newjoiner@novatr.com` | Enrolled in a batch that hasn't started (the countdown screen) |
 | `test.unassigned@novatr.com` | Signed in but not enrolled in anything |
-| `test.trainer@novatr.com` | Trainer portal placeholder (blue theme) |
-| `test.admin@novatr.com` | Admin portal placeholder (orange theme) |
+| `test.ontrack@…`, `test.behind@…`, `test.inactive@…`, `test.retraining@…`, `test.joinedtoday@…`, `test.deptb@…` | Extra trainees so the staff dashboards show every "needs attention" state |
+| `test.trainer@novatr.com` | Trainer dashboard (blue theme): batch progress, needs attention, review queue, new joinees |
+| `test.admin@novatr.com` | Admin dashboard (orange theme): departments, programs, recent activity, CSV report |
 
 `npm run db:reset` drops everything, migrates and reseeds. The sample batch always starts two
 working days before today, so Day 03 is always "today".
@@ -143,5 +145,8 @@ Other rules implemented from the PRD:
   @2x export for sharper high-DPI screens.
 - **Performance** page shows headline numbers only; the full breakdown is Phase 2.
 - **Profile** is read-only; editing and notification preferences are Phase 2.
-- **Trainer and admin portals** are placeholders: review, marking, attendance, the program
-  builder, batches, users, the unassigned query queue and reports are Phase 2.
+- **Trainer and admin portals**: the dashboards and audit log work; review, marking, attendance,
+  the program builder, batches, trainees, users, the unassigned query queue and reports are
+  Phase 2 placeholder pages. The dashboards show "on pace / N points under expected" instead
+  of Figma's "+8% this week", because progress history isn't stored yet. The quick tour and
+  the admin period switcher are not built.

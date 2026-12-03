@@ -1,16 +1,45 @@
+import { eq } from "drizzle-orm";
 import { AppShell } from "@/components/shell/app-shell";
+import { ScopeChip } from "@/components/shell/scope-chip";
 import type { SerializableNav } from "@/components/shell/sidebar";
+import { db, schema as s } from "@/db";
 import { requireUser } from "@/server/session";
+import { openQueryCount, trainerBatches } from "@/server/staff";
 
-/** Phase 2 placeholder: the Trainer portal shell in its own theme, so routing and sign-in can be tested end to end. */
 export default async function Layout({ children }: { children: React.ReactNode }) {
   const user = await requireUser("trainer");
+  const [batches, openQueries, dept] = await Promise.all([
+    trainerBatches(user.id),
+    openQueryCount(user.id),
+    user.departmentId ? db.query.departments.findFirst({ where: eq(s.departments.id, user.departmentId) }) : null,
+  ]);
   const nav: SerializableNav = [
-    { items: [{ label: "Home", href: "/train", icon: "home", exact: true }] },
-    { label: "Account", items: [{ label: "Profile", href: "/train/profile", icon: "user" }] },
+    {
+      items: [
+        { label: "Dashboard", href: "/train", icon: "home", exact: true },
+        { label: "Reports", href: "/train/reports", icon: "reports" },
+      ],
+    },
+    {
+      label: "People",
+      items: [
+        { label: "Batches", href: "/train/batches", icon: "batches" },
+        { label: "Trainees", href: "/train/trainees", icon: "users" },
+      ],
+    },
+    { label: "Content", items: [{ label: "Programs", href: "/train/programs", icon: "programs" }] },
+    { label: "Help", items: [{ label: "Queries", href: "/train/queries", icon: "message", badge: openQueries || undefined }] },
+    {
+      label: "Account",
+      items: [
+        { label: "Trainer profile", href: "/train/profile", icon: "user" },
+        { label: "Settings", href: "/train/settings", icon: "settings" },
+      ],
+    },
   ];
+  const scope = [dept?.name, `${batches.length} ${batches.length === 1 ? "batch" : "batches"}`].filter(Boolean).join(" · ");
   return (
-    <AppShell portal="trainer" user={user} nav={nav} scope={null}>
+    <AppShell portal="trainer" user={user} nav={nav} scope={<ScopeChip role="Trainer" label={scope} />}>
       {children}
     </AppShell>
   );

@@ -7,12 +7,15 @@
  *   test.trainee@novatr.com     trainee, batch running (today is Day 03)
  *   test.newjoiner@novatr.com   trainee, batch starts in the future (Before program starts)
  *   test.unassigned@novatr.com  trainee with no department or batch (No access)
+ *   test.ontrack / behind / inactive / retraining / joinedtoday / deptb @novatr.com
+ *                               extra trainees so the trainer and admin dashboards show every state
  *   test.trainer@novatr.com     trainer
  *   test.admin@novatr.com       admin
  */
 import "dotenv/config";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
+import { eq } from "drizzle-orm";
 import { assertSafeTarget } from "./guard";
 import bcrypt from "bcryptjs";
 import * as s from "./schema";
@@ -235,8 +238,8 @@ await db.insert(s.batchTrainers).values({ batchId: batch3!.id, userId: trainer!.
 const [enr, enr2] = await db
   .insert(s.enrolments)
   .values([
-    { userId: trainee!.id, batchId: batch!.id },
-    { userId: trainee!.id, batchId: batch2!.id },
+    { userId: trainee!.id, batchId: batch!.id, joinedAt: new Date(Date.now() - 10 * 86_400_000) },
+    { userId: trainee!.id, batchId: batch2!.id, joinedAt: new Date(Date.now() - 10 * 86_400_000) },
   ])
   .returning();
 await db.insert(s.enrolments).values({ userId: newJoiner!.id, batchId: batch3!.id });
@@ -321,6 +324,66 @@ const [q2] = await db
   .values({ enrolmentId: enr!.id, activityId: byTitle("Sample lecture E").id, title: "Sample open question", body: "Another placeholder question.", status: "open", ownerId: trainer!.id, createdAt: new Date(Date.now() - 3 * 3_600_000) })
   .returning();
 await db.insert(s.queryMessages).values({ queryId: q2!.id, authorId: trainee!.id, body: "Another placeholder question.", createdAt: new Date(Date.now() - 3 * 3_600_000) });
+
+/* ── more sample trainees, so the trainer and admin dashboards show every state ── */
+const [deptB] = await db.insert(s.departments).values({ name: "[Sample] Department B" }).returning();
+await db.insert(s.departments).values({ name: "[Sample] Department C" });
+const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000);
+const hoursAgo = (n: number) => new Date(Date.now() - n * 3_600_000);
+const [onTrack, behind, inactive, retraining, joinedToday, deptBTrainee] = await db
+  .insert(s.users)
+  .values([
+    mkUser("test.ontrack@novatr.com", "Test", "Ontrack", "trainee", { lastActiveAt: hoursAgo(2) }),
+    mkUser("test.behind@novatr.com", "Test", "Behind", "trainee", { lastActiveAt: hoursAgo(20) }),
+    mkUser("test.inactive@novatr.com", "Test", "Inactive", "trainee", { lastActiveAt: daysAgo(6) }),
+    mkUser("test.retraining@novatr.com", "Test", "Retraining", "trainee", { lastActiveAt: hoursAgo(5) }),
+    mkUser("test.joinedtoday@novatr.com", "Test", "Joinedtoday", "trainee", { lastActiveAt: hoursAgo(1) }),
+    mkUser("test.deptb@novatr.com", "Test", "Deptb", "trainee", { departmentId: deptB!.id, teamId: null, lastActiveAt: hoursAgo(30) }),
+  ])
+  .returning();
+await db.update(s.users).set({ lastActiveAt: hoursAgo(1) }).where(eq(s.users.id, trainee!.id));
+const [eOn, eBehind, eInactive, eRetraining] = await db
+  .insert(s.enrolments)
+  .values([
+    { userId: onTrack!.id, batchId: batch!.id, joinedAt: daysAgo(10) },
+    { userId: behind!.id, batchId: batch!.id, joinedAt: daysAgo(10) },
+    { userId: inactive!.id, batchId: batch!.id, joinedAt: daysAgo(10) },
+    { userId: retraining!.id, batchId: batch!.id, status: "retraining", joinedAt: daysAgo(10) },
+    { userId: joinedToday!.id, batchId: batch!.id },
+  ])
+  .returning();
+const [eDeptB] = await db.insert(s.enrolments).values({ userId: deptBTrainee!.id, batchId: batch2!.id, joinedAt: daysAgo(12) }).returning();
+const dayOneTwo = ["Sample lecture A", "Sample lecture B", "Sample tool check A", "Sample lecture C", "Sample slides A", "Sample lecture D", "Sample lecture E"];
+const completeFor = (enrolmentId: string, titles: string[]) =>
+  titles.map((t) => ({ enrolmentId, activityId: byTitle(t).id, status: "completed" as const, percent: 100, completedAt: daysAgo(1) }));
+await db.insert(s.activityProgress).values([
+  ...completeFor(eOn!.id, dayOneTwo),
+  ...completeFor(eBehind!.id, ["Sample lecture A"]),
+  ...completeFor(eInactive!.id, dayOneTwo.slice(0, 4)),
+  ...completeFor(eRetraining!.id, dayOneTwo.slice(0, 5)),
+  ...p2acts.map((a) => ({ enrolmentId: eDeptB!.id, activityId: a.id, status: "completed" as const, percent: 100, completedAt: daysAgo(3) })),
+]);
+await db.insert(s.submissions).values([
+  { enrolmentId: eOn!.id, activityId: byTitle("Sample assignment B").id, status: "submitted", link: "https://docs.google.com/document/d/sample-2", submittedAt: hoursAgo(5) },
+  { enrolmentId: eInactive!.id, activityId: byTitle("Sample assignment A").id, status: "submitted", link: "https://docs.google.com/document/d/sample-3", submittedAt: hoursAgo(60) },
+]);
+const [q3] = await db
+  .insert(s.queries)
+  .values({ enrolmentId: eInactive!.id, activityId: byTitle("Sample lecture B").id, title: "Sample question left waiting", body: "Placeholder question that has waited over two days.", status: "open", ownerId: trainer!.id, createdAt: hoursAgo(52) })
+  .returning();
+await db.insert(s.queryMessages).values({ queryId: q3!.id, authorId: inactive!.id, body: "Placeholder question that has waited over two days.", createdAt: hoursAgo(52) });
+
+const [program3] = await db
+  .insert(s.programs)
+  .values({ name: "[Sample] Advanced Program", description: "Placeholder draft program.", audienceDepartmentIds: [deptB!.id], ownerId: admin!.id, lengthDays: 3, status: "draft" })
+  .returning();
+await db.insert(s.programTrainers).values({ programId: program3!.id, userId: trainer!.id });
+
+await db.insert(s.auditEvents).values([
+  { actorId: admin!.id, action: "user.invite", targetType: "user", targetId: joinedToday!.id, reason: "Sample invite", createdAt: hoursAgo(3) },
+  { actorId: admin!.id, action: "program.create", targetType: "program", targetId: program3!.id, reason: "Sample draft", createdAt: hoursAgo(26) },
+  { actorId: admin!.id, action: "enrolment.update", targetType: "enrolment", targetId: eRetraining!.id, after: { status: "retraining" }, reason: "Sample retraining plan", createdAt: daysAgo(2) },
+]);
 
 /* ── notifications ── */
 await db.insert(s.notifications).values([

@@ -1,16 +1,36 @@
 import { AppShell } from "@/components/shell/app-shell";
+import { ScopeChip } from "@/components/shell/scope-chip";
 import type { SerializableNav } from "@/components/shell/sidebar";
 import { requireUser } from "@/server/session";
 
-/** Phase 2 placeholder: the Admin portal shell in its own theme, so routing and sign-in can be tested end to end. */
 export default async function Layout({ children }: { children: React.ReactNode }) {
   const user = await requireUser("admin");
   const nav: SerializableNav = [
-    { items: [{ label: "Home", href: "/admin", icon: "home", exact: true }] },
+    {
+      items: [
+        { label: "Dashboard", href: "/admin", icon: "home", exact: true },
+        { label: "Reports", href: "/admin/reports", icon: "reports" },
+      ],
+    },
+    {
+      label: "Organisation",
+      items: [
+        { label: "Departments", href: "/admin/departments", icon: "departments" },
+        { label: "Users and roles", href: "/admin/users", icon: "roles" },
+      ],
+    },
+    { label: "Content", items: [{ label: "Programs", href: "/admin/programs", icon: "programs" }] },
+    {
+      label: "Governance",
+      items: [
+        { label: "Audit log", href: "/admin/audit", icon: "audit" },
+        { label: "Settings", href: "/admin/settings", icon: "settings" },
+      ],
+    },
     { label: "Account", items: [{ label: "Profile", href: "/admin/profile", icon: "user" }] },
   ];
   return (
-    <AppShell portal="admin" user={user} nav={nav} scope={null}>
+    <AppShell portal="admin" user={user} nav={nav} scope={<ScopeChip role="Admin" label="All departments" />}>
       {children}
     </AppShell>
   );
