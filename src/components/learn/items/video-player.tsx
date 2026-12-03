@@ -1,0 +1,203 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { PlayCircle } from "lucide-react";
+import { formatClock } from "@/lib/time";
+import { saveVideoProgress } from "@/server/actions/learn";
+import { useToast } from "@/components/ui/toast";
+
+type Provider = "youtube" | "jwplayer";
+type Props = {
+  activityId: string;
+  provider: Provider;
+  mediaId: string;
+  startAt: number;
+  initialPercent: number;
+  durationHint: number | null;
+  completed: boolean;
+  completionPercent: number;
+  onCompleted?: () => void;
+};
+
+/* Minimal typings for the two player APIs we use. */
+type YTPlayer = { getCurrentTime(): number; getDuration(): number; seekTo(s: number, allow: boolean): void; destroy(): void };
+type JWPlayer = { getPosition(): number; getDuration(): number; seek(s: number): void; remove(): void; on(e: string, cb: () => void): void };
+declare global {
+  interface Window {
+    YT?: { Player: new (el: HTMLElement, opts: unknown) => YTPlayer; PlayerState: { PAUSED: number; ENDED: number; PLAYING: number } };
+    onYouTubeIframeAPIReady?: () => void;
+    jwplayer?: (el: HTMLElement) => { setup(o: unknown): JWPlayer };
+  }
+}
+
+function loadScript(src: string) {
+  return new Promise<void>((resolve, reject) => {
+    if (document.querySelector(`script[src="${src}"]`)) return resolve();
+    const el = document.createElement("script");
+    el.src = src;
+    el.async = true;
+    el.onload = () => resolve();
+    el.onerror = () => reject(new Error("Couldn't load the video player."));
+    document.head.appendChild(el);
+  });
+}
+
+const QUEUE_KEY = "lms:video-progress-queue";
+type Pending = { activityId: string; pos: number; furthest: number; dur: number };
+
+function queue(p: Pending) {
+  try {
+    const all = JSON.parse(localStorage.getItem(QUEUE_KEY) ?? "{}") as Record<string, Pending>;
+    all[p.activityId] = p;
+    localStorage.setItem(QUEUE_KEY, JSON.stringify(all));
+  } catch {}
+}
+
+/**
+ * VideoPlayer (Handoff §4.3, §8). Saves position every 10 s and on pause or leave; marks complete
+ * at the configured watch percent. Seeking ahead does not count as watching: the furthest point
+ * only advances during normal playback. Offline progress is queued and sent on reconnect.
+ */
+export function VideoPlayer({ activityId, provider, mediaId, startAt, initialPercent, durationHint, completed, completionPercent, onCompleted }: Props) {
+  const host = useRef<HTMLDivElement>(null);
+  const api = useRef<{ time: () => number; duration: () => number; seek: (s: number) => void } | null>(null);
+  const furthest = useRef(((initialPercent || 0) / 100) * (durationHint ?? 0));
+  const last = useRef(startAt);
+  const lastSent = useRef({ pos: -1, furthest: -1 });
+  const done = useRef(completed);
+  const [error, setError] = useState<string | null>(null);
+  const [resume, setResume] = useState(startAt > 5 && !completed ? startAt : 0);
+  const { toast } = useToast();
+
+  const send = useCallback(async () => {
+    const a = api.current;
+    if (!a) return;
+    const pos = a.time();
+    const dur = a.duration() || durationHint || 0;
+    if (!dur) return;
+    if (Math.abs(pos - lastSent.current.pos) < 1 && furthest.current === lastSent.current.furthest) return;
+    lastSent.current = { pos, furthest: furthest.current };
+    const p = { activityId, pos, furthest: furthest.current, dur };
+    if (!navigator.onLine) return queue(p);
+    try {
+      const r = await saveVideoProgress(activityId, pos, furthest.current, dur);
+      if (r.completed && !done.current) {
+        done.current = true;
+        toast({ tone: "success", message: "Lecture complete. Your progress is updated." });
+        onCompleted?.();
+      }
+    } catch {
+      queue(p);
+    }
+  }, [activityId, durationHint, onCompleted, toast]);
+
+  // Flush anything queued while offline.
+  useEffect(() => {
+    const flush = async () => {
+      try {
+        const all = JSON.parse(localStorage.getItem(QUEUE_KEY) ?? "{}") as Record<string, Pending>;
+        for (const p of Object.values(all)) await saveVideoProgress(p.activityId, p.pos, p.furthest, p.dur).catch(() => {});
+        localStorage.removeItem(QUEUE_KEY);
+      } catch {}
+    };
+    void flush();
+    window.addEventListener("online", flush);
+    return () => window.removeEventListener("online", flush);
+  }, []);
+
+  useEffect(() => {
+    let destroyed = false;
+    let cleanup = () => {};
+    const el = document.createElement("div");
+    host.current?.appendChild(el);
+
+    (async () => {
+      try {
+        if (provider === "youtube") {
+          await loadScript("https://www.youtube.com/iframe_api");
+          await new Promise<void>((r) => (window.YT?.Player ? r() : (window.onYouTubeIframeAPIReady = () => r())));
+          if (destroyed) return;
+          const yt = new window.YT!.Player(el, {
+            videoId: mediaId,
+            width: "100%",
+            height: "100%",
+            playerVars: { start: Math.floor(startAt), rel: 0, modestbranding: 1, cc_load_policy: 0, playsinline: 1 },
+            events: {
+              onStateChange: (e: { data: number }) => {
+                if (e.data === window.YT!.PlayerState.PAUSED || e.data === window.YT!.PlayerState.ENDED) void send();
+              },
+            },
+          });
+          api.current = { time: () => yt.getCurrentTime?.() ?? 0, duration: () => yt.getDuration?.() ?? 0, seek: (s) => yt.seekTo(s, true) };
+          cleanup = () => yt.destroy?.();
+        } else {
+          const lib = process.env.NEXT_PUBLIC_JWPLAYER_LIBRARY;
+          if (!lib) throw new Error("JW Player is not configured yet.");
+          await loadScript(`https://cdn.jwplayer.com/libraries/${lib}.js`);
+          if (destroyed) return;
+          const jw = window.jwplayer!(el).setup({ playlist: `https://cdn.jwplayer.com/v2/media/${mediaId}`, width: "100%", aspectratio: "16:9", playbackRateControls: true });
+          jw.on("ready", () => startAt && jw.seek(startAt));
+          jw.on("pause", () => void send());
+          jw.on("complete", () => void send());
+          api.current = { time: () => jw.getPosition(), duration: () => jw.getDuration(), seek: (s) => jw.seek(s) };
+          cleanup = () => jw.remove();
+        }
+      } catch (e) {
+        setError((e as Error).message);
+      }
+    })();
+
+    // Track the furthest point reached by normal playback (ignore seeks).
+    const tick = setInterval(() => {
+      const a = api.current;
+      if (!a) return;
+      const t = a.time();
+      const delta = t - last.current;
+      if (delta > 0 && delta < 3 && t > furthest.current) furthest.current = t;
+      last.current = t;
+    }, 1000);
+    const save = setInterval(() => void send(), 10_000);
+    const onHide = () => document.visibilityState === "hidden" && void send();
+    document.addEventListener("visibilitychange", onHide);
+    window.addEventListener("pagehide", onHide);
+
+    return () => {
+      destroyed = true;
+      void send();
+      clearInterval(tick);
+      clearInterval(save);
+      document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("pagehide", onHide);
+      cleanup();
+      el.remove();
+    };
+  }, [provider, mediaId, startAt, send]);
+
+  return (
+    <div className="overflow-hidden rounded-xl bg-[#0c111d]">
+      <div className="relative aspect-video w-full [&_iframe]:absolute [&_iframe]:inset-0 [&_iframe]:size-full" ref={host}>
+        {error && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-6 text-center text-white">
+            <PlayCircle className="size-8 opacity-60" aria-hidden />
+            <p className="text-body-strong font-semibold">This video can&apos;t play right now</p>
+            <p className="text-caption text-white/70">{error} Try again later or raise a query.</p>
+          </div>
+        )}
+      </div>
+      {resume > 0 && (
+        <div className="flex items-center justify-between gap-3 bg-brand-950 px-4 py-2.5 text-body text-white">
+          <span>You stopped at {formatClock(resume)}.</span>
+          <span className="flex gap-3">
+            <button type="button" className="font-semibold underline-offset-2 hover:underline" onClick={() => { api.current?.seek(resume); setResume(0); }}>
+              Resume at {formatClock(resume)}
+            </button>
+            <button type="button" className="text-white/70 hover:text-white" onClick={() => { api.current?.seek(0); setResume(0); }}>
+              Start over
+            </button>
+          </span>
+        </div>
+      )}
+      <span className="sr-only">Completes at {completionPercent}% watched</span>
+    </div>
+  );
+}

@@ -1,0 +1,494 @@
+/**
+ * Novatr Learn data model (PRD v2 §9).
+ *
+ * Three layers:
+ *  - structure (versioned): programs › program_versions › days › activities
+ *  - enrolment: batches › enrolments
+ *  - records: activity_progress, submissions, assessment_attempts, attendance, queries …
+ *
+ * Week and Topic are optional levels in the PRD; they are stored as nullable
+ * columns (days.week_number, activities.topic) rather than separate tables.
+ * Nothing references Sales directly: department is data.
+ * Records are never hard-deleted: users are deactivated, programs archived.
+ */
+import {
+  pgTable,
+  pgEnum,
+  uuid,
+  text,
+  integer,
+  boolean,
+  timestamp,
+  jsonb,
+  date,
+  primaryKey,
+  uniqueIndex,
+  index,
+} from "drizzle-orm/pg-core";
+
+export const roleEnum = pgEnum("role", ["trainee", "trainer", "admin"]);
+export const userStatusEnum = pgEnum("user_status", ["invited", "active", "deactivated"]);
+export const programStatusEnum = pgEnum("program_status", ["draft", "live", "unpublished", "archived"]);
+export const activityTypeEnum = pgEnum("activity_type", [
+  "lecture",
+  "reading",
+  "assignment",
+  "assessment",
+  "qa",
+  "activity",
+  "floor",
+]);
+export const progressStatusEnum = pgEnum("progress_status", ["not_started", "in_progress", "completed"]);
+export const submissionStatusEnum = pgEnum("submission_status", [
+  "draft",
+  "submitted",
+  "under_review",
+  "reviewed",
+  "needs_resubmission",
+]);
+export const enrolmentStatusEnum = pgEnum("enrolment_status", [
+  "on_track",
+  "behind",
+  "retraining",
+  "inactive",
+  "completed",
+]);
+export const queryStatusEnum = pgEnum("query_status", ["open", "answered", "resolved", "reassigned"]);
+export const tokenPurposeEnum = pgEnum("token_purpose", ["reset", "invite"]);
+
+const timestamps = {
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+};
+
+/* ───────────────────────── Organisation and people ───────────────────────── */
+
+export const departments = pgTable("departments", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  headUserId: uuid("head_user_id"),
+  ...timestamps,
+});
+
+export const teams = pgTable("teams", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  departmentId: uuid("department_id").notNull().references(() => departments.id),
+  name: text("name").notNull(),
+  ...timestamps,
+});
+
+export const users = pgTable(
+  "users",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    email: text("email").notNull(),
+    /** null for Google-only users */
+    passwordHash: text("password_hash"),
+    firstName: text("first_name").notNull(),
+    lastName: text("last_name").notNull().default(""),
+    photoUrl: text("photo_url"),
+    phone: text("phone"),
+    location: text("location"),
+    bio: text("bio"),
+    jobTitle: text("job_title"),
+    role: roleEnum("role").notNull().default("trainee"),
+    status: userStatusEnum("status").notNull().default("invited"),
+    departmentId: uuid("department_id").references(() => departments.id),
+    teamId: uuid("team_id").references(() => teams.id),
+    managerId: uuid("manager_id"),
+    lastActiveAt: timestamp("last_active_at", { withTimezone: true }),
+    // sign-in lockout (PRD 8.1: 5 failures lock sign-in for 15 minutes)
+    failedSignIns: integer("failed_sign_ins").notNull().default(0),
+    lockedUntil: timestamp("locked_until", { withTimezone: true }),
+    // first-run
+    welcomeSeenAt: timestamp("welcome_seen_at", { withTimezone: true }),
+    tourDoneAt: timestamp("tour_done_at", { withTimezone: true }),
+    // trainer availability (PRD 6.5, 8.5)
+    takingQueries: boolean("taking_queries").notNull().default(true),
+    outOfOfficeUntil: date("out_of_office_until"),
+    replyWithinHours: integer("reply_within_hours").notNull().default(24),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("users_email_idx").on(t.email)],
+);
+
+export const authTokens = pgTable(
+  "auth_tokens",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").notNull().references(() => users.id),
+    purpose: tokenPurposeEnum("purpose").notNull(),
+    /** sha256 of the token; the raw token only ever lives in the email link */
+    tokenHash: text("token_hash").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("auth_tokens_hash_idx").on(t.tokenHash)],
+);
+
+export const rolePermissions = pgTable(
+  "role_permissions",
+  {
+    role: roleEnum("role").notNull(),
+    permissionKey: text("permission_key").notNull(),
+    enabled: boolean("enabled").notNull(),
+    locked: boolean("locked").notNull().default(false),
+  },
+  (t) => [primaryKey({ columns: [t.role, t.permissionKey] })],
+);
+
+/* ───────────────────────── Structure (versioned) ───────────────────────── */
+
+export const programs = pgTable("programs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  description: text("description"),
+  /** null = all employees; otherwise department ids */
+  audienceDepartmentIds: jsonb("audience_department_ids").$type<string[] | null>(),
+  ownerId: uuid("owner_id").references(() => users.id),
+  passMark: integer("pass_mark").notNull().default(70),
+  lengthDays: integer("length_days").notNull(),
+  freeAccess: boolean("free_access").notNull().default(false),
+  status: programStatusEnum("status").notNull().default("draft"),
+  ...timestamps,
+});
+
+export const programTrainers = pgTable(
+  "program_trainers",
+  {
+    programId: uuid("program_id").notNull().references(() => programs.id),
+    userId: uuid("user_id").notNull().references(() => users.id),
+  },
+  (t) => [primaryKey({ columns: [t.programId, t.userId] })],
+);
+
+export const programVersions = pgTable("program_versions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  programId: uuid("program_id").notNull().references(() => programs.id),
+  versionNo: integer("version_no").notNull(),
+  status: programStatusEnum("status").notNull().default("draft"),
+  changeNote: text("change_note"),
+  publishedBy: uuid("published_by").references(() => users.id),
+  publishedAt: timestamp("published_at", { withTimezone: true }),
+  ...timestamps,
+});
+
+export const days = pgTable(
+  "days",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    versionId: uuid("version_id").notNull().references(() => programVersions.id),
+    order: integer("order").notNull(),
+    title: text("title").notNull(),
+    /** optional Week level */
+    weekNumber: integer("week_number"),
+    weekTitle: text("week_title"),
+  },
+  (t) => [index("days_version_idx").on(t.versionId)],
+);
+
+export type ActivityConfig = {
+  /** reading: "pdf" | "slides" | "reading" */
+  format?: "pdf" | "slides" | "reading";
+  fileUrl?: string;
+  pages?: number;
+  outline?: { title: string; page: number }[];
+  /** assignment */
+  steps?: string[];
+  maxPoints?: number;
+  allowResubmission?: boolean;
+  /** assessment */
+  assessmentKind?: "quiz" | "assessment";
+  timeLimitMinutes?: number;
+  attempts?: number;
+  shuffle?: boolean;
+  showAnswers?: boolean;
+  /** tool testing */
+  toolUrl?: string;
+  toolName?: string;
+  confirmLabel?: string;
+  /** qa / in-person */
+  startsAt?: string; // ISO
+  durationMinutes?: number;
+  room?: string;
+  /** lecture */
+  allowMarkComplete?: boolean;
+};
+
+export const activities = pgTable(
+  "activities",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    dayId: uuid("day_id").notNull().references(() => days.id),
+    order: integer("order").notNull(),
+    type: activityTypeEnum("type").notNull(),
+    /** per-type running index shown as "Lecture 5" */
+    typeIndex: integer("type_index").notNull(),
+    title: text("title").notNull(),
+    /** optional Topic level */
+    topic: text("topic"),
+    coverage: text("coverage"),
+    outcome: text("outcome"),
+    youtubeId: text("youtube_id"),
+    jwMediaId: text("jw_media_id"),
+    durationSeconds: integer("duration_seconds"),
+    required: boolean("required").notNull().default(false),
+    /** video: watch percent to complete (default 90) */
+    completionPercent: integer("completion_percent").notNull().default(90),
+    allowRatings: boolean("allow_ratings").notNull().default(true),
+    /** minutes after the day unlocks that the item is due */
+    dueOffsetMinutes: integer("due_offset_minutes"),
+    /** assessment opens only after the day's lectures */
+    lockUntilLecturesDone: boolean("lock_until_lectures_done").notNull().default(false),
+    config: jsonb("config").$type<ActivityConfig>().notNull().default({}),
+  },
+  (t) => [index("activities_day_idx").on(t.dayId)],
+);
+
+export const questions = pgTable("questions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  activityId: uuid("activity_id").notNull().references(() => activities.id),
+  order: integer("order").notNull(),
+  kind: text("kind").$type<"mcq" | "short">().notNull(),
+  text: text("text").notNull(),
+  options: jsonb("options").$type<string[]>(),
+  /** index into options for mcq */
+  correct: integer("correct"),
+  modelAnswer: text("model_answer"),
+  marks: integer("marks").notNull().default(1),
+  /** "Brush up" link: activity id and second offset */
+  brushUpActivityId: uuid("brush_up_activity_id"),
+  brushUpAtSeconds: integer("brush_up_at_seconds"),
+});
+
+export const rubricLines = pgTable("rubric_lines", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  activityId: uuid("activity_id").notNull().references(() => activities.id),
+  order: integer("order").notNull(),
+  label: text("label").notNull(),
+  maxPoints: integer("max_points").notNull(),
+});
+
+/* ───────────────────────── Enrolment ───────────────────────── */
+
+export const batches = pgTable("batches", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  programVersionId: uuid("program_version_id").notNull().references(() => programVersions.id),
+  departmentId: uuid("department_id").references(() => departments.id),
+  startDate: date("start_date").notNull(),
+  /** local IST hour days unlock (default 9) */
+  unlockHour: integer("unlock_hour").notNull().default(9),
+  unlockRule: text("unlock_rule").$type<"day_by_day" | "all_at_once">().notNull().default("day_by_day"),
+  passMarkOverride: integer("pass_mark_override"),
+  ...timestamps,
+});
+
+export const batchTrainers = pgTable(
+  "batch_trainers",
+  {
+    batchId: uuid("batch_id").notNull().references(() => batches.id),
+    userId: uuid("user_id").notNull().references(() => users.id),
+    /** primary trainer owns queries; co-trainers cover out of office */
+    isPrimary: boolean("is_primary").notNull().default(false),
+  },
+  (t) => [primaryKey({ columns: [t.batchId, t.userId] })],
+);
+
+export const enrolments = pgTable(
+  "enrolments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").notNull().references(() => users.id),
+    batchId: uuid("batch_id").notNull().references(() => batches.id),
+    status: enrolmentStatusEnum("status").notNull().default("on_track"),
+    joinedAt: timestamp("joined_at", { withTimezone: true }).notNull().defaultNow(),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+  },
+  (t) => [uniqueIndex("enrolments_user_batch_idx").on(t.userId, t.batchId)],
+);
+
+/* ───────────────────────── Records ───────────────────────── */
+
+export const activityProgress = pgTable(
+  "activity_progress",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    enrolmentId: uuid("enrolment_id").notNull().references(() => enrolments.id),
+    activityId: uuid("activity_id").notNull().references(() => activities.id),
+    status: progressStatusEnum("status").notNull().default("not_started"),
+    percent: integer("percent").notNull().default(0),
+    /** video resume position, or last PDF page */
+    positionSeconds: integer("position_seconds").notNull().default(0),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("progress_enrolment_activity_idx").on(t.enrolmentId, t.activityId)],
+);
+
+export type SubmissionFile = { name: string; size: number; url: string; contentType: string };
+
+export const submissions = pgTable(
+  "submissions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    activityId: uuid("activity_id").notNull().references(() => activities.id),
+    enrolmentId: uuid("enrolment_id").notNull().references(() => enrolments.id),
+    attempt: integer("attempt").notNull().default(1),
+    files: jsonb("files").$type<SubmissionFile[]>().notNull().default([]),
+    link: text("link"),
+    note: text("note"),
+    status: submissionStatusEnum("status").notNull().default("draft"),
+    score: integer("score"),
+    rubricScores: jsonb("rubric_scores").$type<Record<string, number>>(),
+    feedback: text("feedback"),
+    reviewerId: uuid("reviewer_id").references(() => users.id),
+    submittedAt: timestamp("submitted_at", { withTimezone: true }),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [index("submissions_enrolment_idx").on(t.enrolmentId, t.activityId)],
+);
+
+export const assessmentAttempts = pgTable(
+  "assessment_attempts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    activityId: uuid("activity_id").notNull().references(() => activities.id),
+    enrolmentId: uuid("enrolment_id").notNull().references(() => enrolments.id),
+    attempt: integer("attempt").notNull(),
+    /** question id → option index (mcq) or text (short) */
+    answers: jsonb("answers").$type<Record<string, number | string>>().notNull().default({}),
+    /** percent, set when every question is marked */
+    score: integer("score"),
+    /** marks awarded so far by question id (short answers are marked by the trainer) */
+    marks: jsonb("marks").$type<Record<string, number>>(),
+    needsReview: boolean("needs_review").notNull().default(false),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+    submittedAt: timestamp("submitted_at", { withTimezone: true }),
+    autoSubmitted: boolean("auto_submitted").notNull().default(false),
+  },
+  (t) => [index("attempts_enrolment_idx").on(t.enrolmentId, t.activityId)],
+);
+
+export const attendance = pgTable(
+  "attendance",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    activityId: uuid("activity_id").notNull().references(() => activities.id),
+    enrolmentId: uuid("enrolment_id").notNull().references(() => enrolments.id),
+    checkedInAt: timestamp("checked_in_at", { withTimezone: true }).notNull().defaultNow(),
+    markedBy: uuid("marked_by").references(() => users.id),
+  },
+  (t) => [uniqueIndex("attendance_activity_enrolment_idx").on(t.activityId, t.enrolmentId)],
+);
+
+export const sessionQuestions = pgTable("session_questions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  activityId: uuid("activity_id").notNull().references(() => activities.id),
+  batchId: uuid("batch_id").notNull().references(() => batches.id),
+  authorId: uuid("author_id").notNull().references(() => users.id),
+  text: text("text").notNull(),
+  answer: text("answer"),
+  answeredBy: uuid("answered_by").references(() => users.id),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const sessionQuestionVotes = pgTable(
+  "session_question_votes",
+  {
+    questionId: uuid("question_id").notNull().references(() => sessionQuestions.id),
+    userId: uuid("user_id").notNull().references(() => users.id),
+  },
+  (t) => [primaryKey({ columns: [t.questionId, t.userId] })],
+);
+
+export const queries = pgTable(
+  "queries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    enrolmentId: uuid("enrolment_id").notNull().references(() => enrolments.id),
+    activityId: uuid("activity_id").references(() => activities.id),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    status: queryStatusEnum("status").notNull().default("open"),
+    ownerId: uuid("owner_id").references(() => users.id),
+    escalatedAt: timestamp("escalated_at", { withTimezone: true }),
+    answeredAt: timestamp("answered_at", { withTimezone: true }),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [index("queries_enrolment_idx").on(t.enrolmentId), index("queries_owner_idx").on(t.ownerId)],
+);
+
+export const queryMessages = pgTable("query_messages", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  queryId: uuid("query_id").notNull().references(() => queries.id),
+  authorId: uuid("author_id").notNull().references(() => users.id),
+  body: text("body").notNull(),
+  attachment: jsonb("attachment").$type<SubmissionFile | null>(),
+  linkedActivityId: uuid("linked_activity_id").references(() => activities.id),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const remarks = pgTable("remarks", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  enrolmentId: uuid("enrolment_id").notNull().references(() => enrolments.id),
+  authorId: uuid("author_id").notNull().references(() => users.id),
+  text: text("text").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const notifications = pgTable(
+  "notifications",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").notNull().references(() => users.id),
+    event: text("event").notNull(),
+    title: text("title").notNull(),
+    body: text("body"),
+    href: text("href"),
+    readAt: timestamp("read_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("notifications_user_idx").on(t.userId, t.createdAt)],
+);
+
+export const notificationPreferences = pgTable(
+  "notification_preferences",
+  {
+    userId: uuid("user_id").notNull().references(() => users.id),
+    event: text("event").notNull(),
+    inApp: boolean("in_app").notNull().default(true),
+    email: boolean("email").notNull().default(true),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.event] })],
+);
+
+export const auditEvents = pgTable(
+  "audit_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    actorId: uuid("actor_id").references(() => users.id),
+    action: text("action").notNull(),
+    targetType: text("target_type").notNull(),
+    targetId: text("target_id"),
+    before: jsonb("before"),
+    after: jsonb("after"),
+    reason: text("reason"),
+    ip: text("ip"),
+    authMethod: text("auth_method"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("audit_created_idx").on(t.createdAt)],
+);
+
+export type User = typeof users.$inferSelect;
+export type Activity = typeof activities.$inferSelect;
+export type Day = typeof days.$inferSelect;
+export type Batch = typeof batches.$inferSelect;
+export type Program = typeof programs.$inferSelect;
+export type ActivityProgress = typeof activityProgress.$inferSelect;
+export type Submission = typeof submissions.$inferSelect;
+export type Query = typeof queries.$inferSelect;

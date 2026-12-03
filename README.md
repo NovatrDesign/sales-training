@@ -1,0 +1,130 @@
+# Novatr Learn: internal LMS (Phase 1)
+
+The internal training platform for Novatr sales hires: trainees, trainers and the L&D team.
+This repository holds **Phase 1**: the app shell, the design system, sign-in, and the full
+trainee loop (dashboard, Training Studio, every item type, assessments and queries). The
+trainer and admin portals are placeholders until Phase 2.
+
+Built from `Developer_Design_Handoff.md` and `PRD_v2_Final_Screens.md`. The Figma file is the
+visual source of truth.
+
+## Stack
+
+| Concern | Choice |
+| --- | --- |
+| App | Next.js 15 (App Router, React 19, Server Actions), TypeScript |
+| Styling | Tailwind CSS v4 with CSS-variable tokens (`src/app/globals.css`) |
+| Database | Postgres (Neon or Vercel Postgres in production) via Drizzle ORM |
+| Auth | Auth.js v5: Google Workspace sign-in plus email and password |
+| Email | Resend (printed to the console when no key is set) |
+| Files | Vercel Blob (local `./.uploads` folder in development) |
+| Tests | Vitest |
+
+## Getting started
+
+Requirements: Node 20+, Postgres 15+.
+
+```bash
+cp .env.example .env          # then fill in AUTH_SECRET (openssl rand -base64 32)
+npm install
+npm run db:migrate            # creates tables and the append-only audit trigger
+npm run db:seed               # sample data, refuses to run in production
+npm run dev
+```
+
+Open http://localhost:3000.
+
+### Sample accounts
+
+All passwords are `Sample-pass1`. These accounts and all `[Sample]` content exist only in
+development; the seed script refuses to run when `NODE_ENV=production`.
+
+| Email | What you see |
+| --- | --- |
+| `test.trainee@novatr.com` | Batch A of the Foundation Program, on Day 03, with progress, reviewed work and queries |
+| `test.newjoiner@novatr.com` | Enrolled in a batch that hasn't started (the countdown screen) |
+| `test.unassigned@novatr.com` | Signed in but not enrolled in anything |
+| `test.trainer@novatr.com` | Trainer portal placeholder (blue theme) |
+| `test.admin@novatr.com` | Admin portal placeholder (orange theme) |
+
+`npm run db:reset` drops everything, migrates and reseeds. The sample batch always starts two
+working days before today, so Day 03 is always "today".
+
+### Scripts
+
+| Script | Does |
+| --- | --- |
+| `npm run dev` / `build` / `start` | Next.js |
+| `npm run typecheck` | `tsc --noEmit` |
+| `npm test` | Unit tests (IST working-day maths, password policy) |
+| `npm run db:generate` | New migration from `src/db/schema.ts` |
+| `npm run db:migrate` / `db:seed` / `db:reset` | Database |
+
+## Environment
+
+See `.env.example`. Required in production: `DATABASE_URL`, `AUTH_SECRET`, `AUTH_URL`,
+`AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `RESEND_API_KEY`, `EMAIL_FROM`, `BLOB_READ_WRITE_TOKEN`.
+
+- **Google sign-in** needs an OAuth client in Google Cloud (type "Web application") with the
+  redirect URI `<AUTH_URL>/api/auth/callback/google`. Only `ALLOWED_EMAIL_DOMAIN` accounts are
+  accepted (checked against the verified email and the Workspace `hd` claim).
+- **JW Player** lectures need `NEXT_PUBLIC_JWPLAYER_LIBRARY`. YouTube lectures work without it.
+- **Support contact**: `NEXT_PUBLIC_SUPPORT_EMAIL` appears on the login and no-access screens;
+  links are hidden when it's blank.
+
+## Where things live
+
+```
+src/
+  app/                 routes: /login/*, /learn/*, /train, /admin, /api/*
+  auth.ts, auth.config.ts, middleware.ts   Auth.js setup and the portal guard
+  components/ui/       design system: button, badge, form, card, modal, toast, tabs…
+  components/shell/    app shell: top bar, sidebar, program switcher
+  components/learn/    trainee screens: dashboard blocks, studio, item views, quiz runner
+  db/                  Drizzle schema, migrations runner, seed
+  lib/                 pure helpers: IST time, scoring, password rules, uploads
+  server/              server-only: session, learning engine, notifications, audit, actions
+drizzle/               SQL migrations
+```
+
+The learning engine (`src/server/learning.ts`) works out every day's and item's status (locked,
+available, in progress, due today, overdue, completed…), why an item is locked, due dates, what's
+up next and the scores, from the batch start date and the trainee's records.
+
+## Decisions taken for Phase 1
+
+| # | Question | Decision |
+| --- | --- | --- |
+| A | Stack | Next.js 15, Postgres with Drizzle, Auth.js |
+| B | Hosting services | Neon or Vercel Postgres, Vercel Blob, Resend |
+| C | Scope | Phase 1: shell, design system, authentication, trainee loop |
+| D | Password policy | Same as the Google Workspace rule: at least 8 characters, plus one number and one symbol as in the design. Configured in `src/lib/password-rules.ts` |
+| E | Several programs at once | Program switcher in the top bar |
+| F | Query routing | The batch's primary trainer, else an available co-trainer, else the admin queue |
+| G | Attendance | Not weighted into the score; shown beside it |
+| H | Who reviewed work | The trainer's name is shown |
+| I | Sample content | Clearly fake `[Sample]` placeholders, dev only, never shipped |
+| J | Assets | From the Novatr Figma library; the Google "G" is a placeholder |
+
+Other rules implemented from the PRD:
+
+- **Time**: all dates in IST. Days unlock at 9:00 AM IST on working days (Mon–Fri).
+- **Scores**: quizzes 20%, assessments 40%, assignments 30%, activities 10%. Empty buckets are
+  left out and the weights rescaled. Assignment pass mark is 60%.
+- **Sign-in**: 5 failed password attempts lock sign-in for 15 minutes. Reset links last 30 minutes
+  and are single use.
+- **Audit log**: append-only, enforced by a database trigger.
+
+## Known gaps and TODOs
+
+- **Virus scanning** of uploads is not wired up (`src/app/api/uploads/route.ts`).
+- **Uploads are public Blob URLs**. Production should use private storage with signed URLs.
+- **"Keep me signed in" unticked** gives a 12-hour session, not one that ends when the browser
+  closes (Auth.js JWT sessions can't do browser-session cookies cleanly).
+- **Google "G" icon** is a placeholder; swap in the official asset.
+- **Mascot** (`public/brand/mascot-cat-laptop.png`) is a 440 px Figma export; replace it with an
+  @2x export for sharper high-DPI screens.
+- **Performance** page shows headline numbers only; the full breakdown is Phase 2.
+- **Profile** is read-only; editing and notification preferences are Phase 2.
+- **Trainer and admin portals** are placeholders: review, marking, attendance, the program
+  builder, batches, users, the unassigned query queue and reports are Phase 2.

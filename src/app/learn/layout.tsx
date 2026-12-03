@@ -1,0 +1,52 @@
+import { and, count, eq, inArray } from "drizzle-orm";
+import { AppShell } from "@/components/shell/app-shell";
+import { ProgramSwitcher } from "@/components/shell/program-switcher";
+import type { SerializableNav } from "@/components/shell/sidebar";
+import { db, schema as s } from "@/db";
+import { getTraineeEnrolments, loadProgramState } from "@/server/learning";
+import { requireUser } from "@/server/session";
+
+export default async function TraineeLayout({ children }: { children: React.ReactNode }) {
+  const user = await requireUser("trainee");
+  const { enrolments, active } = await getTraineeEnrolments(user.id);
+  const state = active ? await loadProgramState(active.enrolmentId, user.id) : null;
+
+  const [{ open } = { open: 0 }] = enrolments.length
+    ? await db
+        .select({ open: count() })
+        .from(s.queries)
+        .where(and(inArray(s.queries.enrolmentId, enrolments.map((e) => e.enrolmentId)), eq(s.queries.status, "answered")))
+    : [];
+
+  const nav: SerializableNav = [
+    {
+      items: [
+        { label: "Dashboard", href: "/learn", icon: "home", exact: true },
+        { label: "Performance", href: "/learn/performance", icon: "chart" },
+      ],
+    },
+    { label: "Structured Learning", items: [{ label: "Training Studio", href: "/learn/studio", icon: "book", tourId: "nav-studio" }] },
+    { label: "Help", items: [{ label: "Queries", href: "/learn/queries", icon: "message", badge: open || undefined }] },
+    { label: "Account", items: [{ label: "Profile", href: "/learn/profile", icon: "user" }] },
+  ];
+
+  const searchIndex =
+    state?.items.map((i) => ({ title: i.activity.title, meta: `${i.label} · Day ${String(i.dayOrder).padStart(2, "0")}`, href: `/learn/item/${i.activity.id}` })) ?? [];
+
+  return (
+    <AppShell
+      portal="trainee"
+      user={user}
+      nav={nav}
+      searchIndex={searchIndex}
+      scope={
+        <ProgramSwitcher
+          activeId={active?.enrolmentId ?? null}
+          options={enrolments.map((e) => ({ enrolmentId: e.enrolmentId, programName: e.programName, batchName: e.batchName, selfPaced: e.freeAccess }))}
+        />
+      }
+    >
+      {children}
+    </AppShell>
+  );
+}

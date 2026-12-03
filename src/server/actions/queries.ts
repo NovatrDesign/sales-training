@@ -1,0 +1,122 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { and, eq, ilike, inArray, or } from "drizzle-orm";
+import { z } from "zod";
+import { db, schema as s } from "@/db";
+import { actionUser, fullName } from "@/server/session";
+import { getTraineeEnrolments, findItemForUser } from "@/server/learning";
+import { adminIds, notifyUsers, routeQueryOwner } from "@/server/notify";
+import { audit } from "@/server/audit";
+
+const fileSchema = z.object({ name: z.string().max(255), size: z.number().int().positive(), url: z.string().max(2000), contentType: z.string().max(200) });
+const newQuery = z.object({
+  activityId: z.string().uuid().nullish(),
+  title: z.string().trim().min(5, "Add a short title (5+ characters).").max(140),
+  body: z.string().trim().min(10, "Add a bit more detail (10+ characters).").max(4000),
+  attachment: fileSchema.nullish(),
+});
+
+export type QueryResult = { ok: true; id: string } | { ok: false; error: string; field?: string };
+
+/** Raise a query (PRD 5.6, 8.5). Routed to the batch trainer, else co-trainer, else the admin queue. */
+export async function createQuery(input: z.input<typeof newQuery>): Promise<QueryResult> {
+  const user = await actionUser("trainee");
+  const parsed = newQuery.safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]!.message, field: String(parsed.error.issues[0]!.path[0]) };
+  const { activityId, title, body, attachment } = parsed.data;
+
+  let enrolmentId: string;
+  if (activityId) {
+    const found = await findItemForUser(user.id, activityId);
+    if (!found) return { ok: false, error: "That item isn't in your program." };
+    enrolmentId = found.state.enrolment.id;
+  } else {
+    const { active } = await getTraineeEnrolments(user.id);
+    if (!active) return { ok: false, error: "You need to be in a batch to raise a query." };
+    enrolmentId = active.enrolmentId;
+  }
+  const enrolment = (await db.query.enrolments.findFirst({ where: eq(s.enrolments.id, enrolmentId) }))!;
+  const ownerId = await routeQueryOwner(enrolment.batchId);
+
+  const [q] = await db.insert(s.queries).values({ enrolmentId, activityId: activityId ?? null, title, body, ownerId }).returning();
+  await db.insert(s.queryMessages).values({ queryId: q!.id, authorId: user.id, body, attachment: attachment ?? null });
+
+  const recipients = ownerId ? [ownerId] : await adminIds();
+  await notifyUsers(recipients, { event: "new_query", title: `New query: ${title}`, body: fullName(user), href: `/train/queries/${q!.id}` });
+  if (!ownerId) await audit({ actorId: null, action: "query.routed_to_admins", targetType: "query", targetId: q!.id, reason: "No trainer on the batch is taking queries" });
+
+  revalidatePath("/learn/queries", "layout");
+  return { ok: true, id: q!.id };
+}
+
+async function ownQuery(queryId: string) {
+  const user = await actionUser("trainee");
+  const q = await db.query.queries.findFirst({ where: eq(s.queries.id, z.string().uuid().parse(queryId)) });
+  if (!q) throw new Error("Query not found");
+  const e = await db.query.enrolments.findFirst({ where: and(eq(s.enrolments.id, q.enrolmentId), eq(s.enrolments.userId, user.id)) });
+  if (!e) throw new Error("Not your query");
+  return { user, q };
+}
+
+/** "Ask a follow-up": reopens the query with the trainee's message. */
+export async function addFollowUp(queryId: string, body: string): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const { user, q } = await ownQuery(queryId);
+    const text = z.string().trim().min(2, "Write a message first.").max(4000).parse(body);
+    if (q.status === "resolved") return { ok: false, error: "This query is resolved. Raise a new one if you need more help." };
+    await db.insert(s.queryMessages).values({ queryId: q.id, authorId: user.id, body: text });
+    await db.update(s.queries).set({ status: "open", updatedAt: new Date() }).where(eq(s.queries.id, q.id));
+    const recipients = q.ownerId ? [q.ownerId] : await adminIds();
+    await notifyUsers(recipients, { event: "new_query", title: `Follow-up: ${q.title}`, body: fullName(user), href: `/train/queries/${q.id}` });
+    revalidatePath("/learn/queries", "layout");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e instanceof z.ZodError ? e.issues[0]!.message : (e as Error).message };
+  }
+}
+
+/** "Yes, mark resolved": closes the query. */
+export async function resolveQuery(queryId: string, resolved = true): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const { q } = await ownQuery(queryId);
+    await db
+      .update(s.queries)
+      .set(resolved ? { status: "resolved", resolvedAt: new Date(), updatedAt: new Date() } : { status: "answered", resolvedAt: null, updatedAt: new Date() })
+      .where(eq(s.queries.id, q.id));
+    revalidatePath("/learn/queries", "layout");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/** Before sending, suggest similar answered questions in the same program (PRD 5.6). */
+export async function similarQueries(text: string, _activityId?: string | null) {
+  const user = await actionUser("trainee");
+  const words = text
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w.length > 3)
+    .slice(0, 6);
+  if (!words.length) return [];
+  const { active } = await getTraineeEnrolments(user.id);
+  if (!active) return [];
+  const batchIds = (await db.query.batches.findMany({ where: eq(s.batches.programVersionId, (await db.query.batches.findFirst({ where: eq(s.batches.id, active.batchId) }))!.programVersionId) })).map((b) => b.id);
+  const enrolIds = (await db.query.enrolments.findMany({ where: inArray(s.enrolments.batchId, batchIds) })).map((e) => e.id);
+  if (!enrolIds.length) return [];
+  const rows = await db
+    .select({ id: s.queries.id, title: s.queries.title, mine: s.queries.enrolmentId })
+    .from(s.queries)
+    .where(
+      and(
+        inArray(s.queries.enrolmentId, enrolIds),
+        inArray(s.queries.status, ["answered", "resolved"]),
+        or(...words.map((w) => ilike(s.queries.title, `%${w}%`))),
+      ),
+    )
+    .limit(3);
+  // Only the trainee's own threads are openable; others are shown as titles for awareness.
+  const mine = new Set((await db.query.enrolments.findMany({ where: eq(s.enrolments.userId, user.id) })).map((e) => e.id));
+  return rows.map((r) => ({ id: r.id, title: r.title, openable: mine.has(r.mine) }));
+}

@@ -1,0 +1,32 @@
+import "server-only";
+import { cache } from "react";
+import { redirect } from "next/navigation";
+import { eq } from "drizzle-orm";
+import { auth, touchLastActive } from "@/auth";
+import { PORTAL_HOME } from "@/auth.config";
+import { db, schema as s } from "@/db";
+
+type Role = "trainee" | "trainer" | "admin";
+
+/** Server-side role check for every page and action (PRD §10 Security). */
+export const requireUser = cache(async (role: Role) => {
+  const session = await auth();
+  if (!session?.user?.id) redirect("/login");
+  const user = await db.query.users.findFirst({ where: eq(s.users.id, session.user.id) });
+  if (!user || user.status === "deactivated") redirect("/login");
+  if (user.role !== role) redirect(PORTAL_HOME[user.role]);
+  await touchLastActive(user.id);
+  return user;
+});
+
+/** For server actions: same check, but throws instead of redirecting mid-mutation. */
+export async function actionUser(role: Role) {
+  const session = await auth();
+  if (!session?.user?.id) throw new Error("Not signed in");
+  const user = await db.query.users.findFirst({ where: eq(s.users.id, session.user.id) });
+  if (!user || user.status === "deactivated" || user.role !== role) throw new Error("Not allowed");
+  return user;
+}
+
+export const fullName = (u: { firstName: string; lastName: string }) => `${u.firstName} ${u.lastName}`.trim();
+export const shortName = (u: { firstName: string; lastName: string }) => `${u.firstName}${u.lastName ? ` ${u.lastName[0]}.` : ""}`;

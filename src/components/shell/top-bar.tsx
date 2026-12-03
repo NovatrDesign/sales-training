@@ -1,0 +1,199 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useMemo, useOptimistic, useRef, useState, useTransition, type ReactNode } from "react";
+import { Bell, ChevronDown, CircleHelp, LogOut, PanelLeft, Search, User } from "lucide-react";
+import { Logo } from "@/components/brand";
+import { Avatar } from "@/components/ui/avatar";
+import { IconButton } from "@/components/ui/button";
+import { usePopover } from "@/components/ui/use-popover";
+import { useToast } from "@/components/ui/toast";
+import { cn } from "@/lib/cn";
+import { formatRelative } from "@/lib/time";
+import { markNotificationsRead, restartTour } from "@/server/actions/shell";
+import { signOutAction } from "@/server/actions/auth";
+import { useShell } from "./shell-context";
+
+export type NotificationItem = { id: string; title: string; body: string | null; href: string | null; read: boolean; createdAt: string };
+export type SearchEntry = { title: string; meta: string; href: string };
+
+export function TopBar({
+  scope,
+  user,
+  notifications,
+  searchIndex,
+  profileHref,
+  home,
+}: {
+  scope: ReactNode;
+  user: { name: string; shortName: string; photoUrl: string | null };
+  notifications: NotificationItem[];
+  searchIndex: SearchEntry[];
+  profileHref: string;
+  home: string;
+}) {
+  const { toggle } = useShell();
+  return (
+    <header className="sticky top-[3px] z-40 flex h-16 items-center gap-4 border-b border-subtle bg-surface px-4 sm:px-6">
+      <Link href={home} aria-label="Home" className="shrink-0">
+        <Logo className="max-sm:hidden" />
+        <span className="text-[22px] font-bold text-brand-600 sm:hidden" aria-hidden>N.</span>
+      </Link>
+      <IconButton label="Toggle sidebar" onClick={toggle} className="ml-2 xl:ml-10">
+        <PanelLeft className="size-[18px]" />
+      </IconButton>
+      <div className="min-w-0">{scope}</div>
+      <div className="flex-1" />
+      <SearchBox index={searchIndex} />
+      <NotificationBell items={notifications} />
+      <UserMenu user={user} profileHref={profileHref} />
+    </header>
+  );
+}
+
+function SearchBox({ index }: { index: SearchEntry[] }) {
+  const [q, setQ] = useState("");
+  const { open, setOpen, ref } = usePopover();
+  const router = useRouter();
+  const input = useRef<HTMLInputElement>(null);
+  const results = useMemo(() => {
+    const t = q.trim().toLowerCase();
+    if (!t) return [];
+    return index.filter((e) => e.title.toLowerCase().includes(t) || e.meta.toLowerCase().includes(t)).slice(0, 8);
+  }, [q, index]);
+  const [active, setActive] = useState(0);
+  return (
+    <div ref={ref} className="relative max-md:hidden">
+      <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-tertiary" aria-hidden />
+      <input
+        ref={input}
+        type="search"
+        role="combobox"
+        aria-expanded={open && results.length > 0}
+        aria-controls="search-results"
+        aria-label="Search training content"
+        placeholder="Search"
+        value={q}
+        onChange={(e) => {
+          setQ(e.target.value);
+          setOpen(true);
+          setActive(0);
+        }}
+        onFocus={() => setOpen(true)}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown") { e.preventDefault(); setActive((a) => Math.min(a + 1, results.length - 1)); }
+          if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
+          if (e.key === "Enter" && results[active]) { router.push(results[active].href); setOpen(false); setQ(""); input.current?.blur(); }
+        }}
+        className="h-[37px] w-[240px] rounded-md border border-divider bg-surface pl-9 pr-3 text-body text-body placeholder:text-placeholder outline-none focus:border-brand-500 focus:shadow-[var(--ring-focus)]"
+      />
+      {open && q.trim() && (
+        <ul id="search-results" role="listbox" className="absolute right-0 top-11 z-50 w-[360px] rounded-lg border border-subtle bg-surface p-2 shadow-lg">
+          {results.length === 0 && <li className="px-3 py-4 text-center text-body text-tertiary">No matches for “{q}”.</li>}
+          {results.map((r, i) => (
+            <li key={r.href} role="option" aria-selected={i === active}>
+              <Link href={r.href} onClick={() => { setOpen(false); setQ(""); }} className={cn("block rounded-md px-3 py-2", i === active ? "bg-brand-50" : "hover:bg-inset")}>
+                <span className="block text-body font-semibold text-strong">{r.title}</span>
+                <span className="block text-caption text-muted">{r.meta}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** Notification panel (Handoff §4.2): 380 wide popover, unread first, "Mark all as read". */
+function NotificationBell({ items }: { items: NotificationItem[] }) {
+  const { open, setOpen, ref } = usePopover();
+  const [, start] = useTransition();
+  const { toast } = useToast();
+  const [optimistic, setRead] = useOptimistic(items, (cur, ids: string[] | "all") => cur.map((n) => (ids === "all" || ids.includes(n.id) ? { ...n, read: true } : n)));
+  const sorted = [...optimistic].sort((a, b) => Number(a.read) - Number(b.read) || b.createdAt.localeCompare(a.createdAt));
+  const unread = optimistic.filter((n) => !n.read).length;
+  const mark = (ids: string[] | "all") =>
+    start(async () => {
+      setRead(ids);
+      try {
+        await markNotificationsRead(ids === "all" ? undefined : ids);
+      } catch {
+        toast({ tone: "error", message: "Couldn't update notifications. Try again." });
+      }
+    });
+  return (
+    <div ref={ref} className="relative">
+      <IconButton label={unread ? `Notifications, ${unread} unread` : "Notifications"} badge={unread > 0} onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="dialog">
+        <Bell className="size-5" />
+      </IconButton>
+      {open && (
+        <div role="dialog" aria-label="Notifications" className="absolute right-0 top-12 z-50 w-[min(380px,calc(100vw-32px))] rounded-lg border border-subtle bg-surface shadow-lg">
+          <div className="flex items-center justify-between border-b border-divider px-4 py-3">
+            <p className="text-title-sm font-bold text-primary">Notifications</p>
+            {unread > 0 && (
+              <button type="button" onClick={() => mark("all")} className="text-caption font-semibold text-brand-600 hover:underline">
+                Mark all as read
+              </button>
+            )}
+          </div>
+          <ul className="max-h-[420px] overflow-y-auto p-2">
+            {sorted.length === 0 && <li className="px-3 py-8 text-center text-body text-tertiary">You&apos;re all caught up.</li>}
+            {sorted.map((n) => (
+              <li key={n.id}>
+                <Link
+                  href={n.href ?? "#"}
+                  onClick={() => { if (!n.read) mark([n.id]); setOpen(false); }}
+                  className={cn("flex gap-3 rounded-md px-3 py-2.5 hover:bg-inset", !n.read && "bg-brand-25")}
+                >
+                  <span className={cn("mt-1.5 size-2 shrink-0 rounded-full", n.read ? "bg-transparent" : "bg-brand-600")} aria-hidden />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-body font-semibold text-strong">{n.title}</span>
+                    {n.body && <span className="block truncate text-caption text-secondary">{n.body}</span>}
+                    <span className="mt-0.5 block text-caption text-muted">{formatRelative(new Date(n.createdAt))}</span>
+                  </span>
+                  {!n.read && <span className="sr-only">Unread</span>}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function UserMenu({ user, profileHref }: { user: { name: string; shortName: string; photoUrl: string | null }; profileHref: string }) {
+  const { open, setOpen, ref } = usePopover();
+  const [, start] = useTransition();
+  const { toast } = useToast();
+  return (
+    <div ref={ref} className="relative">
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="menu" className="flex items-center gap-2 rounded-md py-1 pl-1 pr-2 hover:bg-mutedbg">
+        <Avatar name={user.name} src={user.photoUrl} size={32} />
+        <span className="text-body font-medium text-strong max-sm:hidden">{user.shortName}</span>
+        <ChevronDown className="size-4 text-secondary" aria-hidden />
+      </button>
+      {open && (
+        <div role="menu" className="absolute right-0 top-12 z-50 w-56 rounded-lg border border-subtle bg-surface p-1.5 shadow-lg">
+          <Link role="menuitem" href={profileHref} onClick={() => setOpen(false)} className="flex items-center gap-2.5 rounded-md px-3 py-2 text-body font-medium text-strong hover:bg-inset">
+            <User className="size-4" aria-hidden /> Profile
+          </Link>
+          <button
+            role="menuitem"
+            type="button"
+            onClick={() => start(async () => { await restartTour(); setOpen(false); toast({ tone: "info", message: "The quick tour will start on your dashboard." }); })}
+            className="flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-body font-medium text-strong hover:bg-inset"
+          >
+            <CircleHelp className="size-4" aria-hidden /> Restart quick tour
+          </button>
+          <form action={signOutAction}>
+            <button role="menuitem" type="submit" className="flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-body font-medium text-error hover:bg-error-bg">
+              <LogOut className="size-4" aria-hidden /> Sign out
+            </button>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}
