@@ -8,6 +8,7 @@ import { actionUser, fullName } from "@/server/session";
 import { getTraineeEnrolments, findItemForUser } from "@/server/learning";
 import { adminIds, notifyUsers, routeQueryOwner } from "@/server/notify";
 import { audit } from "@/server/audit";
+import { fileUrlOwner } from "@/lib/uploads";
 
 const fileSchema = z.object({ name: z.string().max(255), size: z.number().int().positive(), url: z.string().max(2000), contentType: z.string().max(200) });
 const newQuery = z.object({
@@ -25,6 +26,7 @@ export async function createQuery(input: z.input<typeof newQuery>): Promise<Quer
   const parsed = newQuery.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]!.message, field: String(parsed.error.issues[0]!.path[0]) };
   const { activityId, title, body, attachment } = parsed.data;
+  if (attachment && fileUrlOwner(attachment.url) !== user.id) return { ok: false, error: "The attachment couldn't be added. Upload it again.", field: "attachment" };
 
   let enrolmentId: string;
   if (activityId) {

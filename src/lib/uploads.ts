@@ -19,3 +19,33 @@ export function checkFile(f: { type: string; size: number }): string | null {
   if (f.size > MAX_UPLOAD_BYTES) return "That file is over 25 MB.";
   return null;
 }
+
+/* ───────────── Private file paths ─────────────
+ * Every stored file lives at  u/<uploader id>/<kind>/<safe file name>  and is only ever linked
+ * through the app at  /api/files/<path>  (or /api/files/local/<path> in local development),
+ * which checks who is asking before streaming it. Storage URLs are never sent to the browser.
+ */
+export type UploadKind = "submissions" | "queries";
+export const UPLOAD_KINDS: UploadKind[] = ["submissions", "queries"];
+const PATH_RE = /^u\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/(submissions|queries)\/([A-Za-z0-9][A-Za-z0-9._-]{0,200})$/;
+
+export function parseFilePath(pathname: string): { ownerId: string; kind: UploadKind } | null {
+  const m = PATH_RE.exec(pathname);
+  return m ? { ownerId: m[1]!, kind: m[2] as UploadKind } : null;
+}
+
+/** A storage-safe version of a file name; the original name is kept separately for display. */
+export function safeFileName(name: string) {
+  const dot = name.lastIndexOf(".");
+  const ext = dot > 0 ? name.slice(dot).toLowerCase().replace(/[^.a-z0-9]/g, "") : "";
+  const base = (dot > 0 ? name.slice(0, dot) : name).replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^[^A-Za-z0-9]+/, "").slice(0, 80);
+  return (base || "file") + ext;
+}
+
+export const fileUrl = (pathname: string, local = false) => `/api/files/${local ? "local/" : ""}${pathname}`;
+
+/** The uploader of an app file link, or null if the link isn't one of ours. */
+export function fileUrlOwner(url: string): string | null {
+  const m = /^\/api\/files\/(?:local\/)?(.+)$/.exec(url);
+  return m ? (parseFilePath(m[1]!)?.ownerId ?? null) : null;
+}

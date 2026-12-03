@@ -4,46 +4,64 @@ import path from "node:path";
 import { NextResponse } from "next/server";
 import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
 import { auth } from "@/auth";
-import { ALLOWED_TYPES, MAX_UPLOAD_BYTES, checkFile } from "@/lib/uploads";
+import { ALLOWED_TYPES, MAX_UPLOAD_BYTES, UPLOAD_KINDS, checkFile, fileUrl, parseFilePath, type UploadKind } from "@/lib/uploads";
 
 export const runtime = "nodejs";
 
+/** The storage folder the signed-in user may upload into. */
+export async function GET() {
+  const session = await auth();
+  if (!session?.user?.id) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
+  return NextResponse.json({ prefix: `u/${session.user.id}` }, { headers: { "Cache-Control": "no-store" } });
+}
+
 /**
  * Two modes:
- *  - Production (BLOB_READ_WRITE_TOKEN set): issues Vercel Blob client-upload tokens, so files
- *    go straight from the browser to Blob storage (Vercel functions cap bodies at 4.5 MB).
- *  - Local dev: accepts multipart and writes to ./.uploads, served by /api/uploads/[key].
+ *  - Production (BLOB_READ_WRITE_TOKEN set): issues client-upload tokens for the PRIVATE Blob
+ *    store, only for paths under the uploader's own folder.
+ *  - Local dev: accepts multipart and writes to ./.uploads.
+ * Files are read back only through /api/files, which checks permissions.
  * TODO before launch: virus scanning of uploaded files (PRD §10) is not implemented yet.
  */
 export async function POST(req: Request) {
   const session = await auth();
-  if (!session?.user?.id) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
+  const userId = session?.user?.id;
+  if (!userId) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
 
   if (process.env.BLOB_READ_WRITE_TOKEN) {
     const body = (await req.json()) as HandleUploadBody;
-    const result = await handleUpload({
-      body,
-      request: req,
-      onBeforeGenerateToken: async () => ({
-        allowedContentTypes: Object.keys(ALLOWED_TYPES),
-        maximumSizeInBytes: MAX_UPLOAD_BYTES,
-        addRandomSuffix: true,
-        tokenPayload: JSON.stringify({ userId: session.user.id }),
-      }),
-      onUploadCompleted: async () => {},
-    });
-    return NextResponse.json(result);
+    try {
+      const result = await handleUpload({
+        body,
+        request: req,
+        onBeforeGenerateToken: async (pathname) => {
+          if (parseFilePath(pathname)?.ownerId !== userId) throw new Error("You can only upload to your own folder.");
+          return {
+            allowedContentTypes: Object.keys(ALLOWED_TYPES),
+            maximumSizeInBytes: MAX_UPLOAD_BYTES,
+            addRandomSuffix: true,
+            tokenPayload: JSON.stringify({ userId }),
+          };
+        },
+        onUploadCompleted: async () => {},
+      });
+      return NextResponse.json(result);
+    } catch (e) {
+      return NextResponse.json({ error: (e as Error).message }, { status: 400 });
+    }
   }
 
   if (process.env.NODE_ENV === "production") return NextResponse.json({ error: "Uploads are not configured" }, { status: 500 });
   const form = await req.formData();
   const file = form.get("file");
+  const kind = String(form.get("kind") ?? "") as UploadKind;
   if (!(file instanceof File)) return NextResponse.json({ error: "No file" }, { status: 400 });
+  if (!UPLOAD_KINDS.includes(kind)) return NextResponse.json({ error: "Unknown upload type" }, { status: 400 });
   const problem = checkFile(file);
   if (problem) return NextResponse.json({ error: problem }, { status: 400 });
-  const key = `${randomUUID()}${ALLOWED_TYPES[file.type]}`;
-  const dir = path.join(process.cwd(), ".uploads");
-  await mkdir(dir, { recursive: true });
-  await writeFile(path.join(dir, key), Buffer.from(await file.arrayBuffer()));
-  return NextResponse.json({ url: `/api/uploads/${key}`, name: file.name, size: file.size, contentType: file.type });
+  const pathname = `u/${userId}/${kind}/${randomUUID()}${ALLOWED_TYPES[file.type]}`;
+  const target = path.join(process.cwd(), ".uploads", pathname);
+  await mkdir(path.dirname(target), { recursive: true });
+  await writeFile(target, Buffer.from(await file.arrayBuffer()));
+  return NextResponse.json({ url: fileUrl(pathname, true), name: file.name, size: file.size, contentType: file.type });
 }

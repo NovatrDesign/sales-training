@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { FileText, Trash2, UploadCloud } from "lucide-react";
-import { upload } from "@vercel/blob/client";
+import { uploadFile } from "@/lib/upload-client";
 import { ACCEPT_ATTR, ALLOWED_LABEL, checkFile } from "@/lib/uploads";
 import { ProgressBar } from "@/components/ui/progress";
 import { cn } from "@/lib/cn";
@@ -23,26 +23,7 @@ export function FileDropzone({ files, onChange, blobEnabled, disabled }: { files
     setError(null);
     setUploading({ name: file.name, size: file.size, pct: 0 });
     try {
-      let result: SubmissionFile;
-      if (blobEnabled) {
-        const blob = await upload(`submissions/${file.name}`, file, {
-          access: "public",
-          handleUploadUrl: "/api/uploads",
-          onUploadProgress: (p) => setUploading((u) => u && { ...u, pct: p.percentage }),
-        });
-        result = { name: file.name, size: file.size, url: blob.url, contentType: file.type };
-      } else {
-        result = await new Promise<SubmissionFile>((resolve, reject) => {
-          const xhr = new XMLHttpRequest();
-          xhr.open("POST", "/api/uploads");
-          xhr.upload.onprogress = (e) => e.lengthComputable && setUploading((u) => u && { ...u, pct: (e.loaded / e.total) * 100 });
-          xhr.onload = () => (xhr.status < 300 ? resolve(JSON.parse(xhr.responseText)) : reject(new Error(JSON.parse(xhr.responseText || "{}").error ?? "Upload failed")));
-          xhr.onerror = () => reject(new Error("Upload failed. Check your connection."));
-          const fd = new FormData();
-          fd.append("file", file);
-          xhr.send(fd);
-        });
-      }
+      const result = await uploadFile(file, "submissions", { blobEnabled, onProgress: (pct) => setUploading((u) => u && { ...u, pct }) });
       onChange([...files, result]);
     } catch (e) {
       setError((e as Error).message);

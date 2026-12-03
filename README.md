@@ -77,7 +77,7 @@ See `.env.example`. Required in production: `DATABASE_URL`, `AUTH_SECRET`, `AUTH
 
 1. **Database**: in the Vercel project, Storage → add **Neon** from the Marketplace. It sets
    `DATABASE_URL` (use the pooled connection string).
-2. **Files**: Storage → create a **Blob** store and connect it. It sets `BLOB_READ_WRITE_TOKEN`.
+2. **Files**: Storage → create a **Blob** store with **Private** access, tick **Add a read-write token env var**, leave the prefix empty and connect it. It sets `BLOB_READ_WRITE_TOKEN`.
 3. **Environment variables** (Settings → Environment Variables): `AUTH_SECRET`,
    `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `ALLOWED_EMAIL_DOMAIN`, `RESEND_API_KEY`, `EMAIL_FROM`,
    `NEXT_PUBLIC_SUPPORT_EMAIL`, and `AUTH_URL` (your production URL, Production scope only).
@@ -135,7 +135,7 @@ Other rules implemented from the PRD:
 ## Known gaps and TODOs
 
 - **Virus scanning** of uploads is not wired up (`src/app/api/uploads/route.ts`).
-- **Uploads are public Blob URLs**. Production should use private storage with signed URLs.
+- **Uploads are private**: files are stored in a private Blob store under the uploader's folder and only served through `/api/files`, which checks the viewer (uploader, admins, the trainee's batch trainers, and people in the query conversation).
 - **"Keep me signed in" unticked** gives a 12-hour session, not one that ends when the browser
   closes (Auth.js JWT sessions can't do browser-session cookies cleanly).
 - **Google "G" icon** is a placeholder; swap in the official asset.

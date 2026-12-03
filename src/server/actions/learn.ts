@@ -7,6 +7,7 @@ import { db, schema as s } from "@/db";
 import { actionUser } from "@/server/session";
 import { findItemForUser } from "@/server/learning";
 import { notifyBatchTrainers } from "@/server/notify";
+import { fileUrlOwner } from "@/lib/uploads";
 
 type Result = { ok: true } | { ok: false; error: string };
 
@@ -96,6 +97,7 @@ export async function saveAssignment(activityId: string, input: z.input<typeof a
     const a = item.activity;
     if (a.type !== "assignment") return { ok: false, error: "Not an assignment" };
     const data = assignmentSchema.parse(input);
+    if (data.files.some((f) => fileUrlOwner(f.url) !== user.id)) return { ok: false, error: "One of the files couldn't be attached. Remove it and upload it again." };
     if (submit && !data.files.length && !data.link) return { ok: false, error: "Add a file or a Google Doc link before submitting." };
 
     const latest = item.submission;

@@ -1,5 +1,6 @@
 "use client";
 
+import { uploadFile } from "@/lib/upload-client";
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Lightbulb, MessageSquarePlus, Paperclip, X } from "lucide-react";
@@ -51,18 +52,7 @@ function AskQueryModal({ about, onClose, blobEnabled }: { about?: AboutItem; onC
     if (problem) return setErrors({ attachment: problem });
     setUploading(true);
     try {
-      if (blobEnabled) {
-        const { upload } = await import("@vercel/blob/client");
-        const b = await upload(`queries/${f.name}`, f, { access: "public", handleUploadUrl: "/api/uploads" });
-        setFile({ name: f.name, size: f.size, url: b.url, contentType: f.type });
-      } else {
-        const fd = new FormData();
-        fd.append("file", f);
-        const r = await fetch("/api/uploads", { method: "POST", body: fd });
-        const j = await r.json();
-        if (!r.ok) throw new Error(j.error);
-        setFile(j);
-      }
+      setFile(await uploadFile(f, "queries", { blobEnabled }));
       setErrors({});
     } catch (e) {
       setErrors({ attachment: (e as Error).message });
