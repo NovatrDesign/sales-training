@@ -13,13 +13,12 @@
 import "dotenv/config";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
+import { assertSafeTarget } from "./guard";
 import bcrypt from "bcryptjs";
 import * as s from "./schema";
 import { dayUnlockAt, istInstant, istYmd, nthWorkingDay } from "../lib/time";
 
-if (process.env.NODE_ENV === "production" || process.env.VERCEL_ENV === "production") {
-  throw new Error("Refusing to seed sample data into production");
-}
+assertSafeTarget("seed sample data");
 
 const pg = postgres(process.env.DATABASE_URL!, { max: 1 });
 const db = drizzle(pg, { schema: s });

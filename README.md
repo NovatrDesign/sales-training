@@ -58,7 +58,8 @@ working days before today, so Day 03 is always "today".
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm test` | Unit tests (IST working-day maths, password policy) |
 | `npm run db:generate` | New migration from `src/db/schema.ts` |
-| `npm run db:migrate` / `db:seed` / `db:reset` | Database |
+| `npm run db:migrate` / `db:seed` / `db:reset` | Database. Seed and reset refuse any non-local database |
+| `npm run user:add -- --email … --first … --role admin` | Create an admin or trainer (the only way to add staff until Phase 2) |
 
 ## Environment
 
@@ -71,6 +72,22 @@ See `.env.example`. Required in production: `DATABASE_URL`, `AUTH_SECRET`, `AUTH
 - **JW Player** lectures need `NEXT_PUBLIC_JWPLAYER_LIBRARY`. YouTube lectures work without it.
 - **Support contact**: `NEXT_PUBLIC_SUPPORT_EMAIL` appears on the login and no-access screens;
   links are hidden when it's blank.
+
+## Deploying to Vercel
+
+1. **Database**: in the Vercel project, Storage → add **Neon** from the Marketplace. It sets
+   `DATABASE_URL` (use the pooled connection string).
+2. **Files**: Storage → create a **Blob** store and connect it. It sets `BLOB_READ_WRITE_TOKEN`.
+3. **Environment variables** (Settings → Environment Variables): `AUTH_SECRET`,
+   `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `ALLOWED_EMAIL_DOMAIN`, `RESEND_API_KEY`, `EMAIL_FROM`,
+   `NEXT_PUBLIC_SUPPORT_EMAIL`, and `AUTH_URL` (your production URL, Production scope only).
+4. **Build command**: `npm run db:migrate && npm run build`, so migrations apply on each deploy.
+5. **First admin**: from a laptop with the production `DATABASE_URL` in `.env`, run
+   `npm run user:add -- --email you@novatr.com --first You --role admin`.
+6. **Google OAuth**: add `https://<your-domain>/api/auth/callback/google` as a redirect URI.
+
+Never run `db:seed` or `db:reset` against production. They refuse remote hosts unless
+`ALLOW_REMOTE_DB_SCRIPTS=1` is set, which is only for a separate, throwaway demo database.
 
 ## Where things live
 

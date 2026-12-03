@@ -51,7 +51,7 @@ export function ContinueLearning({ state }: { state: ProgramState }) {
       </div>
       <div className="mt-5 flex max-w-[420px] items-center gap-3">
         <ProgressBar value={next.percent} tone="white" label="Item progress" />
-        <span className="text-body font-semibold">{next.percent}%</span>
+        <span className="text-body font-semibold text-white">{next.percent}%</span>
       </div>
       <LinkButton href={`/learn/item/${a.id}`} variant="inverse" className="mt-5" iconRight={<ChevronRight className="size-4" aria-hidden />}>
         {next.percent > 0 ? "Resume" : "Start"}
