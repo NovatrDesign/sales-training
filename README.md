@@ -143,10 +143,22 @@ Other rules implemented from the PRD:
 - **Google "G" icon** is a placeholder; swap in the official asset.
 - **Mascot** (`public/brand/mascot-cat-laptop.png`) is a 440 px Figma export; replace it with an
   @2x export for sharper high-DPI screens.
-- **Performance** page shows headline numbers only; the full breakdown is Phase 2.
-- **Profile** is read-only; editing and notification preferences are Phase 2.
-- **Trainer and admin portals**: the dashboards and audit log work; review, marking, attendance,
-  the program builder, batches, trainees, users, the unassigned query queue and reports are
-  Phase 2 placeholder pages. The dashboards show "on pace / N points under expected" instead
-  of Figma's "+8% this week", because progress history isn't stored yet. The quick tour and
-  the admin period switcher are not built.
+- **Admin portal**: the dashboard and audit log work. Users, departments, roles, programs,
+  reports and settings are still placeholder pages, as are the quick tour and the admin period
+  switcher.
+- **Unassigned queries**: when no trainer on a batch is available, a query has no owner and goes
+  to "the admin queue", but there is no admin screen for it yet. Admins get an email and in-app
+  notification, but its link points at the trainer portal, which admins can't open.
+- **Attendance**: trainees check themselves in during a Q&A session. Trainers can see attendance
+  but can't mark it, although a trainee who misses the window is told to ask their trainer.
+- **Scheduled reminders**: nothing runs on a schedule, so there are no "new day unlocked",
+  "due soon" or weekly summary notifications, and no quiet hours. Due dates and newly opened
+  days show on the trainee dashboard and in Training Studio.
+- **Ratings**: there is no ratings table, so the Figma "ratings" cards on trainer reports and
+  the trainee profile are not built.
+- **Progress history** isn't stored, so dashboards show "on pace / N points under expected"
+  instead of Figma's "+8% this week".
+- **Late joiners**: a trainee added to a batch that has already started is measured from the
+  batch start date, so they show as "behind" straight away.
+- **Retraining retakes** are not locked until the plan's other steps are done; the plan page
+  recommends doing them first.
