@@ -32,7 +32,7 @@ export function AddRemark({ enrolmentId }: { enrolmentId: string }) {
       <label htmlFor="remark" className="text-caption font-semibold text-label">
         New remark
       </label>
-      <Textarea id="remark" rows={3} value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} autoFocus placeholder="Keep it specific. Remarks appear in this trainee's reports." />
+      <Textarea id="remark" rows={3} value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} autoFocus placeholder="Keep it specific. The trainee sees remarks on their Performance page, and they appear in reports." />
       {error && (
         <p role="alert" className="text-caption font-medium text-error">
           {error}

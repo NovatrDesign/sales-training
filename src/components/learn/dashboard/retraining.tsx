@@ -54,6 +54,9 @@ export function RetrainingPlans({ plans, trainers }: { plans: PlanView[]; traine
             )}
           </ol>
           {v.assessment && v.items.length > 0 && !v.retake.attempted && <p className="mt-3 text-caption text-tertiary">Revisit the items first, then take the retake.</p>}
+          <Link href="/learn/performance/retraining" className="mt-3 inline-block text-body font-semibold text-brand-600 hover:underline">
+            See the full plan
+          </Link>
         </Card>
       ))}
     </>

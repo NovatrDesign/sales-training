@@ -9,7 +9,7 @@ import { enrolmentRows, type EnrolmentRow } from "@/server/staff";
 import { statusOf, type TraineeStatus } from "@/server/trainees";
 
 const name = (u: { firstName: string; lastName: string }) => `${u.firstName} ${u.lastName}`.trim();
-const weekOf = (d: { order: number; weekNumber: number | null }) => d.weekNumber ?? Math.floor((d.order - 1) / 5) + 1;
+export const weekOf = (d: { order: number; weekNumber: number | null }) => d.weekNumber ?? Math.floor((d.order - 1) / 5) + 1;
 const quizAvg = (st: ProgramState) => average([st.scores.quizzes, st.scores.assessments].filter((x): x is number => x != null));
 
 export type BatchReportRow = {
