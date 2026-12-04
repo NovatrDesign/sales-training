@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, asc, eq, inArray } from "drizzle-orm";
-import { CalendarDays, Users } from "lucide-react";
+import { CalendarDays, FileBarChart, Users } from "lucide-react";
+import { LinkButton } from "@/components/ui/button";
 import { AddPeopleButton } from "@/components/staff/batch-forms";
 import { Table, Td } from "@/components/staff/table";
 import { Avatar } from "@/components/ui/avatar";
@@ -73,7 +74,14 @@ export default async function BatchDetail({ params }: { params: Promise<{ id: st
         title={b.name}
         subtitle={subtitle}
         breadcrumb={[{ label: "Batches", href: "/train/batches" }]}
-        actions={b.state !== "completed" ? <AddPeopleButton pool={pool} batches={[{ id: b.id, name: b.name }]} batchId={b.id} enrolled={{ [b.id]: b.rows.map((r) => r.userId) }} label="Add trainees" /> : undefined}
+        actions={
+          <>
+            <LinkButton href={`/train/reports/batch/${b.id}`} variant="secondary" icon={<FileBarChart className="size-4" aria-hidden />}>
+              Report
+            </LinkButton>
+            {b.state !== "completed" && <AddPeopleButton pool={pool} batches={[{ id: b.id, name: b.name }]} batchId={b.id} enrolled={{ [b.id]: b.rows.map((r) => r.userId) }} label="Add trainees" />}
+          </>
+        }
       />
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">

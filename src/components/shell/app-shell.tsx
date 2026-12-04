@@ -31,20 +31,24 @@ export async function AppShell({
   return (
     <ShellProvider portal={portal}>
       <div data-portal={portal} className="min-h-dvh bg-page">
-        <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[70] focus:rounded-md focus:bg-white focus:px-4 focus:py-2 focus:shadow-lg">
+        <a href="#main" data-print-hide className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[70] focus:rounded-md focus:bg-white focus:px-4 focus:py-2 focus:shadow-lg">
           Skip to content
         </a>
-        <div className="sticky top-0 z-50 h-[3px] bg-brand-600" aria-hidden />
-        <TopBar
+        <div className="sticky top-0 z-50 h-[3px] bg-brand-600" aria-hidden data-print-hide />
+        <div data-print-hide className="contents">
+          <TopBar
           home={HOME[portal]}
           scope={scope}
           user={{ name: fullName(user), shortName: shortName(user), photoUrl: user.photoUrl }}
           notifications={notes.map((n) => ({ id: n.id, title: n.title, body: n.body, href: n.href, read: !!n.readAt, createdAt: n.createdAt.toISOString() }))}
           searchIndex={searchIndex}
           profileHref={`${HOME[portal]}/profile`}
-        />
+          />
+        </div>
         <div className="flex">
-          <Sidebar groups={nav} roleLabel={ROLE_LABEL[portal]} />
+          <div data-print-hide className="contents">
+            <Sidebar groups={nav} roleLabel={ROLE_LABEL[portal]} />
+          </div>
           <main id="main" className="relative min-w-0 flex-1 overflow-x-clip">
             <Star size={56} className="right-6 top-2" opacity={0.08} />
             <Star size={20} className="right-2 top-14" opacity={0.08} />

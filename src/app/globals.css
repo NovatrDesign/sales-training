@@ -210,3 +210,21 @@ body {
   animation: var(--animate-shimmer);
   border-radius: var(--radius-md);
 }
+
+/* Report printing ("Download PDF" opens the browser's print dialog): only the page content */
+@media print {
+  [data-print-hide] {
+    display: none !important;
+  }
+  [data-portal],
+  body {
+    background: #fff !important;
+  }
+  main > svg {
+    display: none !important;
+  }
+  section,
+  tr {
+    break-inside: avoid;
+  }
+}
