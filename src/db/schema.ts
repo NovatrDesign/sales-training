@@ -440,6 +440,42 @@ export const remarks = pgTable("remarks", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/* ───────────────────────── Retraining (PRD 6.2) ───────────────────────── */
+
+export const retrainingStatusEnum = pgEnum("retraining_status", ["active", "completed", "cancelled"]);
+
+export const retrainingPlans = pgTable(
+  "retraining_plans",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    enrolmentId: uuid("enrolment_id").notNull().references(() => enrolments.id),
+    /** the assessment to retake; null for a revisit-only plan */
+    assessmentId: uuid("assessment_id").references(() => activities.id),
+    /** why, e.g. "Week 2 quiz: 64% (pass mark 70%)" */
+    reason: text("reason"),
+    dueDate: date("due_date").notNull(),
+    retakePassMark: integer("retake_pass_mark"),
+    note: text("note"),
+    status: retrainingStatusEnum("status").notNull().default("active"),
+    createdBy: uuid("created_by").notNull().references(() => users.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+  },
+  (t) => [index("retraining_enrolment_idx").on(t.enrolmentId)],
+);
+
+/** Items to revisit. An item counts as revisited once the trainee makes progress on it after the plan was assigned. */
+export const retrainingItems = pgTable(
+  "retraining_items",
+  {
+    planId: uuid("plan_id").notNull().references(() => retrainingPlans.id),
+    activityId: uuid("activity_id").notNull().references(() => activities.id),
+    order: integer("order").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.planId, t.activityId] })],
+);
+
 export const notifications = pgTable(
   "notifications",
   {

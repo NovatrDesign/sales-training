@@ -14,6 +14,7 @@ const EMAIL_DEFAULT: Record<string, boolean> = {
   new_query: true,
   query_escalated: true,
   nudge: true,
+  retraining_completed: true,
   batch_added: true,
   submission_waiting: false, // daily digest instead
   day_unlocked: false,

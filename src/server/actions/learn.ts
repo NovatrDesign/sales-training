@@ -8,6 +8,7 @@ import { actionUser } from "@/server/session";
 import { findItemForUser } from "@/server/learning";
 import { notifyBatchTrainers } from "@/server/notify";
 import { fileUrlOwner } from "@/lib/uploads";
+import { extraAttempts, settleRetraining } from "@/server/retraining";
 
 type Result = { ok: true } | { ok: false; error: string };
 
@@ -25,6 +26,7 @@ async function upsertProgress(enrolmentId: string, activityId: string, patch: Pa
     .insert(s.activityProgress)
     .values({ enrolmentId, activityId, ...patch })
     .onConflictDoUpdate({ target: [s.activityProgress.enrolmentId, s.activityProgress.activityId], set: { ...patch, updatedAt: new Date() } });
+  await settleRetraining(enrolmentId);
 }
 
 const refresh = (activityId: string) => {
@@ -145,7 +147,7 @@ export async function startAttempt(activityId: string): Promise<{ ok: true; atte
     });
     if (open) return { ok: true, attemptId: open.id };
     const prior = await db.query.assessmentAttempts.findMany({ where: and(eq(s.assessmentAttempts.enrolmentId, state.enrolment.id), eq(s.assessmentAttempts.activityId, a.id)) });
-    const allowed = a.config.attempts ?? 1;
+    const allowed = (a.config.attempts ?? 1) + (await extraAttempts(state.enrolment.id, a.id));
     if (prior.length >= allowed) return { ok: false, error: "You've used all your attempts." };
     const [row] = await db.insert(s.assessmentAttempts).values({ activityId: a.id, enrolmentId: state.enrolment.id, attempt: prior.length + 1 }).returning();
     return { ok: true, attemptId: row!.id };
@@ -210,6 +212,7 @@ export async function submitAttempt(attemptId: string, answers: Record<string, n
       .update(s.assessmentAttempts)
       .set({ answers: final, marks, score, needsReview, submittedAt: new Date(), autoSubmitted: auto || late })
       .where(eq(s.assessmentAttempts.id, attempt.id));
+    if (!needsReview) await settleRetraining(enrolment.id);
     if (needsReview) {
       await notifyBatchTrainers(enrolment.batchId, { event: "submission_waiting", title: `Short answers to mark: ${activity.title}`, body: `${user.firstName} ${user.lastName}`.trim(), href: "/train/reviews" });
     }

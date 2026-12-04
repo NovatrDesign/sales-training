@@ -355,7 +355,7 @@ const [eOn, eBehind, eInactive, eRetraining] = await db
 const [eDeptB] = await db.insert(s.enrolments).values({ userId: deptBTrainee!.id, batchId: batch2!.id, joinedAt: daysAgo(12) }).returning();
 const dayOneTwo = ["Sample lecture A", "Sample lecture B", "Sample tool check A", "Sample lecture C", "Sample slides A", "Sample lecture D", "Sample lecture E"];
 const completeFor = (enrolmentId: string, titles: string[]) =>
-  titles.map((t) => ({ enrolmentId, activityId: byTitle(t).id, status: "completed" as const, percent: 100, completedAt: daysAgo(1) }));
+  titles.map((t) => ({ enrolmentId, activityId: byTitle(t).id, status: "completed" as const, percent: 100, completedAt: daysAgo(2), updatedAt: daysAgo(2) }));
 await db.insert(s.activityProgress).values([
   ...completeFor(eOn!.id, dayOneTwo),
   ...completeFor(eBehind!.id, ["Sample lecture A"]),
@@ -372,6 +372,26 @@ const [q3] = await db
   .values({ enrolmentId: eInactive!.id, activityId: byTitle("Sample lecture B").id, title: "Sample question left waiting", body: "Placeholder question that has waited over two days.", status: "open", ownerId: trainer!.id, createdAt: hoursAgo(52) })
   .returning();
 await db.insert(s.queryMessages).values({ queryId: q3!.id, authorId: inactive!.id, body: "Placeholder question that has waited over two days.", createdAt: hoursAgo(52) });
+
+/* retraining: failed Sample quiz A, plan to revisit two lectures and retake */
+await db.insert(s.assessmentAttempts).values({ activityId: byTitle("Sample quiz A").id, enrolmentId: eRetraining!.id, attempt: 1, score: 50, marks: {}, startedAt: daysAgo(2), submittedAt: daysAgo(2) });
+const [plan] = await db
+  .insert(s.retrainingPlans)
+  .values({
+    enrolmentId: eRetraining!.id,
+    assessmentId: byTitle("Sample quiz A").id,
+    reason: "Sample quiz A: 50% (pass mark 70%)",
+    dueDate: nthWorkingDay(istYmd(new Date()), 3),
+    retakePassMark: 70,
+    note: "Placeholder note from the trainer.",
+    createdBy: trainer!.id,
+    createdAt: daysAgo(1),
+  })
+  .returning();
+await db.insert(s.retrainingItems).values([
+  { planId: plan!.id, activityId: byTitle("Sample lecture A").id, order: 0 },
+  { planId: plan!.id, activityId: byTitle("Sample lecture B").id, order: 1 },
+]);
 
 const [program3] = await db
   .insert(s.programs)

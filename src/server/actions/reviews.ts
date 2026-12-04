@@ -1,5 +1,7 @@
 "use server";
 
+import { settleRetraining } from "@/server/retraining";
+
 import { revalidatePath } from "next/cache";
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
@@ -136,6 +138,7 @@ export async function markShortAnswers(input: z.input<typeof marksInput>): Promi
     .where(and(eq(s.assessmentAttempts.id, attemptId), eq(s.assessmentAttempts.needsReview, true)))
     .returning({ id: s.assessmentAttempts.id });
   if (!updated) return { ok: false, error: "These answers were already marked." };
+  await settleRetraining(r.attempt.enrolmentId);
   await notifyUsers([r.user.id], { event: "assignment_reviewed", title: `${r.activity.title} was marked`, body: `Score ${score}%`, href: `/learn/item/${r.activity.id}` });
   refresh();
   return { ok: true, nextHref: await nextHref(user.id, attemptId) };

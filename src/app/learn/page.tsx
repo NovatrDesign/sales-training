@@ -9,7 +9,11 @@ import { FirstRun } from "@/components/learn/dashboard/onboarding";
 import { dayLabel } from "@/components/learn/item-meta";
 import { formatDateTime, formatDay, formatTime, istYmd } from "@/lib/time";
 import { getTraineeEnrolments, loadProgramState } from "@/server/learning";
+import { loadPlans } from "@/server/retraining";
 import { requireUser } from "@/server/session";
+import { RetrainingPlans } from "@/components/learn/dashboard/retraining";
+import { db, schema as s } from "@/db";
+import { inArray } from "drizzle-orm";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -70,6 +74,9 @@ export default async function TraineeDashboard() {
   }
   events.sort((a, b) => a.ymd.localeCompare(b.ymd));
 
+  const plans = await loadPlans(active.enrolmentId, { activeOnly: true });
+  const planAuthors = plans.length ? await db.query.users.findMany({ where: inArray(s.users.id, plans.map((p) => p.plan.createdBy)) }) : [];
+  const trainers = Object.fromEntries(planAuthors.map((u) => [u.id, `${u.firstName} ${u.lastName}`.trim()]));
   const cur = state.currentDay;
   const subtitle = [state.program.name, cur?.day.weekNumber ? `Week ${cur.day.weekNumber}` : null, cur ? dayLabel(cur.day.order) : null, formatDay(now)].filter(Boolean).join(" · ");
 
@@ -89,6 +96,7 @@ export default async function TraineeDashboard() {
       />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,766fr)_minmax(0,330fr)]">
         <div className="flex min-w-0 flex-col gap-6">
+          <RetrainingPlans plans={plans} trainers={trainers} />
           <ContinueLearning state={state} />
           <TrainingTimeline state={state} />
           <TodayAndPending state={state} now={now} />

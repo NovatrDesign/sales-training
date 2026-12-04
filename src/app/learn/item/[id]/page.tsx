@@ -19,6 +19,7 @@ import { fullName, requireUser } from "@/server/session";
 import { formatDateTime, formatDay, formatDuration, formatTime } from "@/lib/time";
 import { cn } from "@/lib/cn";
 import { ASSIGNMENT_PASS_PERCENT } from "@/lib/scoring";
+import { extraAttempts } from "@/server/retraining";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -260,7 +261,7 @@ async function AssessmentPanel({ item, state }: { item: ItemState; state: Progra
     db.query.assessmentAttempts.findMany({ where: and(eq(s.assessmentAttempts.enrolmentId, state.enrolment.id), eq(s.assessmentAttempts.activityId, a.id)), orderBy: desc(s.assessmentAttempts.attempt) }),
   ]);
   const passMark = state.batch.passMarkOverride ?? state.program.passMark;
-  const allowed = a.config.attempts ?? 1;
+  const allowed = (a.config.attempts ?? 1) + (await extraAttempts(state.enrolment.id, a.id));
   const submitted = attempts.filter((x) => x.submittedAt);
   const open = attempts.find((x) => !x.submittedAt);
   const left = allowed - attempts.length + (open ? 1 : 0);
