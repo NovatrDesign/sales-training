@@ -1,0 +1,11 @@
+/**
+ * Notification rows a trainee can tune (Figma 1265:3647). Each row covers one or more events sent by
+ * src/server/notify.ts; only events the app really sends are listed.
+ */
+export const TRAINEE_EVENT_ROWS = [
+  { key: "answers", label: "Answers to my questions", body: "When your trainer replies to a query, or it moves to another trainer", events: ["query_answered", "query_reassigned"], emailDefault: true },
+  { key: "reviews", label: "Reviews and scores", body: "When an assignment or short answer is marked", events: ["assignment_reviewed"], emailDefault: true },
+  { key: "retraining", label: "Retraining", body: "When your trainer assigns a retraining plan", events: ["retraining_assigned"], emailDefault: true },
+  { key: "nudges", label: "Reminders from your trainer", body: "When your trainer sends a nudge to catch up", events: ["nudge"], emailDefault: true },
+  { key: "batches", label: "New batches", body: "When you are added to a training batch", events: ["batch_added"], emailDefault: true },
+] as const;

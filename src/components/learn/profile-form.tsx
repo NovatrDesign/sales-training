@@ -1,0 +1,149 @@
+"use client";
+
+import { Camera, Lock } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useRef, useState, useTransition } from "react";
+import { Avatar } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Field, Input, Textarea } from "@/components/ui/form";
+import { useToast } from "@/components/ui/toast";
+import { uploadFile } from "@/lib/upload-client";
+import { checkUpload } from "@/lib/uploads";
+import { updateTraineeProfile, type TraineeProfileInput } from "@/server/actions/trainee-account";
+
+type Locked = { label: string; value: string }[];
+
+/** "Edit profile" for trainees (Figma 1265:3324). */
+export function TraineeProfileForm({ initial, locked, locations, blobEnabled }: { initial: TraineeProfileInput; locked: Locked; locations: string[]; blobEnabled: boolean }) {
+  const router = useRouter();
+  const { toast } = useToast();
+  const [v, setV] = useState(initial);
+  const [error, setError] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [pending, start] = useTransition();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const set = <K extends keyof TraineeProfileInput>(k: K, val: TraineeProfileInput[K]) => setV((x) => ({ ...x, [k]: val }));
+  const dirty = JSON.stringify(v) !== JSON.stringify(initial);
+
+  const pickPhoto = async (f: File) => {
+    setError(null);
+    const problem = checkUpload(f, "photos");
+    if (problem) return setError(problem);
+    setUploading(true);
+    try {
+      set("photoUrl", (await uploadFile(f, "photos", { blobEnabled })).url);
+    } catch (e) {
+      setError((e as Error).message || "The photo didn't upload. Try again.");
+    } finally {
+      setUploading(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  };
+
+  const save = () => {
+    setError(null);
+    start(async () => {
+      const res = await updateTraineeProfile(v);
+      if (!res.ok) return setError(res.error);
+      toast({ tone: "success", message: "Profile saved." });
+      router.push("/learn/profile");
+      router.refresh();
+    });
+  };
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        save();
+      }}
+      className="flex flex-col gap-[26px]"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <nav aria-label="Breadcrumb" className="mb-2 flex items-center gap-1.5 text-body text-muted">
+            <a href="/learn/profile" className="hover:text-brand-600 hover:underline">
+              Profile
+            </a>
+            <span aria-hidden>/</span>
+            <span className="font-semibold text-primary">Edit</span>
+          </nav>
+          <h1 className="text-[26px] font-bold leading-[1.2] text-primary">Edit profile</h1>
+          <p className="mt-2 text-body-strong font-normal text-muted">Your trainer and L&amp;D admin see these details.</p>
+        </div>
+        <div className="flex items-center gap-3">
+          <Button type="button" variant="secondary" onClick={() => (!dirty || window.confirm("Discard your changes?")) && router.push("/learn/profile")}>
+            Cancel
+          </Button>
+          <Button type="submit" loading={pending} disabled={uploading}>
+            Save changes
+          </Button>
+        </div>
+      </div>
+
+      {error && (
+        <p role="alert" className="rounded-md border border-[#fda29b] bg-[#fef3f2] px-4 py-3 text-body font-medium text-error">
+          {error}
+        </p>
+      )}
+
+      <div className="grid gap-[26px] lg:grid-cols-[minmax(0,1fr)_380px]">
+        <Card title="Personal details" titleId="personal">
+          <div className="flex flex-wrap items-center gap-4">
+            <Avatar name={`${v.firstName} ${v.lastName}`.trim() || "You"} src={v.photoUrl} size={72} />
+            <div>
+              <div className="flex items-center gap-3">
+                <Button type="button" variant="secondary" icon={<Camera className="size-4" aria-hidden />} loading={uploading} onClick={() => fileRef.current?.click()}>
+                  {v.photoUrl ? "Change photo" : "Upload photo"}
+                </Button>
+                {v.photoUrl && (
+                  <button type="button" onClick={() => set("photoUrl", null)} className="text-body font-semibold text-error hover:underline">
+                    Remove
+                  </button>
+                )}
+              </div>
+              <p className="mt-1.5 text-caption text-tertiary">JPG or PNG, up to 5 MB</p>
+            </div>
+            <input ref={fileRef} type="file" accept="image/png,image/jpeg" className="sr-only" aria-label="Profile photo" onChange={(e) => e.target.files?.[0] && void pickPhoto(e.target.files[0])} />
+          </div>
+          <div className="mt-5 grid gap-4 sm:grid-cols-2">
+            <Field label="First name">{(f) => <Input {...f} value={v.firstName} onChange={(e) => set("firstName", e.target.value)} maxLength={60} required autoComplete="given-name" />}</Field>
+            <Field label="Last name">{(f) => <Input {...f} value={v.lastName} onChange={(e) => set("lastName", e.target.value)} maxLength={60} autoComplete="family-name" />}</Field>
+            <Field label="Phone">{(f) => <Input {...f} type="tel" value={v.phone} onChange={(e) => set("phone", e.target.value)} placeholder="+91 98765 43210" maxLength={20} autoComplete="tel" />}</Field>
+            <Field label="Work location">
+              {(f) => (
+                <>
+                  <Input {...f} value={v.location} onChange={(e) => set("location", e.target.value)} placeholder="e.g. Bengaluru" maxLength={80} list="locations" />
+                  <datalist id="locations">
+                    {locations.map((l) => (
+                      <option key={l} value={l} />
+                    ))}
+                  </datalist>
+                </>
+              )}
+            </Field>
+          </div>
+          <Field label="Short bio (optional)" hint={`${v.bio.length} / 300`} className="mt-4">
+            {(f) => <Textarea {...f} rows={3} value={v.bio} onChange={(e) => set("bio", e.target.value)} placeholder="A line about you for your trainer." maxLength={300} />}
+          </Field>
+        </Card>
+
+        <Card title="Work details" titleId="work" className="self-start">
+          <p className="text-body text-secondary">Managed by your L&amp;D admin. Ask them to change these.</p>
+          <dl className="mt-4 flex flex-col gap-4">
+            {locked.map((r) => (
+              <div key={r.label}>
+                <dt className="text-body font-medium text-body">{r.label}</dt>
+                <dd className="mt-1.5 flex items-center justify-between gap-2 rounded-md border border-input bg-inset px-3.5 py-2.5 text-body text-secondary">
+                  <span className="min-w-0 truncate">{r.value}</span>
+                  <Lock className="size-3.5 shrink-0 text-tertiary" aria-label="Locked" />
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </Card>
+      </div>
+    </form>
+  );
+}

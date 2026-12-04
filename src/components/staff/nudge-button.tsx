@@ -120,7 +120,7 @@ export function NudgeButton({ batchId, batchName, programName, candidates }: { b
             {channel("In-app", inApp, setInApp)}
             {channel("Email", email, setEmail)}
           </div>
-          <p className="-mt-2 text-caption text-tertiary">Trainees who turned off nudge emails still get the in-app message.</p>
+          <p className="-mt-2 text-caption text-tertiary">Each trainee’s own notification settings still apply, so some may only get one of these.</p>
           {error && (
             <p role="alert" className="text-caption font-medium text-error">
               {error}
