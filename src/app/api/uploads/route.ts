@@ -4,7 +4,16 @@ import path from "node:path";
 import { NextResponse } from "next/server";
 import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
 import { auth } from "@/auth";
-import { ALLOWED_TYPES, MAX_UPLOAD_BYTES, UPLOAD_KINDS, checkFile, fileUrl, parseFilePath, type UploadKind } from "@/lib/uploads";
+import { eq } from "drizzle-orm";
+import { db, schema as s } from "@/db";
+import { ALLOWED_TYPES, MAX_UPLOAD_BYTES, STAFF_ONLY_KINDS, UPLOAD_KINDS, checkFile, fileUrl, parseFilePath, type UploadKind } from "@/lib/uploads";
+
+/** Trainees can't upload program content. */
+async function mayUpload(userId: string, kind: UploadKind) {
+  if (!STAFF_ONLY_KINDS.includes(kind)) return true;
+  const u = await db.query.users.findFirst({ where: eq(s.users.id, userId), columns: { role: true, status: true } });
+  return !!u && u.role !== "trainee" && u.status !== "deactivated";
+}
 
 export const runtime = "nodejs";
 
@@ -35,7 +44,9 @@ export async function POST(req: Request) {
         body,
         request: req,
         onBeforeGenerateToken: async (pathname) => {
-          if (parseFilePath(pathname)?.ownerId !== userId) throw new Error("You can only upload to your own folder.");
+          const parsed = parseFilePath(pathname);
+          if (parsed?.ownerId !== userId) throw new Error("You can only upload to your own folder.");
+          if (!(await mayUpload(userId, parsed.kind))) throw new Error("You can't upload this kind of file.");
           return {
             allowedContentTypes: Object.keys(ALLOWED_TYPES),
             maximumSizeInBytes: MAX_UPLOAD_BYTES,
@@ -57,6 +68,7 @@ export async function POST(req: Request) {
   const kind = String(form.get("kind") ?? "") as UploadKind;
   if (!(file instanceof File)) return NextResponse.json({ error: "No file" }, { status: 400 });
   if (!UPLOAD_KINDS.includes(kind)) return NextResponse.json({ error: "Unknown upload type" }, { status: 400 });
+  if (!(await mayUpload(userId, kind))) return NextResponse.json({ error: "You can't upload this kind of file." }, { status: 403 });
   const problem = checkFile(file);
   if (problem) return NextResponse.json({ error: problem }, { status: 400 });
   const pathname = `u/${userId}/${kind}/${randomUUID()}${ALLOWED_TYPES[file.type]}`;

@@ -172,3 +172,200 @@ export async function discardDraft(programId: string): Promise<Result> {
     return done(programId);
   });
 }
+
+/* ───────────── Items (Figma 1268:3372, 1269:3602, 1269:4129) ───────────── */
+
+const YT = /(?:v=|youtu\.be\/|embed\/|shorts\/|live\/)([\w-]{11})/;
+/** Accepts a YouTube link or a bare 11-character id. */
+function youtubeId(v: string) {
+  const t = v.trim();
+  if (/^[\w-]{11}$/.test(t)) return t;
+  return YT.exec(t)?.[1] ?? null;
+}
+
+const lines = (max: number) => z.array(z.string().trim().min(1).max(500)).max(max);
+const question = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("mcq"),
+    text: z.string().trim().min(3, "Every question needs text.").max(1000),
+    options: z.array(z.string().trim().min(1, "Options can't be empty.").max(300)).min(2, "Give each question at least two options.").max(8),
+    correct: z.number().int().min(0),
+    marks: z.number().int().min(1).max(20),
+  }),
+  z.object({
+    kind: z.literal("short"),
+    text: z.string().trim().min(3, "Every question needs text.").max(1000),
+    modelAnswer: z.string().trim().max(2000).optional(),
+    marks: z.number().int().min(1).max(20),
+  }),
+]);
+
+const itemInput = z.object({
+  programId: uuid,
+  activityId: uuid.nullable(),
+  dayId: uuid,
+  type: z.enum(["lecture", "reading", "assignment", "assessment", "qa", "activity", "floor"]),
+  title: z.string().trim().min(2, "Give the item a title.").max(160),
+  coverage: z.string().trim().max(1000),
+  outcome: z.string().trim().max(1000),
+  required: z.boolean(),
+  allowRatings: z.boolean(),
+  dueHours: z.number().int().min(0).max(24 * 14).nullable(),
+  // lecture
+  source: z.enum(["youtube", "jwplayer"]).optional(),
+  videoRef: z.string().trim().max(300).optional(),
+  minutes: z.number().int().min(0).max(600).optional(),
+  completionPercent: z.number().int().min(50).max(100).optional(),
+  allowMarkComplete: z.boolean().optional(),
+  // reading
+  format: z.enum(["pdf", "slides", "reading"]).optional(),
+  fileUrl: z.string().trim().max(500).optional(),
+  pages: z.number().int().min(0).max(2000).optional(),
+  // assignment / activity / floor
+  steps: lines(20).optional(),
+  allowResubmission: z.boolean().optional(),
+  rubric: z.array(z.object({ label: z.string().trim().min(1, "Rubric lines need a label.").max(200), maxPoints: z.number().int().min(1).max(100) })).max(12).optional(),
+  // assessment
+  assessmentKind: z.enum(["quiz", "assessment"]).optional(),
+  timeLimitMinutes: z.number().int().min(0).max(240).optional(),
+  attempts: z.number().int().min(1).max(10).optional(),
+  shuffle: z.boolean().optional(),
+  showAnswers: z.boolean().optional(),
+  lockUntilLecturesDone: z.boolean().optional(),
+  questions: z.array(question).max(100).optional(),
+  // qa
+  startsAt: z.string().max(40).optional(),
+  durationMinutes: z.number().int().min(5).max(600).optional(),
+  room: z.string().trim().max(200).optional(),
+  // tool testing
+  toolUrl: z.string().trim().max(500).optional(),
+  toolName: z.string().trim().max(120).optional(),
+  confirmLabel: z.string().trim().max(120).optional(),
+});
+export type ItemInput = z.input<typeof itemInput>;
+
+export async function saveItem(input: ItemInput): Promise<{ ok: true; href: string } | { ok: false; error: string }> {
+  try {
+    const d = itemInput.parse(input);
+    const user = await access(d.programId);
+    const { day, version } = await draftDay(d.programId, user.id, d.dayId);
+    const config: typeof s.activities.$inferInsert.config = {};
+    const row: Partial<typeof s.activities.$inferInsert> = {
+      type: d.type,
+      title: d.title,
+      coverage: d.coverage || null,
+      outcome: d.outcome || null,
+      required: d.required,
+      allowRatings: d.allowRatings,
+      dueOffsetMinutes: d.dueHours ? d.dueHours * 60 : null,
+      youtubeId: null,
+      jwMediaId: null,
+      durationSeconds: d.minutes ? d.minutes * 60 : null,
+      lockUntilLecturesDone: false,
+    };
+    switch (d.type) {
+      case "lecture": {
+        const ref = d.videoRef ?? "";
+        if (d.source === "jwplayer") {
+          if (!/^[A-Za-z0-9]{6,12}$/.test(ref)) return { ok: false, error: "Enter the JW Player media ID, e.g. aB3k9TzQ." };
+          row.jwMediaId = ref;
+        } else {
+          const id = youtubeId(ref);
+          if (!id) return { ok: false, error: "Paste a YouTube link, e.g. https://youtu.be/…" };
+          row.youtubeId = id;
+        }
+        row.completionPercent = d.completionPercent ?? 90;
+        config.allowMarkComplete = !!d.allowMarkComplete;
+        break;
+      }
+      case "reading":
+        config.format = d.format ?? "pdf";
+        if (d.fileUrl) {
+          if (!/^\/(api\/files\/|sample\/)/.test(d.fileUrl)) return { ok: false, error: "Upload the file again." };
+          config.fileUrl = d.fileUrl;
+        }
+        if (d.pages) config.pages = d.pages;
+        break;
+      case "assignment":
+        config.steps = d.steps ?? [];
+        config.allowResubmission = !!d.allowResubmission;
+        if (!d.rubric?.length) return { ok: false, error: "Add at least one rubric line so trainers can score it." };
+        config.maxPoints = d.rubric.reduce((n, r) => n + r.maxPoints, 0);
+        break;
+      case "assessment": {
+        config.assessmentKind = d.assessmentKind ?? "quiz";
+        config.timeLimitMinutes = d.timeLimitMinutes || undefined;
+        config.attempts = d.attempts ?? 1;
+        config.shuffle = !!d.shuffle;
+        config.showAnswers = !!d.showAnswers;
+        row.lockUntilLecturesDone = !!d.lockUntilLecturesDone;
+        for (const q of d.questions ?? []) if (q.kind === "mcq" && q.correct >= q.options.length) return { ok: false, error: `Mark the correct option for “${q.text}”.` };
+        break;
+      }
+      case "qa": {
+        // the form sends IST wall-clock time ("2027-03-01T16:00"); servers run in UTC
+        const raw = d.startsAt && !/(Z|[+-]\d\d:\d\d)$/.test(d.startsAt) ? `${d.startsAt.length === 16 ? `${d.startsAt}:00` : d.startsAt}+05:30` : d.startsAt;
+        if (!raw || Number.isNaN(Date.parse(raw))) return { ok: false, error: "Pick when the session starts." };
+        config.startsAt = new Date(raw).toISOString();
+        config.durationMinutes = d.durationMinutes ?? 60;
+        if (d.room) config.room = d.room;
+        break;
+      }
+      case "activity":
+      case "floor":
+        config.steps = d.steps ?? [];
+        if (d.toolUrl) {
+          if (!/^https:\/\//.test(d.toolUrl)) return { ok: false, error: "The tool link must start with https://" };
+          config.toolUrl = d.toolUrl;
+        }
+        if (d.toolName) config.toolName = d.toolName;
+        if (d.confirmLabel) config.confirmLabel = d.confirmLabel;
+        break;
+    }
+    row.config = config;
+
+    let id: string;
+    if (d.activityId) {
+      const { a } = await draftActivity(d.programId, user.id, d.activityId);
+      if (a.type !== d.type) return { ok: false, error: "An item's type can't change. Add a new item instead." };
+      id = a.id;
+      if (a.dayId !== day.id) {
+        const last = await db.query.activities.findFirst({ where: eq(s.activities.dayId, day.id), orderBy: (x, { desc }) => desc(x.order) });
+        row.dayId = day.id;
+        row.order = (last?.order ?? 0) + 1;
+      }
+      await db.update(s.activities).set(row).where(eq(s.activities.id, id));
+    } else {
+      const last = await db.query.activities.findFirst({ where: eq(s.activities.dayId, day.id), orderBy: (x, { desc }) => desc(x.order) });
+      const [created] = await db
+        .insert(s.activities)
+        .values({ ...(row as typeof s.activities.$inferInsert), dayId: day.id, order: (last?.order ?? 0) + 1, typeIndex: 0, type: d.type, title: d.title })
+        .returning({ id: s.activities.id });
+      id = created!.id;
+    }
+
+    // drafts are never taken by trainees, so questions and rubric lines can be replaced wholesale
+    if (d.type === "assessment") {
+      await db.delete(s.questions).where(eq(s.questions.activityId, id));
+      const qs = d.questions ?? [];
+      if (qs.length) {
+        await db.insert(s.questions).values(
+          qs.map((q, order) =>
+            q.kind === "mcq"
+              ? { activityId: id, order, kind: "mcq" as const, text: q.text, options: q.options, correct: q.correct, marks: q.marks }
+              : { activityId: id, order, kind: "short" as const, text: q.text, modelAnswer: q.modelAnswer || null, marks: q.marks },
+          ),
+        );
+      }
+    }
+    if (d.type === "assignment") {
+      await db.delete(s.rubricLines).where(eq(s.rubricLines.activityId, id));
+      await db.insert(s.rubricLines).values(d.rubric!.map((r, order) => ({ activityId: id, order, label: r.label, maxPoints: r.maxPoints })));
+    }
+    await renumber(version.id);
+    done(d.programId);
+    return { ok: true, href: `/train/programs/${d.programId}?day=${day.order}` };
+  } catch (e) {
+    return { ok: false, error: e instanceof z.ZodError ? e.issues[0]!.message : (e as Error).message };
+  }
+}

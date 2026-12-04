@@ -12,12 +12,29 @@ const isBatchTrainer = async (userId: string, batchId: string) =>
  *  - the person who uploaded it, and admins;
  *  - for an assignment file: the trainers of the trainee's batch;
  *  - for a query attachment: the trainee who raised the query, the trainer it's routed to and
- *    the batch's trainers.
+ *    the batch's trainers;
+ *  - for program content (PDFs, slides): trainers, and trainees in a batch on a version that uses
+ *    it, as long as the uploader is staff.
  * A file only counts as part of a submission or message written by its own uploader, so linking
  * someone else's file into your own record grants nothing.
  */
 export async function canReadFile(viewer: Viewer, ownerId: string, url: string): Promise<boolean> {
   if (viewer.id === ownerId || viewer.role === "admin") return true;
+
+  if (/\/content\//.test(url)) {
+    const owner = await db.query.users.findFirst({ where: eq(s.users.id, ownerId), columns: { role: true } });
+    if (!owner || owner.role === "trainee") return false;
+    if (viewer.role === "trainer") return true;
+    const [row] = await db
+      .select({ id: s.enrolments.id })
+      .from(s.activities)
+      .innerJoin(s.days, eq(s.days.id, s.activities.dayId))
+      .innerJoin(s.batches, eq(s.batches.programVersionId, s.days.versionId))
+      .innerJoin(s.enrolments, and(eq(s.enrolments.batchId, s.batches.id), eq(s.enrolments.userId, viewer.id)))
+      .where(sql`${s.activities.config}->>'fileUrl' = ${url}`)
+      .limit(1);
+    return !!row;
+  }
 
   const subs = await db
     .select({ batchId: s.enrolments.batchId })

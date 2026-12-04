@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AlertTriangle, CalendarDays } from "lucide-react";
+import { AlertTriangle, CalendarDays, Plus } from "lucide-react";
+import { LinkButton } from "@/components/ui/button";
 import { AddDay, DayTitle, DiscardDraft, ItemActions, PublishButton } from "@/components/staff/program-editor";
 import { Badge, CategoryTag } from "@/components/ui/badge";
 import { Card, PageHeader } from "@/components/ui/card";
@@ -45,6 +46,11 @@ export default async function CurriculumPage({ params, searchParams }: { params:
         actions={
           <>
             {isDraft && !neverPublished && <DiscardDraft programId={id} />}
+            {c.days.length > 0 && (
+              <LinkButton href={`/train/programs/${id}/items/new${dayParam ? `?day=${dayParam}` : ""}`} variant="secondary" icon={<Plus className="size-4" aria-hidden />}>
+                Add item
+              </LinkButton>
+            )}
             <PublishButton programId={id} programName={c.program.name} ok={ok} issues={issues} disabled={!isDraft} />
           </>
         }
@@ -104,6 +110,9 @@ export default async function CurriculumPage({ params, searchParams }: { params:
                       <CalendarDays className="size-4 text-brand-600" aria-hidden />
                       <DayTitle programId={id} dayId={d.id} label={dd(d.order)} title={d.title} empty={!d.items.length} />
                       {d.weekNumber && <Badge tone="neutral">Week {d.weekNumber}</Badge>}
+                      <Link href={`/train/programs/${id}/items/new?day=${d.order}`} className="ml-auto inline-flex items-center gap-1 text-body font-semibold text-brand-600 hover:underline">
+                        <Plus className="size-4" aria-hidden /> Add item
+                      </Link>
                     </span>
                   </td>
                 </tr>
@@ -121,7 +130,9 @@ export default async function CurriculumPage({ params, searchParams }: { params:
                           <CategoryTag category={categoryOf(a.type)}>{`${TYPE_LABEL[a.type === "reading" ? "lecture" : a.type]} ${a.typeIndex}`}</CategoryTag>
                         </td>
                         <td className="px-3 py-3.5 font-semibold text-primary">
-                          {a.title}
+                          <Link href={`/train/programs/${id}/items/${a.id}`} className="hover:text-brand-600 hover:underline">
+                            {a.title}
+                          </Link>
                           {a.type === "assessment" && <span className="block text-caption font-normal text-tertiary">{a.questions} question{a.questions === 1 ? "" : "s"}</span>}
                         </td>
                         <td className="px-3 py-3.5 text-secondary">{a.type === "lecture" ? (a.youtubeId ? "YouTube" : a.jwMediaId ? "JW Player" : <span className="text-error">Missing</span>) : "–"}</td>
