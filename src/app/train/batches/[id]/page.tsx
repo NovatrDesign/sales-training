@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray } from "drizzle-orm";
 import { CalendarDays, FileBarChart, Users } from "lucide-react";
 import { LinkButton } from "@/components/ui/button";
 import { AddPeopleButton } from "@/components/staff/batch-forms";
+import { NudgeButton } from "@/components/staff/nudge-button";
 import { Table, Td } from "@/components/staff/table";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge, type Tone } from "@/components/ui/badge";
@@ -35,7 +36,7 @@ export default async function BatchDetail({ params }: { params: Promise<{ id: st
   const batch = (await db.query.batches.findFirst({ where: eq(s.batches.id, id) }))!;
   const version = (await db.query.programVersions.findFirst({ where: eq(s.programVersions.id, batch.programVersionId) }))!;
   const program = (await db.query.programs.findFirst({ where: eq(s.programs.id, version.programId) }))!;
-  const [dayRows, trainers, openQ, scores, pool] = await Promise.all([
+  const [dayRows, trainers, openQ, scores, pool, nudges] = await Promise.all([
     db.query.days.findMany({ where: eq(s.days.versionId, version.id), orderBy: asc(s.days.order) }),
     db
       .select({ first: s.users.firstName, last: s.users.lastName, primary: s.batchTrainers.isPrimary })
@@ -51,6 +52,10 @@ export default async function BatchDetail({ params }: { params: Promise<{ id: st
       : [],
     Promise.all(b.rows.map((r) => loadProgramState(r.enrolmentId, r.userId).then((st) => st?.scores.overall ?? null))),
     b.state !== "completed" ? traineePool() : [],
+    db.query.auditEvents.findMany({
+      where: and(eq(s.auditEvents.action, "batch.nudge"), eq(s.auditEvents.targetId, id), gte(s.auditEvents.createdAt, new Date(Date.now() - 24 * 3600_000))),
+      orderBy: desc(s.auditEvents.createdAt),
+    }),
   ]);
 
   const passMark = batch.passMarkOverride ?? program.passMark;
@@ -66,6 +71,12 @@ export default async function BatchDetail({ params }: { params: Promise<{ id: st
   const currentIdx = unlockDays.reduce((cur, ymd, i) => (ymd <= today ? i : cur), -1);
 
   const subtitle = [b.programName, b.state === "upcoming" ? `starts ${formatDay(istInstant(b.start, 12))}` : `started ${formatDay(istInstant(b.start, 12))}`, plural(b.trainees, "trainee")].join(" · ");
+  const lastNudge = new Map<string, Date>();
+  for (const n of nudges) for (const uid of (n.after as { userIds?: string[] } | null)?.userIds ?? []) if (!lastNudge.has(uid)) lastNudge.set(uid, n.createdAt);
+  const nudgeable = b.rows
+    .filter((r) => r.attention === "behind" || r.attention === "inactive")
+    .sort((x, y) => y.daysBehind - x.daysBehind || x.name.localeCompare(y.name))
+    .map((r) => ({ enrolmentId: r.enrolmentId, name: r.name, issue: r.issue ?? "", nudged: lastNudge.has(r.userId) ? formatRelative(lastNudge.get(r.userId)!, now) : null }));
   const rows = b.rows.map((r, i) => ({ ...r, score: scores[i] })).sort((x, y) => x.name.localeCompare(y.name));
 
   return (
@@ -79,6 +90,7 @@ export default async function BatchDetail({ params }: { params: Promise<{ id: st
             <LinkButton href={`/train/reports/batch/${b.id}`} variant="secondary" icon={<FileBarChart className="size-4" aria-hidden />}>
               Report
             </LinkButton>
+            {nudgeable.length > 0 && <NudgeButton batchId={b.id} batchName={b.name} programName={b.programName} candidates={nudgeable} />}
             {b.state !== "completed" && <AddPeopleButton pool={pool} batches={[{ id: b.id, name: b.name }]} batchId={b.id} enrolled={{ [b.id]: b.rows.map((r) => r.userId) }} label="Add trainees" />}
           </>
         }

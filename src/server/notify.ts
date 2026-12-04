@@ -22,15 +22,18 @@ const EMAIL_DEFAULT: Record<string, boolean> = {
   due_soon: false,
 };
 
-/** In-app notification plus email, respecting each user's preferences. */
-export async function notifyUsers(userIds: string[], note: Note) {
+/**
+ * In-app notification plus email, respecting each user's preferences. `channels` lets the sender
+ * narrow it further (a trainer's nudge can be in-app only); it never overrides a user's opt-out.
+ */
+export async function notifyUsers(userIds: string[], note: Note, channels: { inApp: boolean; email: boolean } = { inApp: true, email: true }) {
   if (!userIds.length) return;
   const ids = [...new Set(userIds)];
   const prefs = await db.query.notificationPreferences.findMany({ where: and(inArray(s.notificationPreferences.userId, ids), eq(s.notificationPreferences.event, note.event)) });
   const pref = new Map(prefs.map((p) => [p.userId, p]));
-  const inApp = ids.filter((id) => pref.get(id)?.inApp ?? true);
+  const inApp = channels.inApp ? ids.filter((id) => pref.get(id)?.inApp ?? true) : [];
   if (inApp.length) await db.insert(s.notifications).values(inApp.map((userId) => ({ userId, event: note.event, title: note.title, body: note.body ?? null, href: note.href ?? null })));
-  const emailIds = ids.filter((id) => pref.get(id)?.email ?? EMAIL_DEFAULT[note.event] ?? false);
+  const emailIds = !channels.email ? [] : ids.filter((id) => pref.get(id)?.email ?? EMAIL_DEFAULT[note.event] ?? false);
   if (!emailIds.length) return;
   const users = await db.query.users.findMany({ where: inArray(s.users.id, emailIds) });
   await Promise.all(
