@@ -1,0 +1,202 @@
+"use client";
+
+import { AlertTriangle, ArrowDown, ArrowUp, Check, Pencil, Plus, Rocket, Trash2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/form";
+import { Modal } from "@/components/ui/modal";
+import { useToast } from "@/components/ui/toast";
+import { cn } from "@/lib/cn";
+import { addDay, deleteDay, deleteItem, discardDraft, moveItem, publishProgram, renameDay } from "@/server/actions/programs";
+
+type R = { ok: true } | { ok: false; error: string };
+
+function useAction() {
+  const router = useRouter();
+  const { toast } = useToast();
+  const [pending, start] = useTransition();
+  const go = (fn: () => Promise<R>, success?: string, after?: () => void) =>
+    start(async () => {
+      const res = await fn();
+      if (!res.ok) return toast({ tone: "error", message: res.error });
+      if (success) toast({ tone: "success", message: success });
+      after?.();
+      router.refresh();
+    });
+  return { pending, go };
+}
+
+const iconBtn = "inline-flex size-7 items-center justify-center rounded-md text-tertiary hover:bg-inset hover:text-primary disabled:opacity-30 disabled:pointer-events-none";
+
+export function ItemActions({ programId, activityId, title, first, last }: { programId: string; activityId: string; title: string; first: boolean; last: boolean }) {
+  const { pending, go } = useAction();
+  return (
+    <span className={cn("flex items-center gap-0.5", pending && "opacity-50")}>
+      <button type="button" className={iconBtn} disabled={pending || first} onClick={() => go(() => moveItem(programId, activityId, "up"))} aria-label={`Move ${title} up`}>
+        <ArrowUp className="size-4" aria-hidden />
+      </button>
+      <button type="button" className={iconBtn} disabled={pending || last} onClick={() => go(() => moveItem(programId, activityId, "down"))} aria-label={`Move ${title} down`}>
+        <ArrowDown className="size-4" aria-hidden />
+      </button>
+      <button
+        type="button"
+        className={cn(iconBtn, "hover:text-error")}
+        disabled={pending}
+        onClick={() => window.confirm(`Delete “${title}” from the draft?`) && go(() => deleteItem(programId, activityId), "Item deleted from the draft.")}
+        aria-label={`Delete ${title}`}
+      >
+        <Trash2 className="size-4" aria-hidden />
+      </button>
+    </span>
+  );
+}
+
+export function DayTitle({ programId, dayId, label, title, empty }: { programId: string; dayId: string; label: string; title: string; empty: boolean }) {
+  const { pending, go } = useAction();
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(title);
+  if (editing) {
+    return (
+      <form
+        className="flex items-center gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          go(() => renameDay(programId, dayId, value), undefined, () => setEditing(false));
+        }}
+      >
+        <span className="text-body font-semibold text-brand-600">{label} ·</span>
+        <Input value={value} onChange={(e) => setValue(e.target.value)} className="h-8 w-72" aria-label={`${label} title`} autoFocus maxLength={120} />
+        <Button type="submit" size="sm" loading={pending}>
+          Save
+        </Button>
+        <Button type="button" size="sm" variant="tertiary" onClick={() => (setEditing(false), setValue(title))}>
+          Cancel
+        </Button>
+      </form>
+    );
+  }
+  return (
+    <span className="flex items-center gap-1.5">
+      <span className="text-body font-semibold text-brand-600">
+        {label} · {title}
+      </span>
+      <button type="button" className={iconBtn} onClick={() => setEditing(true)} aria-label={`Rename ${label}`}>
+        <Pencil className="size-3.5" aria-hidden />
+      </button>
+      {empty && (
+        <button type="button" className={cn(iconBtn, "hover:text-error")} disabled={pending} onClick={() => go(() => deleteDay(programId, dayId), `${label} deleted.`)} aria-label={`Delete ${label}`}>
+          <Trash2 className="size-3.5" aria-hidden />
+        </button>
+      )}
+    </span>
+  );
+}
+
+export function AddDay({ programId, next }: { programId: string; next: number }) {
+  const { pending, go } = useAction();
+  const [open, setOpen] = useState(false);
+  const [value, setValue] = useState("");
+  if (!open) {
+    return (
+      <button type="button" onClick={() => setOpen(true)} className="inline-flex items-center gap-1.5 text-body font-semibold text-brand-600 hover:underline">
+        <Plus className="size-4" aria-hidden /> Add day
+      </button>
+    );
+  }
+  return (
+    <form
+      className="flex flex-wrap items-center gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        go(() => addDay(programId, value), `Day ${String(next).padStart(2, "0")} added.`, () => (setOpen(false), setValue("")));
+      }}
+    >
+      <span className="text-body font-semibold text-primary">Day {String(next).padStart(2, "0")} ·</span>
+      <Input value={value} onChange={(e) => setValue(e.target.value)} placeholder="Day title, e.g. Objection handling" className="h-9 w-80" aria-label="New day title" autoFocus maxLength={120} />
+      <Button type="submit" size="sm" loading={pending}>
+        Add day
+      </Button>
+      <Button type="button" size="sm" variant="tertiary" onClick={() => setOpen(false)}>
+        Cancel
+      </Button>
+    </form>
+  );
+}
+
+export function DiscardDraft({ programId }: { programId: string }) {
+  const { pending, go } = useAction();
+  return (
+    <Button variant="secondary" loading={pending} onClick={() => window.confirm("Discard every unpublished change and go back to the published version?") && go(() => discardDraft(programId), "Draft discarded.")}>
+      Discard draft
+    </Button>
+  );
+}
+
+export function PublishButton({
+  programId,
+  programName,
+  ok,
+  issues,
+  disabled,
+}: {
+  programId: string;
+  programName: string;
+  ok: string[];
+  issues: { level: "error" | "warning"; text: string }[];
+  disabled?: boolean;
+}) {
+  const { pending, go } = useAction();
+  const [open, setOpen] = useState(false);
+  const [note, setNote] = useState("");
+  const blocked = issues.some((i) => i.level === "error");
+  const warned = issues.length > 0;
+  return (
+    <>
+      <Button onClick={() => setOpen(true)} disabled={disabled} title={disabled ? "No unpublished changes" : undefined}>
+        Publish
+      </Button>
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        size="md"
+        title={
+          <span className="flex items-center gap-3">
+            <span className="inline-flex size-10 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
+              <Rocket className="size-5" aria-hidden />
+            </span>
+            Publish {programName}?
+          </span>
+        }
+        description="Trainees in new batches will see it. Running batches keep the version they started with."
+        footer={
+          <div className="grid w-full grid-cols-2 gap-3">
+            <Button variant="secondary" onClick={() => setOpen(false)}>
+              {warned ? "Fix first" : "Cancel"}
+            </Button>
+            <Button disabled={blocked} loading={pending} onClick={() => go(() => publishProgram(programId, note), `${programName} published.`, () => setOpen(false))}>
+              {warned && !blocked ? "Publish anyway" : "Publish"}
+            </Button>
+          </div>
+        }
+      >
+        <ul className="flex flex-col gap-2.5">
+          {ok.map((t) => (
+            <li key={t} className="flex items-center gap-2.5 rounded-md bg-inset px-4 py-3 text-body text-strong">
+              <Check className="size-4 shrink-0 text-success" aria-hidden /> {t}
+            </li>
+          ))}
+          {issues.map((i) => (
+            <li key={i.text} className={cn("flex items-start gap-2.5 rounded-md px-4 py-3 text-body", i.level === "error" ? "bg-[#fef3f2] text-error" : "bg-[#fffaeb] text-[#b54708]")}>
+              <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden /> {i.text}
+            </li>
+          ))}
+        </ul>
+        <label className="mt-5 block text-body font-medium text-body" htmlFor="change-note">
+          Change note (shown in the audit log)
+        </label>
+        <Input id="change-note" className="mt-1.5" value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} placeholder="What changed, e.g. New pricing lecture on Day 03" />
+      </Modal>
+    </>
+  );
+}

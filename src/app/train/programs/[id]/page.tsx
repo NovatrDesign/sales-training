@@ -1,0 +1,152 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { AlertTriangle, CalendarDays } from "lucide-react";
+import { AddDay, DayTitle, DiscardDraft, ItemActions, PublishButton } from "@/components/staff/program-editor";
+import { Badge, CategoryTag } from "@/components/ui/badge";
+import { Card, PageHeader } from "@/components/ui/card";
+import { categoryOf, TYPE_LABEL } from "@/lib/categories";
+import { cn } from "@/lib/cn";
+import { formatDay } from "@/lib/time";
+import { checkCurriculum, loadCurriculum, trainerProgramIds } from "@/server/programs";
+import { requireUser } from "@/server/session";
+
+export const metadata: Metadata = { title: "Curriculum" };
+
+const dd = (n: number) => `Day ${String(n).padStart(2, "0")}`;
+const isUuid = (v: string) => /^[0-9a-f-]{36}$/i.test(v);
+
+export default async function CurriculumPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ day?: string }> }) {
+  const user = await requireUser("trainer");
+  const { id } = await params;
+  if (!isUuid(id) || !(await trainerProgramIds(user.id)).includes(id)) notFound();
+  const c = await loadCurriculum(id);
+  if (!c) notFound();
+  const dayParam = Number((await searchParams).day);
+  const shown = c.days.filter((d) => !dayParam || d.order === dayParam);
+  const items = c.days.flatMap((d) => d.items);
+  const isDraft = c.version.status === "draft";
+  const { ok, issues } = checkCurriculum(c);
+  const neverPublished = c.program.status === "draft";
+  const flat = c.days.flatMap((d) => d.items.map((a) => a.id));
+
+  const subtitle = [
+    `${c.days.length} day${c.days.length === 1 ? "" : "s"}`,
+    `${items.length} item${items.length === 1 ? "" : "s"}`,
+    isDraft ? `Draft of version ${c.version.versionNo}, not published yet` : `Version ${c.version.versionNo}${c.version.publishedAt ? `, published ${formatDay(c.version.publishedAt)}` : ""}`,
+  ].join(" · ");
+
+  return (
+    <>
+      <PageHeader
+        title={c.program.name}
+        subtitle={subtitle}
+        breadcrumb={[{ label: "Programs", href: "/train/programs" }]}
+        actions={
+          <>
+            {isDraft && !neverPublished && <DiscardDraft programId={id} />}
+            <PublishButton programId={id} programName={c.program.name} ok={ok} issues={issues} disabled={!isDraft} />
+          </>
+        }
+      />
+
+      {!isDraft && (
+        <p className="rounded-lg border border-subtle bg-surface px-4 py-3 text-body text-secondary">
+          You&apos;re looking at the published version. Your first change starts a draft; running batches keep this version until you publish and start a new batch.
+        </p>
+      )}
+      {issues.length > 0 && (
+        <p role="status" className={cn("flex items-start gap-2.5 rounded-lg px-4 py-3 text-body font-medium", issues.some((i) => i.level === "error") ? "bg-[#fef3f2] text-error" : "bg-[#fffaeb] text-[#b54708]")}>
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <span>
+            {issues.length} {issues.length === 1 ? "thing needs" : "things need"} attention: {issues.map((i) => i.text).join("; ")}.
+          </span>
+        </p>
+      )}
+
+      <nav aria-label="Days" className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-full bg-mutedbg p-1">
+        {[{ key: 0, label: "All days" }, ...c.days.map((d) => ({ key: d.order, label: dd(d.order) }))].map((t) => {
+          const on = (dayParam || 0) === t.key;
+          return (
+            <Link
+              key={t.key}
+              href={t.key ? `?day=${t.key}` : "?"}
+              aria-current={on ? "page" : undefined}
+              className={cn("whitespace-nowrap rounded-full px-4 py-1.5 text-body font-semibold", on ? "bg-surface text-primary shadow-sm" : "text-muted hover:text-primary")}
+            >
+              {t.label}
+            </Link>
+          );
+        })}
+      </nav>
+
+      <Card padding={0} className="overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[960px] text-left text-body">
+            <thead className="border-b border-subtle text-caption font-semibold text-tertiary">
+              <tr>
+                <th className="w-24 px-4 py-3">
+                  <span className="sr-only">Order</span>
+                </th>
+                <th className="w-12 px-2 py-3">#</th>
+                <th className="w-36 px-3 py-3">Category</th>
+                <th className="px-3 py-3">Topic</th>
+                <th className="w-20 px-3 py-3">Video</th>
+                <th className="px-3 py-3">Key coverage</th>
+                <th className="px-3 py-3">Outcome</th>
+              </tr>
+            </thead>
+            {shown.map((d) => (
+              <tbody key={d.id}>
+                <tr className="border-b border-subtle bg-brand-25">
+                  <td colSpan={7} className="px-4 py-2.5">
+                    <span className="flex items-center gap-2">
+                      <CalendarDays className="size-4 text-brand-600" aria-hidden />
+                      <DayTitle programId={id} dayId={d.id} label={dd(d.order)} title={d.title} empty={!d.items.length} />
+                      {d.weekNumber && <Badge tone="neutral">Week {d.weekNumber}</Badge>}
+                    </span>
+                  </td>
+                </tr>
+                {d.items.length ? (
+                  d.items.map((a) => {
+                    const idx = flat.indexOf(a.id);
+                    const missing = !a.coverage?.trim() || !a.outcome?.trim();
+                    return (
+                      <tr key={a.id} className={cn("border-b border-subtle align-top", missing && "bg-[#fffcf5]")}>
+                        <td className="px-4 py-3">
+                          <ItemActions programId={id} activityId={a.id} title={a.title} first={idx === 0} last={idx === flat.length - 1} />
+                        </td>
+                        <td className="px-2 py-3.5 text-tertiary">{idx + 1}</td>
+                        <td className="px-3 py-3.5">
+                          <CategoryTag category={categoryOf(a.type)}>{`${TYPE_LABEL[a.type === "reading" ? "lecture" : a.type]} ${a.typeIndex}`}</CategoryTag>
+                        </td>
+                        <td className="px-3 py-3.5 font-semibold text-primary">
+                          {a.title}
+                          {a.type === "assessment" && <span className="block text-caption font-normal text-tertiary">{a.questions} question{a.questions === 1 ? "" : "s"}</span>}
+                        </td>
+                        <td className="px-3 py-3.5 text-secondary">{a.type === "lecture" ? (a.youtubeId ? "YouTube" : a.jwMediaId ? "JW Player" : <span className="text-error">Missing</span>) : "–"}</td>
+                        <td className={cn("px-3 py-3.5", a.coverage?.trim() ? "text-secondary" : "text-[#b54708]")}>{a.coverage?.trim() || "Missing"}</td>
+                        <td className={cn("px-3 py-3.5", a.outcome?.trim() ? "text-secondary" : "text-[#b54708]")}>{a.outcome?.trim() || "Missing"}</td>
+                      </tr>
+                    );
+                  })
+                ) : (
+                  <tr className="border-b border-subtle">
+                    <td colSpan={7} className="px-4 py-4 text-body text-tertiary">
+                      No activities on this day yet.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            ))}
+          </table>
+        </div>
+        {!dayParam && (
+          <div className="px-4 py-4">
+            <AddDay programId={id} next={c.days.length + 1} />
+          </div>
+        )}
+      </Card>
+    </>
+  );
+}
