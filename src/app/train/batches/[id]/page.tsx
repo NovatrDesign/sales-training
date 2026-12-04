@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { CalendarDays, Users } from "lucide-react";
+import { AddPeopleButton } from "@/components/staff/batch-forms";
 import { Table, Td } from "@/components/staff/table";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge, type Tone } from "@/components/ui/badge";
@@ -10,6 +11,7 @@ import { Card, CardLink, EmptyState, PageHeader, StatCard } from "@/components/u
 import { ProgressBar } from "@/components/ui/progress";
 import { db, schema as s } from "@/db";
 import { dayUnlockAt, formatDay, formatRelative, formatTime, istInstant, istYmd } from "@/lib/time";
+import { traineePool } from "@/server/batch-form";
 import { loadProgramState } from "@/server/learning";
 import { requireUser } from "@/server/session";
 import { trainerBatchSummaries } from "@/server/staff";
@@ -32,7 +34,7 @@ export default async function BatchDetail({ params }: { params: Promise<{ id: st
   const batch = (await db.query.batches.findFirst({ where: eq(s.batches.id, id) }))!;
   const version = (await db.query.programVersions.findFirst({ where: eq(s.programVersions.id, batch.programVersionId) }))!;
   const program = (await db.query.programs.findFirst({ where: eq(s.programs.id, version.programId) }))!;
-  const [dayRows, trainers, openQ, scores] = await Promise.all([
+  const [dayRows, trainers, openQ, scores, pool] = await Promise.all([
     db.query.days.findMany({ where: eq(s.days.versionId, version.id), orderBy: asc(s.days.order) }),
     db
       .select({ first: s.users.firstName, last: s.users.lastName, primary: s.batchTrainers.isPrimary })
@@ -47,6 +49,7 @@ export default async function BatchDetail({ params }: { params: Promise<{ id: st
           .orderBy(asc(s.queries.createdAt))
       : [],
     Promise.all(b.rows.map((r) => loadProgramState(r.enrolmentId, r.userId).then((st) => st?.scores.overall ?? null))),
+    b.state !== "completed" ? traineePool() : [],
   ]);
 
   const passMark = batch.passMarkOverride ?? program.passMark;
@@ -66,7 +69,12 @@ export default async function BatchDetail({ params }: { params: Promise<{ id: st
 
   return (
     <>
-      <PageHeader title={b.name} subtitle={subtitle} breadcrumb={[{ label: "Batches", href: "/train/batches" }]} />
+      <PageHeader
+        title={b.name}
+        subtitle={subtitle}
+        breadcrumb={[{ label: "Batches", href: "/train/batches" }]}
+        actions={b.state !== "completed" ? <AddPeopleButton pool={pool} batches={[{ id: b.id, name: b.name }]} batchId={b.id} enrolled={{ [b.id]: b.rows.map((r) => r.userId) }} label="Add trainees" /> : undefined}
+      />
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard

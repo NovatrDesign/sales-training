@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarDays, LayoutGrid } from "lucide-react";
+import { CalendarDays, LayoutGrid, Plus } from "lucide-react";
 import { ListFilters } from "@/components/staff/list-filters";
 import { Table, Td } from "@/components/staff/table";
 import { Badge, type Tone } from "@/components/ui/badge";
+import { LinkButton } from "@/components/ui/button";
 import { Card, EmptyState, PageHeader } from "@/components/ui/card";
 import { ProgressBar } from "@/components/ui/progress";
 import { cn } from "@/lib/cn";
@@ -49,7 +50,15 @@ export default async function BatchesPage({ searchParams }: { searchParams: Prom
 
   return (
     <>
-      <PageHeader title="Batches" subtitle="Every batch you train, across programs and departments." />
+      <PageHeader
+        title="Batches"
+        subtitle="Every batch you train, across programs and departments."
+        actions={
+          <LinkButton href="/train/batches/new" icon={<Plus className="size-4" aria-hidden />}>
+            Create batch
+          </LinkButton>
+        }
+      />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <nav aria-label="Batch status" className="inline-flex rounded-full bg-mutedbg p-1">
           {TABS.map((t) => {

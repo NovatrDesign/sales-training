@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronRight, Download, Users } from "lucide-react";
+import { AddPeopleButton } from "@/components/staff/batch-forms";
 import { ListFilters } from "@/components/staff/list-filters";
 import { Table, Td } from "@/components/staff/table";
 import { Avatar } from "@/components/ui/avatar";
@@ -8,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
 import { Card, EmptyState, PageHeader } from "@/components/ui/card";
 import { ProgressBar } from "@/components/ui/progress";
+import { openBatchesFor, traineePool } from "@/server/batch-form";
 import { requireUser } from "@/server/session";
 import { trainerBatches } from "@/server/staff";
 import { STATUS_LABEL, trainerTrainees, type TraineeStatus } from "@/server/trainees";
@@ -19,7 +21,7 @@ const BAR: Record<TraineeStatus, "brand" | "warning" | "success"> = { on_track: 
 export default async function TraineesPage({ searchParams }: { searchParams: Promise<{ q?: string; batch?: string; status?: string }> }) {
   const user = await requireUser("trainer");
   const sp = await searchParams;
-  const [all, batches] = await Promise.all([trainerTrainees(user.id), trainerBatches(user.id)]);
+  const [all, batches, pool, open] = await Promise.all([trainerTrainees(user.id), trainerBatches(user.id), traineePool(), openBatchesFor(user.id)]);
   const q = (sp.q ?? "").trim().toLowerCase();
   const rows = all
     .filter((r) => !q || r.name.toLowerCase().includes(q) || r.email.toLowerCase().includes(q))
@@ -33,10 +35,13 @@ export default async function TraineesPage({ searchParams }: { searchParams: Pro
         title="Trainees"
         subtitle="Everyone in your batches, their progress and their training. Open a name for the full picture."
         actions={
-          <a href="/train/trainees/export" className={buttonClass("secondary")} download>
-            <Download className="size-4" aria-hidden />
-            Export
-          </a>
+          <>
+            <a href="/train/trainees/export" className={buttonClass("secondary")} download>
+              <Download className="size-4" aria-hidden />
+              Export
+            </a>
+            <AddPeopleButton pool={pool} batches={open.batches} enrolled={open.enrolled} />
+          </>
         }
       />
       <Card padding={0}>
