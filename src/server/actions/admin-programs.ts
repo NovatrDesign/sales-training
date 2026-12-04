@@ -7,7 +7,8 @@ import { db, schema as s } from "@/db";
 import { istYmd, nthWorkingDay } from "@/lib/time";
 import { audit } from "@/server/audit";
 import { notifyUsers } from "@/server/notify";
-import { actionUser } from "@/server/session";
+import { checkCurriculum, loadCurriculum, publishVersion, submittedDraft } from "@/server/programs";
+import { actionUser, fullName } from "@/server/session";
 
 type Result = { ok: true } | { ok: false; error: string };
 const uuid = z.string().uuid();
@@ -85,6 +86,62 @@ export async function restoreProgram(programId: string): Promise<Result> {
   const status = live ? "live" : "draft";
   await db.update(s.programs).set({ status, updatedAt: new Date() }).where(eq(s.programs.id, programId));
   await audit({ actorId: admin.id, action: "program.restore", targetType: "program", targetId: programId, after: { status } });
+  done(programId);
+  return { ok: true };
+}
+
+/* ───────────── Approval (Figma 1271:3337) ───────────── */
+
+/** Owner, listed trainers and whoever submitted: everyone who should hear about a review. */
+async function programPeople(programId: string, ownerId: string | null, submittedBy: string | null) {
+  const listed = await db.query.programTrainers.findMany({ where: eq(s.programTrainers.programId, programId) });
+  return [...new Set([ownerId, submittedBy, ...listed.map((l) => l.userId)].filter((x): x is string => !!x))];
+}
+
+const reviewNote = z.string().trim().max(1000);
+
+export async function approveProgram(programId: string, note: string): Promise<Result> {
+  const admin = await actionUser("admin");
+  const p = await program(programId);
+  if (!p) return { ok: false, error: "This program no longer exists." };
+  const draft = await submittedDraft(programId);
+  if (!draft) return { ok: false, error: "There's nothing waiting for approval. The trainer may have withdrawn it." };
+  const c = await loadCurriculum(programId);
+  if (!c || c.version.id !== draft.id) return { ok: false, error: "Refresh and try again." };
+  const blocking = checkCurriculum(c).issues.filter((i) => i.level === "error");
+  if (blocking.length) return { ok: false, error: `This version can't be published yet: ${blocking[0]!.text}. Send it back instead.` };
+  const text = reviewNote.catch("").parse(note) || null;
+  await publishVersion(programId, draft.id, admin.id, c.days.length);
+  await audit({ actorId: admin.id, action: "program.publish", targetType: "program", targetId: programId, after: { version: draft.versionNo, days: c.days.length, submittedBy: draft.submittedBy }, reason: text ?? draft.changeNote });
+  await notifyUsers(await programPeople(programId, p.ownerId, draft.submittedBy), {
+    event: "program_reviewed",
+    title: `${p.name} v${draft.versionNo} is published`,
+    body: text ? `${fullName(admin)}: ${text}` : `${fullName(admin)} approved it. New batches get this version.`,
+    href: `/train/programs/${programId}`,
+  });
+  done(programId);
+  return { ok: true };
+}
+
+export async function sendBackProgram(programId: string, note: string): Promise<Result> {
+  const admin = await actionUser("admin");
+  const p = await program(programId);
+  if (!p) return { ok: false, error: "This program no longer exists." };
+  const draft = await submittedDraft(programId);
+  if (!draft) return { ok: false, error: "There's nothing waiting for approval. The trainer may have withdrawn it." };
+  const text = reviewNote.safeParse(note);
+  if (!text.success || text.data.length < 3) return { ok: false, error: "Say what needs to change, so the trainer knows what to fix." };
+  await db
+    .update(s.programVersions)
+    .set({ submittedAt: null, submittedBy: null, reviewNote: text.data, reviewedBy: admin.id, reviewedAt: new Date() })
+    .where(eq(s.programVersions.id, draft.id));
+  await audit({ actorId: admin.id, action: "program.send_back", targetType: "program", targetId: programId, after: { version: draft.versionNo }, reason: text.data });
+  await notifyUsers(await programPeople(programId, p.ownerId, draft.submittedBy), {
+    event: "program_reviewed",
+    title: `${p.name} v${draft.versionNo} was sent back`,
+    body: `${fullName(admin)}: ${text.data}`,
+    href: `/train/programs/${programId}`,
+  });
   done(programId);
   return { ok: true };
 }

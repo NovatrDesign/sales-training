@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, RotateCcw, X } from "lucide-react";
+import { AlertTriangle, Archive, Check, ClipboardCheck, RotateCcw, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Avatar } from "@/components/ui/avatar";
@@ -8,7 +8,8 @@ import { Button, IconButton } from "@/components/ui/button";
 import { Field, Select, Textarea } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
-import { addProgramTrainer, archiveProgram, removeProgramTrainer, restoreProgram } from "@/server/actions/admin-programs";
+import { addProgramTrainer, approveProgram, archiveProgram, removeProgramTrainer, restoreProgram, sendBackProgram } from "@/server/actions/admin-programs";
+import { cn } from "@/lib/cn";
 
 type Res = { ok: true } | { ok: false; error: string };
 
@@ -76,7 +77,7 @@ export function ProgramTrainers({ programId, trainers, options }: { programId: s
           </Button>
         </div>
       )}
-      <p className="text-caption text-tertiary">Trainers here can edit and publish the program. They’re told in the app when you add them.</p>
+      <p className="text-caption text-tertiary">Trainers here can edit the program and submit it for approval. They’re told in the app when you add them.</p>
       {error && (
         <p role="alert" className="text-caption font-medium text-error">
           {error}
@@ -137,6 +138,79 @@ export function ArchiveButton({ programId, name, archived }: { programId: string
         <div className="flex flex-col gap-4">
           <Field label="Reason (optional)" hint="Saved to the audit log.">
             {(f) => <Textarea {...f} rows={2} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} />}
+          </Field>
+          {error && (
+            <p role="alert" className="text-caption font-medium text-error">
+              {error}
+            </p>
+          )}
+        </div>
+      </Modal>
+    </>
+  );
+}
+
+type Waiting = { versionNo: number; submittedBy: string | null; note: string | null; ok: string[]; issues: { level: "error" | "warning"; text: string }[]; replaces: number | null };
+
+/** "Review and approve" (Figma 1271:3337): the trainer's checks, then publish or send back with notes. */
+export function ReviewButton({ programId, name, waiting }: { programId: string; name: string; waiting: Waiting }) {
+  const { pending, error, setError, run } = useRun();
+  const [open, setOpen] = useState(false);
+  const [note, setNote] = useState("");
+  const blocked = waiting.issues.some((i) => i.level === "error");
+  const who = waiting.submittedBy ?? "The trainer";
+  const first = who.split(" ")[0];
+
+  return (
+    <>
+      <Button
+        icon={<ClipboardCheck className="size-4" aria-hidden />}
+        onClick={() => {
+          setNote("");
+          setError(null);
+          setOpen(true);
+        }}
+      >
+        Review and approve
+      </Button>
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        size="md"
+        title={`Approve ${name} v${waiting.versionNo}?`}
+        description={`${who} submitted it. Once approved, new batches get this version${waiting.replaces ? `; running batches keep v${waiting.replaces}` : ""}.`}
+        dirty={!!note.trim()}
+        footer={
+          <div className="grid w-full grid-cols-2 gap-3">
+            <Button variant="secondary" loading={pending} onClick={() => run(() => sendBackProgram(programId, note), `Sent back to ${first}.`, () => setOpen(false))} disabled={note.trim().length < 3}>
+              Send back with notes
+            </Button>
+            <Button loading={pending} disabled={blocked} onClick={() => run(() => approveProgram(programId, note), `${name} v${waiting.versionNo} is published.`, () => setOpen(false))}>
+              Approve and publish
+            </Button>
+          </div>
+        }
+      >
+        <div className="flex flex-col gap-4">
+          {waiting.note && (
+            <p className="rounded-md border border-subtle px-4 py-3 text-body text-secondary">
+              <span className="font-semibold text-primary">{first}’s note:</span> {waiting.note}
+            </p>
+          )}
+          <ul className="flex flex-col gap-2.5" aria-label="Checks">
+            {waiting.ok.map((t) => (
+              <li key={t} className="flex items-center gap-2.5 rounded-md bg-inset px-4 py-3 text-body text-strong">
+                <Check className="size-4 shrink-0 text-success" aria-hidden /> {t}
+              </li>
+            ))}
+            {waiting.issues.map((i) => (
+              <li key={i.text} className={cn("flex items-start gap-2.5 rounded-md px-4 py-3 text-body", i.level === "error" ? "bg-[#fef3f2] text-error" : "bg-[#fffaeb] text-[#b54708]")}>
+                <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden /> {i.text}
+              </li>
+            ))}
+          </ul>
+          <Field label={`Note to ${first}`} hint="Needed to send it back. Optional when approving; they see it either way.">
+            {(f) => <Textarea {...f} rows={3} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Looks good. Please add the Day 04 outcome before the next batch." />}
           </Field>
           {error && (
             <p role="alert" className="text-caption font-medium text-error">

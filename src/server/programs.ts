@@ -27,6 +27,32 @@ export async function assertNotArchived(programId: string) {
   if (p?.status === "archived") throw new Error("This program is archived. Ask an admin to restore it before editing.");
 }
 
+/** The open draft, if a trainer has submitted it for approval. */
+export async function submittedDraft(programId: string) {
+  const d = await db.query.programVersions.findFirst({ where: and(eq(s.programVersions.programId, programId), eq(s.programVersions.status, "draft")) });
+  return d?.submittedAt ? d : null;
+}
+
+/** A submitted draft is locked until an admin reviews it or the trainer withdraws it. */
+export async function assertNotSubmitted(programId: string) {
+  if (await submittedDraft(programId)) throw new Error("This version is waiting for approval. Withdraw it to make changes.");
+}
+
+/**
+ * Make a draft the live version. Called when an admin approves it. New batches get it; running
+ * batches keep the version they started with.
+ */
+export async function publishVersion(programId: string, versionId: string, approverId: string, days: number) {
+  await db.transaction(async (tx) => {
+    await tx.update(s.programVersions).set({ status: "archived" }).where(and(eq(s.programVersions.programId, programId), eq(s.programVersions.status, "live")));
+    await tx
+      .update(s.programVersions)
+      .set({ status: "live", publishedBy: approverId, publishedAt: new Date(), reviewedBy: approverId, reviewedAt: new Date(), reviewNote: null })
+      .where(eq(s.programVersions.id, versionId));
+    await tx.update(s.programs).set({ status: "live", lengthDays: days, updatedAt: new Date() }).where(eq(s.programs.id, programId));
+  });
+}
+
 /** The version the editor shows: the open draft, else the latest live one, else the latest of any. */
 export async function workingVersion(programId: string): Promise<Version | null> {
   const versions = await db.query.programVersions.findMany({ where: eq(s.programVersions.programId, programId), orderBy: desc(s.programVersions.versionNo) });
@@ -42,6 +68,7 @@ export type ProgramCard = {
   batches: number;
   trainees: number;
   hasDraft: boolean;
+  review: "waiting" | "sent_back" | null;
 };
 
 export async function trainerPrograms(userId: string): Promise<ProgramCard[]> {
@@ -90,6 +117,10 @@ export async function trainerPrograms(userId: string): Promise<ProgramCard[]> {
       batches: bc?.batches ?? 0,
       trainees: bc?.trainees ?? 0,
       hasDraft: versions.some((v) => v.programId === program.id && v.status === "draft"),
+      review: (() => {
+        const d = versions.find((v) => v.programId === program.id && v.status === "draft");
+        return d?.submittedAt ? "waiting" : d?.reviewNote ? "sent_back" : null;
+      })(),
     };
   });
 }

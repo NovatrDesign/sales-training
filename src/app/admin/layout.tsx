@@ -2,11 +2,12 @@ import { AppShell } from "@/components/shell/app-shell";
 import { ScopeChip } from "@/components/shell/scope-chip";
 import type { SerializableNav } from "@/components/shell/sidebar";
 import { requireUser } from "@/server/session";
+import { waitingApprovalCount } from "@/server/admin-programs";
 import { adminQueueCount } from "@/server/staff";
 
 export default async function Layout({ children }: { children: React.ReactNode }) {
   const user = await requireUser("admin");
-  const queue = await adminQueueCount();
+  const [queue, waiting] = await Promise.all([adminQueueCount(), waitingApprovalCount()]);
   const nav: SerializableNav = [
     {
       items: [
@@ -21,7 +22,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
         { label: "Users and roles", href: "/admin/users", icon: "roles", also: ["/admin/roles"] },
       ],
     },
-    { label: "Content", items: [{ label: "Programs", href: "/admin/programs", icon: "programs" }] },
+    { label: "Content", items: [{ label: "Programs", href: "/admin/programs", icon: "programs", badge: waiting || undefined }] },
     { label: "Help", items: [{ label: "Queries", href: "/admin/queries", icon: "message", badge: queue || undefined }] },
     {
       label: "Governance",

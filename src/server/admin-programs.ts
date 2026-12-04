@@ -1,7 +1,8 @@
 import "server-only";
-import { asc, count, countDistinct, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, count, countDistinct, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { istYmd, nthWorkingDay } from "@/lib/time";
+import { checkCurriculum, loadCurriculum } from "@/server/programs";
 
 const full = (u: { firstName: string; lastName: string }) => `${u.firstName} ${u.lastName}`.trim();
 export type ProgramStatus = (typeof s.programs.$inferSelect)["status"];
@@ -42,7 +43,7 @@ export async function adminProgramList() {
   const [programs, depts, versions] = await Promise.all([
     db.query.programs.findMany({ orderBy: asc(s.programs.name) }),
     db.query.departments.findMany(),
-    db.query.programVersions.findMany({ columns: { id: true, programId: true, status: true } }),
+    db.query.programVersions.findMany({ columns: { id: true, programId: true, status: true, submittedAt: true } }),
   ]);
   const ids = programs.map((p) => p.id);
   const [trainers, learners] = await Promise.all([
@@ -67,6 +68,7 @@ export async function adminProgramList() {
     length: p.freeAccess ? "Self paced" : `${p.lengthDays} day${p.lengthDays === 1 ? "" : "s"}`,
     learners: learners.find((l) => l.p === p.id)?.n ?? 0,
     hasDraft: versions.some((v) => v.programId === p.id && v.status === "draft") && p.status !== "draft",
+    waiting: versions.some((v) => v.programId === p.id && v.status === "draft" && !!v.submittedAt),
   }));
 }
 
@@ -129,11 +131,18 @@ export async function adminProgramDetail(id: string, now = new Date()) {
       .where(eq(s.programVersions.programId, id))
       .groupBy(s.batches.id),
   ]);
-  const publisherIds = versions.map((v) => v.publishedBy).filter((x): x is string => !!x);
+  const publisherIds = versions.flatMap((v) => [v.publishedBy, v.submittedBy, v.reviewedBy]).filter((x): x is string => !!x);
   const publishers = publisherIds.length ? await db.query.users.findMany({ where: inArray(s.users.id, publisherIds) }) : [];
   const live = versions.find((v) => v.status === "live");
   const draft = versions.find((v) => v.status === "draft");
-  const shown = live ?? draft ?? versions[0] ?? null;
+  const waiting = draft?.submittedAt ? draft : null;
+  const shown = waiting ?? live ?? draft ?? versions[0] ?? null;
+  const nameOf = (id: string | null) => {
+    const u = id ? publishers.find((p) => p.id === id) : undefined;
+    return u ? full(u) : null;
+  };
+  // the same checks the trainer saw before submitting
+  const review = waiting ? await loadCurriculum(id).then((c) => (c && c.version.id === waiting.id ? checkCurriculum(c) : null)) : null;
   const days = shown ? await versionDays(shown.id) : [];
   const today = istYmd(now);
   const open = batches.filter((b) => nthWorkingDay(b.startDate, Math.max(1, program.lengthDays) - 1) >= today);
@@ -143,6 +152,15 @@ export async function adminProgramDetail(id: string, now = new Date()) {
     trainers: trainers.get(id) ?? [],
     shown,
     draft: draft && draft !== shown ? draft : null,
+    waiting: waiting && {
+      versionNo: waiting.versionNo,
+      submittedAt: waiting.submittedAt!,
+      submittedBy: nameOf(waiting.submittedBy),
+      note: waiting.changeNote,
+      ok: review?.ok ?? [],
+      issues: review?.issues ?? [],
+      replaces: live?.versionNo ?? null,
+    },
     days,
     activityCount: days.reduce((n, d) => n + d.count, 0),
     learners: batches.reduce((n, b) => n + Number(b.learners), 0),
@@ -154,7 +172,11 @@ export async function adminProgramDetail(id: string, now = new Date()) {
       status: v.status,
       note: v.changeNote,
       publishedAt: v.publishedAt,
-      publishedBy: publishers.find((p) => p.id === v.publishedBy) ? full(publishers.find((p) => p.id === v.publishedBy)!) : null,
+      publishedBy: nameOf(v.publishedBy),
+      submittedAt: v.submittedAt,
+      submittedBy: nameOf(v.submittedBy),
+      reviewNote: v.reviewNote,
+      reviewedBy: nameOf(v.reviewedBy),
       batches: batches.filter((b) => b.versionId === v.id).length,
     })),
   };
@@ -164,4 +186,10 @@ export async function adminProgramDetail(id: string, now = new Date()) {
 export async function trainerOptions() {
   const rows = await db.query.users.findMany({ where: eq(s.users.role, "trainer"), orderBy: [asc(s.users.firstName), asc(s.users.lastName)] });
   return rows.filter((u) => u.status !== "deactivated").map((u) => ({ id: u.id, name: full(u), email: u.email }));
+}
+
+/** Versions waiting for an admin to approve them (nav badge). */
+export async function waitingApprovalCount() {
+  const [row] = await db.select({ n: count() }).from(s.programVersions).where(and(eq(s.programVersions.status, "draft"), isNotNull(s.programVersions.submittedAt)));
+  return row?.n ?? 0;
 }

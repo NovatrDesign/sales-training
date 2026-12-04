@@ -96,7 +96,7 @@ export function ProgramImport({ departments, defaultPassMark }: { departments: O
             <span className="font-semibold text-primary">Import</span>
           </nav>
           <h1 className="text-[26px] font-bold leading-[1.2] text-primary">Import from a sheet</h1>
-          <p className="mt-2 text-body-strong font-normal text-muted">One row per activity. The program is saved as a draft for you to finish and publish.</p>
+          <p className="mt-2 text-body-strong font-normal text-muted">One row per activity. The program is saved as a draft for you to finish and submit for approval.</p>
         </div>
         <div className="flex items-center gap-3">
           <Button type="button" variant="secondary" onClick={() => (!plan || window.confirm("Leave without importing?")) && router.push("/train/programs/new")}>
@@ -277,7 +277,7 @@ export function ProgramImport({ departments, defaultPassMark }: { departments: O
                 {!plan.errors.length && (
                   <li className="flex gap-2.5 text-success">
                     <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden />
-                    <span>Ready to import.{plan.warnings.length ? " Fix the warnings in the editor before publishing." : ""}</span>
+                    <span>Ready to import.{plan.warnings.length ? " Fix the warnings in the editor before submitting." : ""}</span>
                   </li>
                 )}
               </ul>

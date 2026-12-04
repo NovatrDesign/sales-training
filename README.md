@@ -133,6 +133,10 @@ Other rules implemented from the PRD:
 - **Sign-in**: 5 failed password attempts lock sign-in for 15 minutes. Reset links last 30 minutes
   and are single use.
 - **Audit log**: append-only, enforced by a database trigger.
+- **Program approval**: trainers submit a version for approval and it's locked while it waits.
+  An admin publishes it or sends it back with notes, and the trainers on the program are told.
+  Running batches keep the version they started with.
+- **Invites**: invite links last 7 days and only the newest one works.
 
 ## Known gaps and TODOs
 
@@ -146,9 +150,6 @@ Other rules implemented from the PRD:
 - **Admin portal**: the dashboard, audit log, query queue, Users and roles, Departments and
   Programs work. Reports and settings are still placeholder pages, as are the quick tour and the
   admin period switcher.
-- **No program approval**: trainers publish programs themselves. The design's "Review and approve"
-  step for admins isn't built; admins can see every program, preview it, choose who can edit it,
-  and archive or restore it.
 - **Program audience is a label**: a program's departments show on the program and in department
   counts, but trainers can add any trainee to a batch of any program. Departments can't be deleted
   yet, and "Copy programs from another department" from the design isn't built.

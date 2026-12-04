@@ -40,7 +40,13 @@ export default async function ProgramsPage() {
                     <BookOpen className="size-5" aria-hidden />
                   </span>
                   <span className="flex flex-wrap justify-end gap-1.5">
-                    {c.hasDraft && c.program.status === "live" && <Badge tone="warning">Unpublished changes</Badge>}
+                    {c.review === "waiting" ? (
+                      <Badge tone="info">Waiting for approval</Badge>
+                    ) : c.review === "sent_back" ? (
+                      <Badge tone="error">Sent back</Badge>
+                    ) : (
+                      c.hasDraft && c.program.status === "live" && <Badge tone="warning">Unpublished changes</Badge>
+                    )}
                     <Badge tone={st.tone}>{st.label}</Badge>
                   </span>
                 </div>

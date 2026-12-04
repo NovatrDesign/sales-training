@@ -16,6 +16,9 @@ const EMAIL_DEFAULT: Record<string, boolean> = {
   query_handed: true,
   nudge: true,
   retraining_completed: true,
+  program_submitted: true,
+  program_reviewed: true,
+  program_trainer: false,
   batch_added: true,
   submission_waiting: false, // daily digest instead
   day_unlocked: false,

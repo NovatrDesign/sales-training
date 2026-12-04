@@ -1,15 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AlertTriangle, CalendarDays, Eye, Pencil, Plus } from "lucide-react";
+import { eq } from "drizzle-orm";
+import { AlertTriangle, CalendarDays, Clock, Eye, Pencil, Plus, Undo2 } from "lucide-react";
+import { db, schema as s } from "@/db";
 import { LinkButton } from "@/components/ui/button";
 import { ProgramSteps } from "@/components/staff/program-steps";
-import { AddDay, DayTitle, DiscardDraft, ItemActions, PublishButton } from "@/components/staff/program-editor";
+import { AddDay, DayTitle, DiscardDraft, ItemActions, SubmitButton, WithdrawButton } from "@/components/staff/program-editor";
 import { Badge, CategoryTag } from "@/components/ui/badge";
 import { Card, PageHeader } from "@/components/ui/card";
 import { categoryOf, TYPE_LABEL } from "@/lib/categories";
 import { cn } from "@/lib/cn";
-import { formatDay } from "@/lib/time";
+import { formatDateTime, formatDay } from "@/lib/time";
 import { checkCurriculum, loadCurriculum, trainerProgramIds } from "@/server/programs";
 import { requireUser } from "@/server/session";
 
@@ -30,12 +32,16 @@ export default async function CurriculumPage({ params, searchParams }: { params:
   const isDraft = c.version.status === "draft";
   const { ok, issues } = checkCurriculum(c);
   const neverPublished = c.program.status === "draft";
+  const waiting = isDraft && !!c.version.submittedAt;
+  const archived = c.program.status === "archived";
+  const locked = waiting || archived;
+  const reviewer = isDraft && !waiting && c.version.reviewNote && c.version.reviewedBy ? await db.query.users.findFirst({ where: eq(s.users.id, c.version.reviewedBy) }) : null;
   const flat = c.days.flatMap((d) => d.items.map((a) => a.id));
 
   const subtitle = [
     `${c.days.length} day${c.days.length === 1 ? "" : "s"}`,
     `${items.length} item${items.length === 1 ? "" : "s"}`,
-    isDraft ? `Draft of version ${c.version.versionNo}, not published yet` : `Version ${c.version.versionNo}${c.version.publishedAt ? `, published ${formatDay(c.version.publishedAt)}` : ""}`,
+    waiting ? `Version ${c.version.versionNo}, waiting for approval` : isDraft ? `Draft of version ${c.version.versionNo}, not published yet` : `Version ${c.version.versionNo}${c.version.publishedAt ? `, published ${formatDay(c.version.publishedAt)}` : ""}`,
   ].join(" · ");
 
   return (
@@ -54,26 +60,49 @@ export default async function CurriculumPage({ params, searchParams }: { params:
                 Preview
               </LinkButton>
             )}
-            {isDraft && !neverPublished && <DiscardDraft programId={id} />}
-            {c.days.length > 0 && (
+            {isDraft && !neverPublished && !locked && <DiscardDraft programId={id} />}
+            {c.days.length > 0 && !locked && (
               <LinkButton href={`/train/programs/${id}/items/new${dayParam ? `?day=${dayParam}` : ""}`} variant="secondary" icon={<Plus className="size-4" aria-hidden />}>
                 Add item
               </LinkButton>
             )}
-            <PublishButton programId={id} programName={c.program.name} ok={ok} issues={issues} disabled={!isDraft} />
+            {waiting ? <WithdrawButton programId={id} /> : !archived && <SubmitButton programId={id} programName={c.program.name} ok={ok} issues={issues} disabled={!isDraft} />}
           </>
         }
       />
 
       {neverPublished && <ProgramSteps current={!items.length ? 2 : issues.some((i) => i.level === "error") ? 3 : 4} />}
-      {!isDraft && (
+      {archived && (
+        <p className="rounded-lg border border-subtle bg-surface px-4 py-3 text-body text-secondary">This program is archived, so it can&apos;t be edited. Ask an admin to restore it.</p>
+      )}
+      {waiting && (
+        <p role="status" className="flex items-start gap-2.5 rounded-lg border border-subtle bg-info-bg px-4 py-3 text-body text-info">
+          <Clock className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <span>
+            Submitted for approval {formatDateTime(c.version.submittedAt!)}. You&apos;ll be told when an admin publishes it or sends it back. Withdraw it if you need to change something first.
+          </span>
+        </p>
+      )}
+      {reviewer && (
+        <p role="status" className="flex items-start gap-2.5 rounded-lg bg-[#fffaeb] px-4 py-3 text-body text-[#b54708]">
+          <Undo2 className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <span>
+            <span className="font-semibold">
+              Sent back by {reviewer.firstName} {reviewer.lastName}
+              {c.version.reviewedAt && `, ${formatDateTime(c.version.reviewedAt)}`}:
+            </span>{" "}
+            {c.version.reviewNote} Make the changes, then submit again.
+          </span>
+        </p>
+      )}
+      {!isDraft && !archived && (
         <p className="rounded-lg border border-subtle bg-surface px-4 py-3 text-body text-secondary">
-          You&apos;re looking at the published version. Your first change starts a draft; running batches keep this version until you publish and start a new batch.
+          You&apos;re looking at the published version. Your first change starts a draft; running batches keep this version until a new one is approved and a new batch starts.
         </p>
       )}
       {neverPublished && !items.length && c.days.length > 0 && (
         <p className="rounded-lg border border-subtle bg-surface px-4 py-3 text-body text-secondary">
-          Name each day with the pencil, then use <span className="font-semibold text-primary">Add item</span> to fill it. Nobody sees the program until you publish.
+          Name each day with the pencil, then use <span className="font-semibold text-primary">Add item</span> to fill it. Nobody sees the program until an admin approves it.
         </p>
       )}
       {issues.length > 0 && (items.length > 0 || !c.days.length) && (
@@ -123,11 +152,19 @@ export default async function CurriculumPage({ params, searchParams }: { params:
                   <td colSpan={7} className="px-4 py-2.5">
                     <span className="flex items-center gap-2">
                       <CalendarDays className="size-4 text-brand-600" aria-hidden />
-                      <DayTitle programId={id} dayId={d.id} label={dd(d.order)} title={d.title} empty={!d.items.length} />
+                      {locked ? (
+                        <span className="text-body font-semibold text-brand-600">
+                          {dd(d.order)} · <span className="text-primary">{d.title}</span>
+                        </span>
+                      ) : (
+                        <DayTitle programId={id} dayId={d.id} label={dd(d.order)} title={d.title} empty={!d.items.length} />
+                      )}
                       {d.weekNumber && <Badge tone="neutral">Week {d.weekNumber}</Badge>}
-                      <Link href={`/train/programs/${id}/items/new?day=${d.order}`} className="ml-auto inline-flex items-center gap-1 text-body font-semibold text-brand-600 hover:underline">
-                        <Plus className="size-4" aria-hidden /> Add item
-                      </Link>
+                      {!locked && (
+                        <Link href={`/train/programs/${id}/items/new?day=${d.order}`} className="ml-auto inline-flex items-center gap-1 text-body font-semibold text-brand-600 hover:underline">
+                          <Plus className="size-4" aria-hidden /> Add item
+                        </Link>
+                      )}
                     </span>
                   </td>
                 </tr>
@@ -138,7 +175,7 @@ export default async function CurriculumPage({ params, searchParams }: { params:
                     return (
                       <tr key={a.id} className={cn("border-b border-subtle align-top", missing && "bg-[#fffcf5]")}>
                         <td className="px-4 py-3">
-                          <ItemActions programId={id} activityId={a.id} title={a.title} first={idx === 0} last={idx === flat.length - 1} />
+                          {!locked && <ItemActions programId={id} activityId={a.id} title={a.title} first={idx === 0} last={idx === flat.length - 1} />}
                         </td>
                         <td className="px-2 py-3.5 text-tertiary">{idx + 1}</td>
                         <td className="px-3 py-3.5">
@@ -167,7 +204,7 @@ export default async function CurriculumPage({ params, searchParams }: { params:
             ))}
           </table>
         </div>
-        {!dayParam && (
+        {!dayParam && !locked && (
           <div className="px-4 py-4">
             <AddDay programId={id} next={c.days.length + 1} />
           </div>

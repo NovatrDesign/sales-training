@@ -107,7 +107,7 @@ export function ProgramDetailsForm({
           </nav>
           <h1 className="text-[26px] font-bold leading-[1.2] text-primary">{creating ? "New program" : "Program details"}</h1>
           <p className="mt-2 text-body-strong font-normal text-muted">
-            {creating ? "Start with the basics. You can change everything before publishing." : "Pass mark and audience changes apply to running batches too."}
+            {creating ? "Start with the basics. You can change everything before it’s published." : "Pass mark and audience changes apply to running batches too."}
           </p>
         </div>
         <div className="flex items-center gap-3">

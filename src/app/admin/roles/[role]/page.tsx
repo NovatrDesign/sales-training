@@ -51,7 +51,8 @@ const CAPABILITIES: Record<Role, { intro: string; groups: [string, Line[]][] }> 
         "Content",
         [
           ["Create programs", true],
-          ["Edit and publish programs they own", true],
+          ["Edit programs they own and submit them for approval", true],
+          ["Publish programs", false, "An admin approves and publishes"],
           ["Edit programs other trainers own", false],
           ["Delete programs", false],
         ],
@@ -90,6 +91,8 @@ const CAPABILITIES: Record<Role, { intro: string; groups: [string, Line[]][] }> 
       [
         "Content",
         [
+          ["Approve and publish programs, or send them back", true],
+          ["Choose who can edit a program, archive and restore programs", true],
           ["Create or edit programs", false, "Trainers do this"],
           ["Create batches", false, "Trainers do this"],
         ],

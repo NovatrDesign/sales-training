@@ -175,6 +175,13 @@ export const programVersions = pgTable("program_versions", {
   changeNote: text("change_note"),
   publishedBy: uuid("published_by").references(() => users.id),
   publishedAt: timestamp("published_at", { withTimezone: true }),
+  /** approval: a trainer submits a draft, an admin approves (publishes) or sends it back */
+  submittedBy: uuid("submitted_by").references(() => users.id),
+  submittedAt: timestamp("submitted_at", { withTimezone: true }),
+  reviewedBy: uuid("reviewed_by").references(() => users.id),
+  reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+  /** the admin's note when sending a draft back */
+  reviewNote: text("review_note"),
   ...timestamps,
 });
 

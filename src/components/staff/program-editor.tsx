@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, ArrowDown, ArrowUp, Check, Pencil, Plus, Rocket, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, Check, Pencil, Plus, Send, Trash2, Undo2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
-import { addDay, deleteDay, deleteItem, discardDraft, moveItem, publishProgram, renameDay } from "@/server/actions/programs";
+import { addDay, deleteDay, deleteItem, discardDraft, moveItem, renameDay, submitProgram, withdrawSubmission } from "@/server/actions/programs";
 
 type R = { ok: true } | { ok: false; error: string };
 
@@ -133,7 +133,22 @@ export function DiscardDraft({ programId }: { programId: string }) {
   );
 }
 
-export function PublishButton({
+export function WithdrawButton({ programId }: { programId: string }) {
+  const { pending, go } = useAction();
+  return (
+    <Button
+      variant="secondary"
+      icon={<Undo2 className="size-4" aria-hidden />}
+      loading={pending}
+      onClick={() => window.confirm("Withdraw this version from review so you can keep editing? You'll need to submit it again.") && go(() => withdrawSubmission(programId), "Withdrawn. You can edit again.")}
+    >
+      Withdraw
+    </Button>
+  );
+}
+
+/** "Submit for approval" (Figma 1271:3337): runs the checks, then an admin approves and publishes. */
+export function SubmitButton({
   programId,
   programName,
   ok,
@@ -154,7 +169,7 @@ export function PublishButton({
   return (
     <>
       <Button onClick={() => setOpen(true)} disabled={disabled} title={disabled ? "No unpublished changes" : undefined}>
-        Publish
+        Submit for approval
       </Button>
       <Modal
         open={open}
@@ -163,19 +178,19 @@ export function PublishButton({
         title={
           <span className="flex items-center gap-3">
             <span className="inline-flex size-10 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
-              <Rocket className="size-5" aria-hidden />
+              <Send className="size-5" aria-hidden />
             </span>
-            Publish {programName}?
+            Submit {programName} for approval?
           </span>
         }
-        description="Trainees in new batches will see it. Running batches keep the version they started with."
+        description="An admin reviews it, then publishes it or sends it back with notes. You’re told either way. Once it’s published, new batches get it; running batches keep the version they started with."
         footer={
           <div className="grid w-full grid-cols-2 gap-3">
             <Button variant="secondary" onClick={() => setOpen(false)}>
               {warned ? "Fix first" : "Cancel"}
             </Button>
-            <Button disabled={blocked} loading={pending} onClick={() => go(() => publishProgram(programId, note), `${programName} published.`, () => setOpen(false))}>
-              {warned && !blocked ? "Publish anyway" : "Publish"}
+            <Button disabled={blocked} loading={pending} onClick={() => go(() => submitProgram(programId, note), "Submitted. An admin will review it.", () => setOpen(false))}>
+              {warned && !blocked ? "Submit anyway" : "Submit"}
             </Button>
           </div>
         }
@@ -193,7 +208,7 @@ export function PublishButton({
           ))}
         </ul>
         <label className="mt-5 block text-body font-medium text-body" htmlFor="change-note">
-          Change note (shown in the audit log)
+          Change note for the reviewer (also kept in the audit log)
         </label>
         <Input id="change-note" className="mt-1.5" value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} placeholder="What changed, e.g. New pricing lecture on Day 03" />
       </Modal>

@@ -6,16 +6,18 @@ import { z } from "zod";
 import { db, schema as s } from "@/db";
 import { youtubeId } from "@/lib/program-sheet";
 import { audit } from "@/server/audit";
-import { assertNotArchived, checkCurriculum, ensureDraft, loadCurriculum, renumber, trainerProgramIds } from "@/server/programs";
-import { actionUser } from "@/server/session";
+import { adminIds, notifyUsers } from "@/server/notify";
+import { assertNotArchived, assertNotSubmitted, checkCurriculum, ensureDraft, loadCurriculum, renumber, submittedDraft, trainerProgramIds } from "@/server/programs";
+import { actionUser, fullName } from "@/server/session";
 
 type Result = { ok: true } | { ok: false; error: string };
 const uuid = z.string().uuid();
 
-async function access(programId: string) {
+async function access(programId: string, { locked = false } = {}) {
   const user = await actionUser("trainer");
   if (!uuid.safeParse(programId).success || !(await trainerProgramIds(user.id)).includes(programId)) throw new Error("You can't edit this program.");
   await assertNotArchived(programId);
+  if (!locked) await assertNotSubmitted(programId);
   return user;
 }
 
@@ -128,21 +130,40 @@ export async function deleteItem(programId: string, activityId: string): Promise
   });
 }
 
-/** Publish the draft (Figma 1268:3784). New batches get it; running batches keep their version. */
-export async function publishProgram(programId: string, note: string): Promise<Result> {
+/**
+ * Submit the draft for approval (Figma 1271:3337). It stays locked until an admin approves and
+ * publishes it, or sends it back with notes.
+ */
+export async function submitProgram(programId: string, note: string): Promise<Result> {
   return run(async () => {
     const user = await access(programId);
     const c = await loadCurriculum(programId);
-    if (!c || c.version.status !== "draft") return { ok: false, error: "There are no changes to publish." };
+    if (!c || c.version.status !== "draft") return { ok: false, error: "There are no changes to submit." };
     const blocking = checkCurriculum(c).issues.filter((i) => i.level === "error");
     if (blocking.length) return { ok: false, error: `Fix this first: ${blocking[0]!.text}.` };
     const changeNote = z.string().trim().max(300).parse(note) || null;
-    await db.transaction(async (tx) => {
-      await tx.update(s.programVersions).set({ status: "archived" }).where(and(eq(s.programVersions.programId, programId), eq(s.programVersions.status, "live")));
-      await tx.update(s.programVersions).set({ status: "live", changeNote, publishedBy: user.id, publishedAt: new Date() }).where(eq(s.programVersions.id, c.version.id));
-      await tx.update(s.programs).set({ status: "live", lengthDays: c.days.length, updatedAt: new Date() }).where(eq(s.programs.id, programId));
+    await db.update(s.programVersions).set({ submittedBy: user.id, submittedAt: new Date(), changeNote, reviewNote: null, reviewedBy: null, reviewedAt: null }).where(eq(s.programVersions.id, c.version.id));
+    await audit({ actorId: user.id, action: "program.submit", targetType: "program", targetId: programId, after: { version: c.version.versionNo, days: c.days.length }, reason: changeNote });
+    await notifyUsers(await adminIds(), {
+      event: "program_submitted",
+      title: `${c.program.name} v${c.version.versionNo} is waiting for approval`,
+      body: `${fullName(user)} submitted it${changeNote ? `: ${changeNote}` : "."}`,
+      href: `/admin/programs/${programId}`,
     });
-    await audit({ actorId: user.id, action: "program.publish", targetType: "program", targetId: programId, after: { version: c.version.versionNo, days: c.days.length }, reason: changeNote });
+    revalidatePath("/admin", "layout");
+    return done(programId);
+  });
+}
+
+/** Take a submitted draft back to keep editing. */
+export async function withdrawSubmission(programId: string): Promise<Result> {
+  return run(async () => {
+    const user = await access(programId, { locked: true });
+    const draft = await submittedDraft(programId);
+    if (!draft) return { ok: true };
+    await db.update(s.programVersions).set({ submittedBy: null, submittedAt: null }).where(eq(s.programVersions.id, draft.id));
+    await audit({ actorId: user.id, action: "program.withdraw", targetType: "program", targetId: programId, after: { version: draft.versionNo } });
+    revalidatePath("/admin", "layout");
     return done(programId);
   });
 }

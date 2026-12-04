@@ -2,7 +2,7 @@ import { Check } from "lucide-react";
 import { Fragment } from "react";
 import { cn } from "@/lib/cn";
 
-const STEPS = ["Details", "Structure", "Content", "Publish"] as const;
+const STEPS = ["Details", "Structure", "Content", "Submit"] as const;
 
 /** New-program progress (Figma 1268:3015). `current` is 1-based; earlier steps show as done. */
 export function ProgramSteps({ current }: { current: 1 | 2 | 3 | 4 }) {

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BookOpen, ChevronRight, Eye } from "lucide-react";
-import { ArchiveButton, ProgramTrainers } from "@/components/admin/program-admin";
+import { ArchiveButton, ProgramTrainers, ReviewButton } from "@/components/admin/program-admin";
 import { ListFilters } from "@/components/staff/list-filters";
 import { ProgramPreview } from "@/components/staff/program-preview";
 import { Table, Td } from "@/components/staff/table";
@@ -37,11 +37,11 @@ export default async function ProgramsPage({ params, searchParams }: { params: P
 
 async function ProgramList({ sp }: { sp: Search }) {
   const [all, departments] = await Promise.all([adminProgramList(), departmentOptions()]);
-  const tabs: ("live" | "draft" | "archived")[] = ["live", "draft", "archived"];
-  const tab = (tabs as string[]).includes(sp.tab ?? "") ? (sp.tab as ProgramStatus) : "all";
+  const tabs = ["waiting", "live", "draft", "archived"];
+  const tab = tabs.includes(sp.tab ?? "") ? (sp.tab as ProgramStatus | "waiting") : "all";
   const q = (sp.q ?? "").trim().toLowerCase();
   const rows = all
-    .filter((p) => (tab === "all" ? p.status !== "archived" : p.status === tab))
+    .filter((p) => (tab === "all" ? p.status !== "archived" : tab === "waiting" ? p.waiting : p.status === tab))
     .filter((p) => !q || p.name.toLowerCase().includes(q) || p.trainers.some((t) => t.toLowerCase().includes(q)))
     .filter((p) => !sp.dept || (sp.dept === "all" ? p.departmentIds == null : p.departmentIds?.includes(sp.dept)));
   const href = (t?: string) => {
@@ -52,7 +52,7 @@ async function ProgramList({ sp }: { sp: Search }) {
 
   return (
     <>
-      <PageHeader title="Programs" subtitle="Every program, who it’s for and who runs it. Trainers build and publish programs; admins manage who can edit them." />
+      <PageHeader title="Programs" subtitle="Every program, who it’s for and who runs it. Trainers build programs and submit them; admins approve and publish." />
       <Card padding={0}>
         <div className="flex flex-col gap-4 p-5 pb-4">
           <Tabs
@@ -60,6 +60,7 @@ async function ProgramList({ sp }: { sp: Search }) {
             active={tab}
             items={[
               { key: "all", label: "All", count: all.filter((p) => p.status !== "archived").length, href: href() },
+              { key: "waiting", label: "Waiting for approval", count: all.filter((p) => p.waiting).length, href: href("waiting") },
               { key: "live", label: "Live", count: n("live"), href: href("live") },
               { key: "draft", label: "Draft", count: n("draft"), href: href("draft") },
               { key: "archived", label: "Archived", count: n("archived"), href: href("archived") },
@@ -79,7 +80,11 @@ async function ProgramList({ sp }: { sp: Search }) {
                     <Link href={`/admin/programs/${p.id}`} className="font-semibold text-brand-600 hover:underline">
                       {p.name}
                     </Link>
-                    {p.hasDraft && <span className="block text-caption text-tertiary">Unpublished changes</span>}
+                    {p.waiting ? (
+                      <span className="block text-caption font-semibold text-info">Waiting for approval</span>
+                    ) : (
+                      p.hasDraft && <span className="block text-caption text-tertiary">Unpublished changes</span>
+                    )}
                   </Td>
                   <Td>{p.audience}</Td>
                   <Td>{p.trainers.join(", ") || "–"}</Td>
@@ -110,7 +115,7 @@ async function ProgramView({ id }: { id: string }) {
   if (!d) notFound();
   const p = d.program;
   const st = PROGRAM_STATUS[p.status];
-  const versionLine = d.shown ? `${d.shown.status === "draft" ? "Draft" : "Version"} ${d.shown.versionNo}` : "No content yet";
+  const versionLine = d.waiting ? `v${d.waiting.versionNo} waiting for approval` : d.shown ? `${d.shown.status === "draft" ? "Draft" : "Version"} ${d.shown.versionNo}` : "No content yet";
   const owner = d.trainers.find((t) => t.owner);
 
   return (
@@ -132,12 +137,19 @@ async function ProgramView({ id }: { id: string }) {
               </LinkButton>
             )}
             <ArchiveButton programId={p.id} name={p.name} archived={p.status === "archived"} />
+            {d.waiting && <ReviewButton programId={p.id} name={p.name} waiting={d.waiting} />}
           </>
         }
       />
+      {d.waiting && (
+        <p role="status" className="rounded-lg border border-subtle bg-info-bg px-4 py-3 text-body text-info">
+          <span className="font-semibold">v{d.waiting.versionNo} is waiting for approval.</span> {d.waiting.submittedBy ?? "A trainer"} submitted it {formatDateTime(d.waiting.submittedAt)}
+          {d.waiting.note ? `: “${d.waiting.note}”` : "."} The content and preview below show this version.
+        </p>
+      )}
       {d.draft && (
         <p className="rounded-lg border border-subtle bg-warning-bg px-4 py-3 text-body text-warning">
-          A trainer is working on draft {d.draft.versionNo}. Trainees keep the published version until they publish it.
+          A trainer is working on draft {d.draft.versionNo}. Trainees keep the published version until it’s submitted and approved.
         </p>
       )}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
@@ -174,11 +186,19 @@ async function ProgramView({ id }: { id: string }) {
                         {v.note && <span className="font-normal text-secondary"> · {v.note}</span>}
                       </span>
                       <span className="block text-caption text-tertiary">
-                        {v.publishedAt ? `Published ${formatDateTime(v.publishedAt)}${v.publishedBy ? ` by ${v.publishedBy}` : ""}` : "Not published"}
+                        {v.publishedAt
+                          ? `Published ${formatDateTime(v.publishedAt)}${v.publishedBy ? ` by ${v.publishedBy}` : ""}`
+                          : v.submittedAt
+                            ? `Submitted ${formatDateTime(v.submittedAt)}${v.submittedBy ? ` by ${v.submittedBy}` : ""}`
+                            : v.reviewNote
+                              ? `Sent back${v.reviewedBy ? ` by ${v.reviewedBy}` : ""}: ${v.reviewNote}`
+                              : "Being edited"}
                         {v.batches ? ` · ${v.batches} batch${v.batches === 1 ? "" : "es"}` : ""}
                       </span>
                     </span>
-                    <Badge tone={v.status === "live" ? "success" : v.status === "draft" ? "warning" : "neutral"}>{v.status === "live" ? "Live" : v.status === "draft" ? "Draft" : "Replaced"}</Badge>
+                    <Badge tone={v.status === "live" ? "success" : v.submittedAt ? "info" : v.status === "draft" ? "warning" : "neutral"}>
+                      {v.status === "live" ? "Live" : v.submittedAt ? "Waiting" : v.status === "draft" ? "Draft" : "Replaced"}
+                    </Badge>
                   </li>
                 ))}
               </ul>
