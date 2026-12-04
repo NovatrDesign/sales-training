@@ -9,5 +9,5 @@ export const metadata: Metadata = { title: "New program" };
 export default async function NewProgram() {
   const user = await requireUser("trainer");
   const [departments, sources] = await Promise.all([trainerDepartments(user.id, user.departmentId), livePrograms()]);
-  return <ProgramDetailsForm mode={{ kind: "create" }} departments={departments} sources={sources.map(({ id, name, days, items }) => ({ id, name, days, items }))} />;
+  return <ProgramDetailsForm mode={{ kind: "create" }} defaultPassMark={user.defaultPassMark} departments={departments} sources={sources.map(({ id, name, days, items }) => ({ id, name, days, items }))} />;
 }

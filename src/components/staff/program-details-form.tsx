@@ -35,6 +35,7 @@ export function ProgramDetailsForm({
   departments,
   sources = [],
   initial,
+  defaultPassMark,
 }: {
   mode: { kind: "create" } | { kind: "edit"; programId: string };
   /** departments offered under "Who is it for" */
@@ -42,6 +43,8 @@ export function ProgramDetailsForm({
   /** published programs that can be copied */
   sources?: Source[];
   initial?: { name: string; description: string; passMark: number; departmentIds: string[] | null };
+  /** the trainer's preferred pass mark for new programs */
+  defaultPassMark?: number | null;
 }) {
   const router = useRouter();
   const { toast } = useToast();
@@ -49,7 +52,7 @@ export function ProgramDetailsForm({
   const [name, setName] = useState(initial?.name ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
   const [lengthDays, setLengthDays] = useState(10);
-  const [passMark, setPassMark] = useState(initial?.passMark ?? 70);
+  const [passMark, setPassMark] = useState(initial?.passMark ?? defaultPassMark ?? 70);
   const firstDept = initial ? (initial.departmentIds?.[0] ?? "all") : (departments[0]?.id ?? "all");
   const [audience, setAudience] = useState<string>(firstDept);
   const [startFrom, setStartFrom] = useState<"blank" | "copy">("blank");

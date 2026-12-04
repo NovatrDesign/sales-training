@@ -13,6 +13,7 @@ const EMAIL_DEFAULT: Record<string, boolean> = {
   retraining_assigned: true,
   new_query: true,
   query_escalated: true,
+  query_handed: true,
   nudge: true,
   retraining_completed: true,
   batch_added: true,

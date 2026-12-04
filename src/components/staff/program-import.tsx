@@ -25,7 +25,7 @@ function label(a: SheetItem) {
 }
 
 /** "New program › Import from a sheet (.xlsx)" (Figma 1268:3015 › Start from). */
-export function ProgramImport({ departments }: { departments: Option[] }) {
+export function ProgramImport({ departments, defaultPassMark }: { departments: Option[]; defaultPassMark?: number | null }) {
   const router = useRouter();
   const { toast } = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -35,7 +35,7 @@ export function ProgramImport({ departments }: { departments: Option[] }) {
   const [rows, setRows] = useState<string[][] | null>(null);
   const [plan, setPlan] = useState<SheetPlan | null>(null);
   const [name, setName] = useState("");
-  const [passMark, setPassMark] = useState(70);
+  const [passMark, setPassMark] = useState(defaultPassMark ?? 70);
   const [audience, setAudience] = useState(departments[0]?.id ?? "all");
   const [error, setError] = useState<string | null>(null);
   const [drag, setDrag] = useState(false);

@@ -107,6 +107,10 @@ export const users = pgTable(
     takingQueries: boolean("taking_queries").notNull().default(true),
     outOfOfficeUntil: date("out_of_office_until"),
     replyWithinHours: integer("reply_within_hours").notNull().default(24),
+    /** trainer profile: topics they answer, shown as expertise */
+    topics: jsonb("topics").$type<string[]>().notNull().default([]),
+    /** trainer setting: pass mark suggested for new programs */
+    defaultPassMark: integer("default_pass_mark"),
     ...timestamps,
   },
   (t) => [uniqueIndex("users_email_idx").on(t.email)],

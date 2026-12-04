@@ -20,16 +20,26 @@ export function checkFile(f: { type: string; size: number }): string | null {
   return null;
 }
 
+/** Profile photos: PNG or JPG, up to 5 MB. */
+export const PHOTO_TYPES: Record<string, string> = { "image/png": ".png", "image/jpeg": ".jpg" };
+export const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+export function checkUpload(f: { type: string; size: number }, kind: UploadKind): string | null {
+  if (kind !== "photos") return checkFile(f);
+  if (!PHOTO_TYPES[f.type]) return "Use a PNG or JPG photo.";
+  if (f.size > MAX_PHOTO_BYTES) return "That photo is over 5 MB.";
+  return null;
+}
+
 /* ───────────── Private file paths ─────────────
  * Every stored file lives at  u/<uploader id>/<kind>/<safe file name>  and is only ever linked
  * through the app at  /api/files/<path>  (or /api/files/local/<path> in local development),
  * which checks who is asking before streaming it. Storage URLs are never sent to the browser.
  */
-export type UploadKind = "submissions" | "queries" | "content";
-export const UPLOAD_KINDS: UploadKind[] = ["submissions", "queries", "content"];
+export type UploadKind = "submissions" | "queries" | "content" | "photos";
+export const UPLOAD_KINDS: UploadKind[] = ["submissions", "queries", "content", "photos"];
 /** Kinds only trainers and admins may upload (program PDFs and slides). */
 export const STAFF_ONLY_KINDS: UploadKind[] = ["content"];
-const PATH_RE = /^u\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/(submissions|queries|content)\/([A-Za-z0-9][A-Za-z0-9._-]{0,200})$/;
+const PATH_RE = /^u\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/(submissions|queries|content|photos)\/([A-Za-z0-9][A-Za-z0-9._-]{0,200})$/;
 
 export function parseFilePath(pathname: string): { ownerId: string; kind: UploadKind } | null {
   const m = PATH_RE.exec(pathname);

@@ -188,7 +188,7 @@ export async function reassignQuery(input: z.input<typeof reassignInput>): Promi
     if (!target || target.status === "deactivated" || (target.role !== "trainer" && target.role !== "admin")) return { ok: false, error: "Pick an active trainer or admin." };
     await db.update(s.queries).set({ ownerId: target.id, status: "open", updatedAt: new Date() }).where(eq(s.queries.id, q.id));
     await audit({ actorId: user.id, action: "query.reassign", targetType: "query", targetId: q.id, before: { ownerId: q.ownerId }, after: { ownerId: target.id }, reason: note ? `${reason}: ${note}` : reason });
-    await notifyUsers([target.id], { event: "new_query", title: `Query handed to you: ${q.title}`, body: `From ${fullName(user)}. ${reason}`, href: target.role === "admin" ? "/admin" : `/train/queries/${q.id}` });
+    await notifyUsers([target.id], { event: "query_handed", title: `Query handed to you: ${q.title}`, body: `From ${fullName(user)}. ${reason}`, href: target.role === "admin" ? "/admin" : `/train/queries/${q.id}` });
     await notifyUsers([traineeId], { event: "query_reassigned", title: "Your query moved to another trainer", body: `${fullName(target)} will reply to "${q.title}".`, href: `/learn/queries/${q.id}` });
     revalidatePath("/train", "layout");
     return { ok: true };

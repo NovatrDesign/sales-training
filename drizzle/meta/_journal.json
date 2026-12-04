@@ -29,6 +29,13 @@
       "when": 1796365024013,
       "tag": "0003_retraining_plans",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796371718426,
+      "tag": "0004_trainer_profile",
+      "breakpoints": true
     }
   ]
 }

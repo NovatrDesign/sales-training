@@ -6,7 +6,7 @@ import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
 import { auth } from "@/auth";
 import { eq } from "drizzle-orm";
 import { db, schema as s } from "@/db";
-import { ALLOWED_TYPES, MAX_UPLOAD_BYTES, STAFF_ONLY_KINDS, UPLOAD_KINDS, checkFile, fileUrl, parseFilePath, type UploadKind } from "@/lib/uploads";
+import { ALLOWED_TYPES, MAX_PHOTO_BYTES, MAX_UPLOAD_BYTES, PHOTO_TYPES, STAFF_ONLY_KINDS, UPLOAD_KINDS, checkUpload, fileUrl, parseFilePath, type UploadKind } from "@/lib/uploads";
 
 /** Trainees can't upload program content. */
 async function mayUpload(userId: string, kind: UploadKind) {
@@ -48,8 +48,8 @@ export async function POST(req: Request) {
           if (parsed?.ownerId !== userId) throw new Error("You can only upload to your own folder.");
           if (!(await mayUpload(userId, parsed.kind))) throw new Error("You can't upload this kind of file.");
           return {
-            allowedContentTypes: Object.keys(ALLOWED_TYPES),
-            maximumSizeInBytes: MAX_UPLOAD_BYTES,
+            allowedContentTypes: Object.keys(parsed.kind === "photos" ? PHOTO_TYPES : ALLOWED_TYPES),
+            maximumSizeInBytes: parsed.kind === "photos" ? MAX_PHOTO_BYTES : MAX_UPLOAD_BYTES,
             addRandomSuffix: true,
             tokenPayload: JSON.stringify({ userId }),
           };
@@ -69,7 +69,7 @@ export async function POST(req: Request) {
   if (!(file instanceof File)) return NextResponse.json({ error: "No file" }, { status: 400 });
   if (!UPLOAD_KINDS.includes(kind)) return NextResponse.json({ error: "Unknown upload type" }, { status: 400 });
   if (!(await mayUpload(userId, kind))) return NextResponse.json({ error: "You can't upload this kind of file." }, { status: 403 });
-  const problem = checkFile(file);
+  const problem = checkUpload(file, kind);
   if (problem) return NextResponse.json({ error: problem }, { status: 400 });
   const pathname = `u/${userId}/${kind}/${randomUUID()}${ALLOWED_TYPES[file.type]}`;
   const target = path.join(process.cwd(), ".uploads", pathname);

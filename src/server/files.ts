@@ -21,6 +21,12 @@ const isBatchTrainer = async (userId: string, batchId: string) =>
 export async function canReadFile(viewer: Viewer, ownerId: string, url: string): Promise<boolean> {
   if (viewer.id === ownerId || viewer.role === "admin") return true;
 
+  // a profile photo is visible to anyone signed in, but only while it is someone's current photo
+  if (/\/photos\//.test(url)) {
+    const u = await db.query.users.findFirst({ where: eq(s.users.photoUrl, url), columns: { id: true } });
+    return !!u;
+  }
+
   if (/\/content\//.test(url)) {
     const owner = await db.query.users.findFirst({ where: eq(s.users.id, ownerId), columns: { role: true } });
     if (!owner || owner.role === "trainee") return false;

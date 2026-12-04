@@ -7,5 +7,5 @@ export const metadata: Metadata = { title: "Import a program" };
 
 export default async function ImportProgram() {
   const user = await requireUser("trainer");
-  return <ProgramImport departments={await trainerDepartments(user.id, user.departmentId)} />;
+  return <ProgramImport departments={await trainerDepartments(user.id, user.departmentId)} defaultPassMark={user.defaultPassMark} />;
 }
