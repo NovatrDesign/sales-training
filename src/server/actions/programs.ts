@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { and, asc, eq, inArray, ne } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema as s } from "@/db";
+import { youtubeId } from "@/lib/program-sheet";
 import { audit } from "@/server/audit";
 import { checkCurriculum, ensureDraft, loadCurriculum, renumber, trainerProgramIds } from "@/server/programs";
 import { actionUser } from "@/server/session";
@@ -174,14 +175,6 @@ export async function discardDraft(programId: string): Promise<Result> {
 }
 
 /* ───────────── Items (Figma 1268:3372, 1269:3602, 1269:4129) ───────────── */
-
-const YT = /(?:v=|youtu\.be\/|embed\/|shorts\/|live\/)([\w-]{11})/;
-/** Accepts a YouTube link or a bare 11-character id. */
-function youtubeId(v: string) {
-  const t = v.trim();
-  if (/^[\w-]{11}$/.test(t)) return t;
-  return YT.exec(t)?.[1] ?? null;
-}
 
 const lines = (max: number) => z.array(z.string().trim().min(1).max(500)).max(max);
 const question = z.discriminatedUnion("kind", [

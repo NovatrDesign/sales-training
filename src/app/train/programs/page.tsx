@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { BookOpen, FolderKanban } from "lucide-react";
+import { BookOpen, FolderKanban, Plus } from "lucide-react";
 import { Badge, type Tone } from "@/components/ui/badge";
 import { LinkButton } from "@/components/ui/button";
 import { EmptyState, PageHeader } from "@/components/ui/card";
@@ -20,7 +20,15 @@ export default async function ProgramsPage() {
   const n = (v: number, one: string) => `${v} ${one}${v === 1 ? "" : "s"}`;
   return (
     <>
-      <PageHeader title="Programs" subtitle="Add, edit and modify the programs you train." />
+      <PageHeader
+        title="Programs"
+        subtitle="Add, edit and modify the programs you train."
+        actions={
+          <LinkButton href="/train/programs/new" icon={<Plus className="size-4" aria-hidden />}>
+            New program
+          </LinkButton>
+        }
+      />
       {cards.length ? (
         <ul className="grid gap-[26px] md:grid-cols-2 xl:grid-cols-3">
           {cards.map((c) => {
@@ -55,7 +63,7 @@ export default async function ProgramsPage() {
         </ul>
       ) : (
         <div className="rounded-xl border border-subtle bg-surface">
-          <EmptyState icon={FolderKanban} title="No programs yet" body="Programs you're listed on, or that your batches follow, show here." />
+          <EmptyState icon={FolderKanban} title="No programs yet" body="Programs you're listed on, or that your batches follow, show here." action={<LinkButton href="/train/programs/new">New program</LinkButton>} />
         </div>
       )}
     </>

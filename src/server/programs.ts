@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, count, countDistinct, desc, eq, inArray, or } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 export type Program = typeof s.programs.$inferSelect;
 export type Version = typeof s.programVersions.$inferSelect;
 
@@ -126,6 +126,8 @@ export function checkCurriculum(c: Curriculum): { ok: string[]; issues: Issue[] 
   const noVideo = items.filter((a) => a.type === "lecture" && !a.youtubeId && !a.jwMediaId);
   if (noVideo.length) issues.push({ level: "error", text: `${noVideo.length} video${noVideo.length === 1 ? " has" : "s have"} no video set · ${noVideo.slice(0, 2).map((a) => `${dd(a.dayOrder)} ${a.title}`).join(", ")}` });
   else if (items.some((a) => a.type === "lecture")) ok.push("Every video has a source");
+  const noFile = items.filter((a) => a.type === "reading" && !(a.config as { fileUrl?: string }).fileUrl);
+  if (noFile.length) issues.push({ level: "error", text: `${noFile.length} PDF${noFile.length === 1 ? " or slide deck has" : "s or slide decks have"} no file · ${noFile.slice(0, 2).map((a) => `${dd(a.dayOrder)} ${a.title}`).join(", ")}` });
   const noQs = items.filter((a) => a.type === "assessment" && !a.questions);
   if (noQs.length) issues.push({ level: "error", text: `${noQs.length} quiz${noQs.length === 1 ? " has" : "zes have"} no questions · ${noQs.slice(0, 2).map((a) => a.title).join(", ")}` });
   ok.push(`Pass mark set: ${c.program.passMark}%`);
@@ -155,7 +157,7 @@ export async function ensureDraft(programId: string, userId: string): Promise<{ 
   });
 }
 
-async function copyVersion(tx: Tx, fromId: string, toId: string) {
+export async function copyVersion(tx: Tx, fromId: string, toId: string) {
   const map = new Map<string, string>();
   const dayRows = await tx.query.days.findMany({ where: eq(s.days.versionId, fromId), orderBy: asc(s.days.order) });
   if (!dayRows.length) return map;
@@ -203,4 +205,17 @@ export async function renumber(versionId: string) {
       if (a.typeIndex !== n) await db.update(s.activities).set({ typeIndex: n }).where(eq(s.activities.id, a.id));
     }
   }
+}
+
+/** Departments a trainer can aim a program at: their own and those of batches they train. */
+export async function trainerDepartments(userId: string, ownDepartmentId: string | null) {
+  const viaBatch = await db
+    .selectDistinct({ id: s.batches.departmentId })
+    .from(s.batchTrainers)
+    .innerJoin(s.batches, eq(s.batches.id, s.batchTrainers.batchId))
+    .where(eq(s.batchTrainers.userId, userId));
+  const ids = [...new Set([ownDepartmentId, ...viaBatch.map((r) => r.id)].filter((x): x is string => !!x))];
+  const all = await db.query.departments.findMany({ orderBy: asc(s.departments.name), columns: { id: true, name: true } });
+  // a trainer with no department yet may pick any
+  return ids.length ? all.filter((d) => ids.includes(d.id)) : all;
 }

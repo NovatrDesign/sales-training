@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AlertTriangle, CalendarDays, Plus } from "lucide-react";
+import { AlertTriangle, CalendarDays, Pencil, Plus } from "lucide-react";
 import { LinkButton } from "@/components/ui/button";
+import { ProgramSteps } from "@/components/staff/program-steps";
 import { AddDay, DayTitle, DiscardDraft, ItemActions, PublishButton } from "@/components/staff/program-editor";
 import { Badge, CategoryTag } from "@/components/ui/badge";
 import { Card, PageHeader } from "@/components/ui/card";
@@ -45,6 +46,9 @@ export default async function CurriculumPage({ params, searchParams }: { params:
         breadcrumb={[{ label: "Programs", href: "/train/programs" }]}
         actions={
           <>
+            <LinkButton href={`/train/programs/${id}/details`} variant="secondary" icon={<Pencil className="size-4" aria-hidden />}>
+              Details
+            </LinkButton>
             {isDraft && !neverPublished && <DiscardDraft programId={id} />}
             {c.days.length > 0 && (
               <LinkButton href={`/train/programs/${id}/items/new${dayParam ? `?day=${dayParam}` : ""}`} variant="secondary" icon={<Plus className="size-4" aria-hidden />}>
@@ -56,12 +60,18 @@ export default async function CurriculumPage({ params, searchParams }: { params:
         }
       />
 
+      {neverPublished && <ProgramSteps current={!items.length ? 2 : issues.some((i) => i.level === "error") ? 3 : 4} />}
       {!isDraft && (
         <p className="rounded-lg border border-subtle bg-surface px-4 py-3 text-body text-secondary">
           You&apos;re looking at the published version. Your first change starts a draft; running batches keep this version until you publish and start a new batch.
         </p>
       )}
-      {issues.length > 0 && (
+      {neverPublished && !items.length && c.days.length > 0 && (
+        <p className="rounded-lg border border-subtle bg-surface px-4 py-3 text-body text-secondary">
+          Name each day with the pencil, then use <span className="font-semibold text-primary">Add item</span> to fill it. Nobody sees the program until you publish.
+        </p>
+      )}
+      {issues.length > 0 && (items.length > 0 || !c.days.length) && (
         <p role="status" className={cn("flex items-start gap-2.5 rounded-lg px-4 py-3 text-body font-medium", issues.some((i) => i.level === "error") ? "bg-[#fef3f2] text-error" : "bg-[#fffaeb] text-[#b54708]")}>
           <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
           <span>
