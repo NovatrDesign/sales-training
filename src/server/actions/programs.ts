@@ -6,7 +6,7 @@ import { z } from "zod";
 import { db, schema as s } from "@/db";
 import { youtubeId } from "@/lib/program-sheet";
 import { audit } from "@/server/audit";
-import { checkCurriculum, ensureDraft, loadCurriculum, renumber, trainerProgramIds } from "@/server/programs";
+import { assertNotArchived, checkCurriculum, ensureDraft, loadCurriculum, renumber, trainerProgramIds } from "@/server/programs";
 import { actionUser } from "@/server/session";
 
 type Result = { ok: true } | { ok: false; error: string };
@@ -15,6 +15,7 @@ const uuid = z.string().uuid();
 async function access(programId: string) {
   const user = await actionUser("trainer");
   if (!uuid.safeParse(programId).success || !(await trainerProgramIds(user.id)).includes(programId)) throw new Error("You can't edit this program.");
+  await assertNotArchived(programId);
   return user;
 }
 

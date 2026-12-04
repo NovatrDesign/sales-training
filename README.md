@@ -143,9 +143,12 @@ Other rules implemented from the PRD:
 - **Google "G" icon** is a placeholder; swap in the official asset.
 - **Mascot** (`public/brand/mascot-cat-laptop.png`) is a 440 px Figma export; replace it with an
   @2x export for sharper high-DPI screens.
-- **Admin portal**: the dashboard, audit log, query queue, Users and roles, and Departments work.
-  Programs, reports and settings are still placeholder pages, as are the quick tour and the admin
-  period switcher.
+- **Admin portal**: the dashboard, audit log, query queue, Users and roles, Departments and
+  Programs work. Reports and settings are still placeholder pages, as are the quick tour and the
+  admin period switcher.
+- **No program approval**: trainers publish programs themselves. The design's "Review and approve"
+  step for admins isn't built; admins can see every program, preview it, choose who can edit it,
+  and archive or restore it.
 - **Program audience is a label**: a program's departments show on the program and in department
   counts, but trainers can add any trainee to a batch of any program. Departments can't be deleted
   yet, and "Copy programs from another department" from the design isn't built.

@@ -6,7 +6,7 @@ import { z } from "zod";
 import { db, schema as s } from "@/db";
 import { audit } from "@/server/audit";
 import { parseProgramSheet, SHEET_LIMITS } from "@/lib/program-sheet";
-import { copyVersion, renumber, trainerProgramIds } from "@/server/programs";
+import { assertNotArchived, copyVersion, renumber, trainerProgramIds } from "@/server/programs";
 import { actionUser } from "@/server/session";
 
 type Result = { ok: true; href: string } | { ok: false; error: string };
@@ -91,6 +91,7 @@ export async function updateProgramDetails(programId: string, input: ProgramDeta
   try {
     const user = await actionUser("trainer");
     if (!z.string().uuid().safeParse(programId).success || !(await trainerProgramIds(user.id)).includes(programId)) throw new Error("You can't edit this program.");
+    await assertNotArchived(programId);
     const d = details.parse(input);
     const departmentIds = await checkDepartments(d.departmentIds);
     const before = await db.query.programs.findFirst({ where: eq(s.programs.id, programId) });

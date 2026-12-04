@@ -21,6 +21,12 @@ export async function trainerProgramIds(userId: string) {
   return [...new Set([...listed, ...owned, ...viaBatch].map((r) => r.id))];
 }
 
+/** Archived programs are read-only until an admin restores them. */
+export async function assertNotArchived(programId: string) {
+  const p = await db.query.programs.findFirst({ where: eq(s.programs.id, programId), columns: { status: true } });
+  if (p?.status === "archived") throw new Error("This program is archived. Ask an admin to restore it before editing.");
+}
+
 /** The version the editor shows: the open draft, else the latest live one, else the latest of any. */
 export async function workingVersion(programId: string): Promise<Version | null> {
   const versions = await db.query.programVersions.findMany({ where: eq(s.programVersions.programId, programId), orderBy: desc(s.programVersions.versionNo) });

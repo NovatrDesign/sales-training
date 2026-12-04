@@ -1,11 +1,223 @@
 import type { Metadata } from "next";
-import { FolderKanban } from "lucide-react";
-import { ComingSoon } from "@/components/staff/coming-soon";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { BookOpen, ChevronRight, Eye } from "lucide-react";
+import { ArchiveButton, ProgramTrainers } from "@/components/admin/program-admin";
+import { ListFilters } from "@/components/staff/list-filters";
+import { ProgramPreview } from "@/components/staff/program-preview";
+import { Table, Td } from "@/components/staff/table";
+import { Badge } from "@/components/ui/badge";
+import { LinkButton } from "@/components/ui/button";
+import { Card, EmptyState, PageHeader } from "@/components/ui/card";
+import { Tabs } from "@/components/ui/tabs";
+import { formatDateTime } from "@/lib/time";
+import { departmentOptions } from "@/server/admin-users";
+import { adminProgramDetail, adminProgramList, PROGRAM_STATUS, trainerOptions, type ProgramStatus } from "@/server/admin-programs";
 import { requireUser } from "@/server/session";
 
 export const metadata: Metadata = { title: "Programs" };
 
-export default async function Page() {
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const dd = (n: number) => `Day ${String(n).padStart(2, "0")}`;
+type Search = { tab?: string; q?: string; dept?: string; item?: string };
+
+export default async function ProgramsPage({ params, searchParams }: { params: Promise<{ id?: string[] }>; searchParams: Promise<Search> }) {
   await requireUser("admin");
-  return <ComingSoon title="Programs" subtitle="Every program and its versions." icon={FolderKanban} what="Build programs day by day, publish versions with a change note and assign trainers and audiences." />;
+  const id = (await params).id;
+  const sp = await searchParams;
+  if (!id) return <ProgramList sp={sp} />;
+  if (!UUID.test(id[0]!) || id.length > 2 || (id[1] && id[1] !== "preview")) notFound();
+  if (id[1] === "preview") {
+    const d = await adminProgramDetail(id[0]!);
+    if (!d || !d.shown) notFound();
+    return <ProgramPreview id={id[0]!} want={sp.item} base="/admin/programs" canEdit={false} />;
+  }
+  return <ProgramView id={id[0]!} />;
+}
+
+async function ProgramList({ sp }: { sp: Search }) {
+  const [all, departments] = await Promise.all([adminProgramList(), departmentOptions()]);
+  const tabs: ("live" | "draft" | "archived")[] = ["live", "draft", "archived"];
+  const tab = (tabs as string[]).includes(sp.tab ?? "") ? (sp.tab as ProgramStatus) : "all";
+  const q = (sp.q ?? "").trim().toLowerCase();
+  const rows = all
+    .filter((p) => (tab === "all" ? p.status !== "archived" : p.status === tab))
+    .filter((p) => !q || p.name.toLowerCase().includes(q) || p.trainers.some((t) => t.toLowerCase().includes(q)))
+    .filter((p) => !sp.dept || (sp.dept === "all" ? p.departmentIds == null : p.departmentIds?.includes(sp.dept)));
+  const href = (t?: string) => {
+    const n = new URLSearchParams(Object.entries({ ...sp, tab: t }).filter(([k, v]) => v && k !== "item") as [string, string][]);
+    return n.toString() ? `/admin/programs?${n}` : "/admin/programs";
+  };
+  const n = (st: ProgramStatus) => all.filter((p) => p.status === st).length;
+
+  return (
+    <>
+      <PageHeader title="Programs" subtitle="Every program, who it’s for and who runs it. Trainers build and publish programs; admins manage who can edit them." />
+      <Card padding={0}>
+        <div className="flex flex-col gap-4 p-5 pb-4">
+          <Tabs
+            label="Status"
+            active={tab}
+            items={[
+              { key: "all", label: "All", count: all.filter((p) => p.status !== "archived").length, href: href() },
+              { key: "live", label: "Live", count: n("live"), href: href("live") },
+              { key: "draft", label: "Draft", count: n("draft"), href: href("draft") },
+              { key: "archived", label: "Archived", count: n("archived"), href: href("archived") },
+            ]}
+          />
+          <ListFilters
+            searchLabel="Search programs or trainers"
+            selects={[{ key: "dept", label: "All audiences", options: [{ value: "all", label: "All employees" }, ...departments.map((d) => ({ value: d.id, label: d.name }))] }]}
+          />
+        </div>
+        <div className="px-6 pb-2">
+          {rows.length ? (
+            <Table head={["Program", "Audience", "Trainers", "Length", "Learners", "Status", ""]}>
+              {rows.map((p) => (
+                <tr key={p.id} className="hover:bg-inset">
+                  <Td>
+                    <Link href={`/admin/programs/${p.id}`} className="font-semibold text-brand-600 hover:underline">
+                      {p.name}
+                    </Link>
+                    {p.hasDraft && <span className="block text-caption text-tertiary">Unpublished changes</span>}
+                  </Td>
+                  <Td>{p.audience}</Td>
+                  <Td>{p.trainers.join(", ") || "–"}</Td>
+                  <Td className="whitespace-nowrap">{p.length}</Td>
+                  <Td>{p.learners || "–"}</Td>
+                  <Td>
+                    <Badge tone={PROGRAM_STATUS[p.status].tone}>{PROGRAM_STATUS[p.status].label}</Badge>
+                  </Td>
+                  <Td>
+                    <Link href={`/admin/programs/${p.id}`} aria-label={`Open ${p.name}`} className="text-muted hover:text-brand-600">
+                      <ChevronRight className="size-4" aria-hidden />
+                    </Link>
+                  </Td>
+                </tr>
+              ))}
+            </Table>
+          ) : (
+            <EmptyState icon={BookOpen} title={all.length ? "No programs match" : "No programs yet"} body={all.length ? "Clear the search or filters to see more." : "Trainers create programs from their Programs page."} />
+          )}
+        </div>
+      </Card>
+    </>
+  );
+}
+
+async function ProgramView({ id }: { id: string }) {
+  const [d, trainers] = await Promise.all([adminProgramDetail(id), trainerOptions()]);
+  if (!d) notFound();
+  const p = d.program;
+  const st = PROGRAM_STATUS[p.status];
+  const versionLine = d.shown ? `${d.shown.status === "draft" ? "Draft" : "Version"} ${d.shown.versionNo}` : "No content yet";
+  const owner = d.trainers.find((t) => t.owner);
+
+  return (
+    <>
+      <PageHeader
+        breadcrumb={[{ label: "Programs", href: "/admin/programs" }]}
+        title={
+          <span className="flex flex-wrap items-center gap-3">
+            {p.name}
+            <Badge tone={st.tone}>{st.label}</Badge>
+          </span>
+        }
+        subtitle={[owner ? `Owner: ${owner.name}` : "No owner", d.audience.join(", "), versionLine].join(" · ")}
+        actions={
+          <>
+            {d.shown && (
+              <LinkButton href={`/admin/programs/${p.id}/preview`} variant="secondary" icon={<Eye className="size-4" aria-hidden />}>
+                Preview
+              </LinkButton>
+            )}
+            <ArchiveButton programId={p.id} name={p.name} archived={p.status === "archived"} />
+          </>
+        }
+      />
+      {d.draft && (
+        <p className="rounded-lg border border-subtle bg-warning-bg px-4 py-3 text-body text-warning">
+          A trainer is working on draft {d.draft.versionNo}. Trainees keep the published version until they publish it.
+        </p>
+      )}
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="flex min-w-0 flex-col gap-6">
+          <Card title="Content" action={<span className="text-caption text-tertiary">{`${d.days.length} day${d.days.length === 1 ? "" : "s"} · ${d.activityCount} activit${d.activityCount === 1 ? "y" : "ies"}`}</span>}>
+            {d.days.length ? (
+              <Table head={["Day", "Topics", "Activities", "Status"]} className="-mb-6">
+                {d.days.map((day) => (
+                  <tr key={day.id}>
+                    <Td className="whitespace-nowrap font-semibold text-primary">{dd(day.order)}</Td>
+                    <Td>
+                      <span className="block font-semibold text-primary">{day.title}</span>
+                      <span className="block text-caption text-tertiary">{day.topics}</span>
+                    </Td>
+                    <Td>{day.activities}</Td>
+                    <Td>
+                      <Badge tone={day.status.tone}>{day.status.label}</Badge>
+                    </Td>
+                  </tr>
+                ))}
+              </Table>
+            ) : (
+              <p className="text-body text-tertiary">No days yet. The owner adds them from their Programs page.</p>
+            )}
+          </Card>
+          <Card title="Versions">
+            {d.versions.length ? (
+              <ul className="-my-3 divide-y divide-subtle">
+                {d.versions.map((v) => (
+                  <li key={v.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
+                    <span className="min-w-0">
+                      <span className="block font-semibold text-primary">
+                        v{v.no}
+                        {v.note && <span className="font-normal text-secondary"> · {v.note}</span>}
+                      </span>
+                      <span className="block text-caption text-tertiary">
+                        {v.publishedAt ? `Published ${formatDateTime(v.publishedAt)}${v.publishedBy ? ` by ${v.publishedBy}` : ""}` : "Not published"}
+                        {v.batches ? ` · ${v.batches} batch${v.batches === 1 ? "" : "es"}` : ""}
+                      </span>
+                    </span>
+                    <Badge tone={v.status === "live" ? "success" : v.status === "draft" ? "warning" : "neutral"}>{v.status === "live" ? "Live" : v.status === "draft" ? "Draft" : "Replaced"}</Badge>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-body text-tertiary">No versions yet.</p>
+            )}
+          </Card>
+        </div>
+        <div className="flex flex-col gap-6">
+          <Card title="Who gets it">
+            <ul className="flex flex-wrap gap-2">
+              {d.audience.length ? (
+                d.audience.map((a) => (
+                  <li key={a}>
+                    <Badge tone="brand">{a}</Badge>
+                  </li>
+                ))
+              ) : (
+                <li className="text-body text-tertiary">No audience yet.</li>
+              )}
+            </ul>
+            <dl className="mt-5 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2.5 text-body">
+              <dt className="text-tertiary">Pass mark</dt>
+              <dd className="text-right font-semibold text-primary">{p.passMark}%</dd>
+              <dt className="text-tertiary">Length</dt>
+              <dd className="text-right text-secondary">{p.freeAccess ? "Self paced" : `${p.lengthDays} days`}</dd>
+              <dt className="text-tertiary">Batches</dt>
+              <dd className="text-right text-secondary">{d.batches}</dd>
+              <dt className="text-tertiary">Learners</dt>
+              <dd className="text-right text-secondary">{d.learners}</dd>
+            </dl>
+            <p className="mt-4 text-caption text-tertiary">Change a department’s programs from Departments.</p>
+          </Card>
+          <Card title="Trainers">
+            <ProgramTrainers programId={p.id} trainers={d.trainers} options={trainers} />
+          </Card>
+          {d.openBatches.length > 0 && p.status !== "archived" && <p className="px-1 text-caption text-tertiary">Running or upcoming: {d.openBatches.join(", ")}. The program can be archived once these end.</p>}
+        </div>
+      </div>
+    </>
+  );
 }
