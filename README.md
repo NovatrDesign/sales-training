@@ -61,7 +61,7 @@ working days before today, so Day 03 is always "today".
 | `npm test` | Unit tests (IST working-day maths, password policy) |
 | `npm run db:generate` | New migration from `src/db/schema.ts` |
 | `npm run db:migrate` / `db:seed` / `db:reset` | Database. Seed and reset refuse any non-local database |
-| `npm run user:add -- --email … --first … --role admin` | Create an admin or trainer (the only way to add staff until Phase 2) |
+| `npm run user:add -- --email … --first … --role admin` | Create the first admin on a new database. After that, admins invite people from Users and roles |
 
 ## Environment
 
@@ -143,9 +143,11 @@ Other rules implemented from the PRD:
 - **Google "G" icon** is a placeholder; swap in the official asset.
 - **Mascot** (`public/brand/mascot-cat-laptop.png`) is a 440 px Figma export; replace it with an
   @2x export for sharper high-DPI screens.
-- **Admin portal**: the dashboard and audit log work. Users, departments, roles, programs,
-  reports and settings are still placeholder pages, as are the quick tour and the admin period
-  switcher.
+- **Admin portal**: the dashboard, audit log, query queue and Users and roles work. Departments,
+  programs, reports and settings are still placeholder pages, as are the quick tour and the admin
+  period switcher.
+- **Role permissions are fixed**: each role page lists what that role can do, but the
+  permissions can't be edited. The `role_permissions` table is not used yet.
 - **Scheduled reminders**: nothing runs on a schedule, so there are no "new day unlocked",
   "due soon" or weekly summary notifications, and no quiet hours. Due dates and newly opened
   days show on the trainee dashboard and in Training Studio.

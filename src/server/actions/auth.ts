@@ -1,6 +1,5 @@
 "use server";
 
-import { createHash, randomBytes } from "node:crypto";
 import { AuthError } from "next-auth";
 import { redirect } from "next/navigation";
 import { and, eq, gt, isNull } from "drizzle-orm";
@@ -10,11 +9,11 @@ import { db, schema } from "@/db";
 import { hashPassword, passwordMeetsPolicy, LOCKOUT } from "@/lib/password";
 import { sendEmail, appUrl } from "@/server/email";
 import { audit } from "@/server/audit";
+import { issueToken, sha256 } from "@/server/tokens";
 
 export type FormState = { error?: string; fieldErrors?: Record<string, string>; values?: Record<string, string> } | null;
 
 const RESET_MINUTES = 30;
-const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 
 export async function signInWithPassword(_: FormState, form: FormData): Promise<FormState> {
   const email = String(form.get("email") ?? "").trim().toLowerCase();
@@ -44,17 +43,6 @@ export async function signInWithGoogle() {
 
 export async function signOutAction() {
   await signOut({ redirectTo: "/login" });
-}
-
-async function issueToken(userId: string, purpose: "reset" | "invite", minutes: number) {
-  const raw = randomBytes(32).toString("base64url");
-  await db.insert(schema.authTokens).values({
-    userId,
-    purpose,
-    tokenHash: sha256(raw),
-    expiresAt: new Date(Date.now() + minutes * 60_000),
-  });
-  return raw;
 }
 
 /** Always shows the next step, even for unknown emails, so accounts can't be probed. */

@@ -9,7 +9,7 @@ import { useShell } from "./shell-context";
 import type { NavGroup } from "./nav";
 import { iconFor } from "./icons";
 
-export type SerializableNav = { label?: string; items: { label: string; href: string; icon: string; badge?: number; tourId?: string; exact?: boolean }[] }[];
+export type SerializableNav = { label?: string; items: { label: string; href: string; icon: string; badge?: number; tourId?: string; exact?: boolean; also?: string[] }[] }[];
 
 export function Sidebar({ groups, roleLabel }: { groups: SerializableNav; roleLabel: string }) {
   const { collapsed, drawerOpen, closeDrawer } = useShell();
@@ -46,7 +46,7 @@ export function Sidebar({ groups, roleLabel }: { groups: SerializableNav; roleLa
               {g.label && <span className={cn("mx-3 my-2 h-px bg-divider", rail ? "hidden lg:block" : "hidden lg:block xl:hidden")} aria-hidden />}
               {g.items.map((item) => {
                 const Icon = iconFor(item.icon);
-                const active = item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(item.href + "/");
+                const active = item.exact ? pathname === item.href : [item.href, ...(item.also ?? [])].some((h) => pathname === h || pathname.startsWith(h + "/"));
                 return (
                   <Link
                     key={item.href}

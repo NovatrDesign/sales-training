@@ -1,6 +1,6 @@
 /**
- * Creates (or updates the role of) a staff account. Phase 1 has no admin screens yet, so this is
- * how the first admin and trainers get in on a new database.
+ * Creates (or updates the role of) a staff account. Use it for the first admin on a new database;
+ * after that, admins invite people from Users and roles.
  *
  *   npm run user:add -- --email jane.doe@novatr.com --first Jane --last Doe --role admin
  *

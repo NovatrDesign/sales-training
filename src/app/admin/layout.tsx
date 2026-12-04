@@ -18,7 +18,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
       label: "Organisation",
       items: [
         { label: "Departments", href: "/admin/departments", icon: "departments" },
-        { label: "Users and roles", href: "/admin/users", icon: "roles" },
+        { label: "Users and roles", href: "/admin/users", icon: "roles", also: ["/admin/roles"] },
       ],
     },
     { label: "Content", items: [{ label: "Programs", href: "/admin/programs", icon: "programs" }] },

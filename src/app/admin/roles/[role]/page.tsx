@@ -1,11 +1,177 @@
 import type { Metadata } from "next";
-import { ShieldCheck } from "lucide-react";
-import { ComingSoon } from "@/components/staff/coming-soon";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Check, Minus } from "lucide-react";
+import { Avatar } from "@/components/ui/avatar";
+import { Card, PageHeader } from "@/components/ui/card";
+import { adminUsers, ROLE_LABEL, ROLES, type Role } from "@/server/admin-users";
 import { requireUser } from "@/server/session";
 
-export const metadata: Metadata = { title: "Role permissions" };
+export const metadata: Metadata = { title: "Roles" };
 
-export default async function Page() {
+type Line = [label: string, allowed: boolean, note?: string];
+
+/** What each role can do in the app today. Kept in step with the checks in the server actions. */
+const CAPABILITIES: Record<Role, { intro: string; groups: [string, Line[]][] }> = {
+  trainee: {
+    intro: "What trainees can see and do.",
+    groups: [
+      [
+        "Training",
+        [
+          ["Take the programs of the batches they're in", true],
+          ["Check in to Q&A sessions while they run", true],
+          ["Raise queries and follow up on them", true],
+        ],
+      ],
+      [
+        "Results",
+        [
+          ["See their own scores, reviews and trainer remarks", true],
+          ["See the batch average", true, "Only once at least 3 others have scored"],
+          ["See other trainees' results", false],
+        ],
+      ],
+    ],
+  },
+  trainer: {
+    intro: "What trainers can see and do.",
+    groups: [
+      [
+        "Batches and trainees",
+        [
+          ["See trainees in their batches", true],
+          ["Create batches", true, "They become the batch's trainer"],
+          ["Add trainees to their batches", true, "Only people who already have an account"],
+          ["Invite new people", false, "Admins only"],
+          ["See trainees in other batches", false],
+        ],
+      ],
+      [
+        "Content",
+        [
+          ["Create programs", true],
+          ["Edit and publish programs they own", true],
+          ["Edit programs other trainers own", false],
+          ["Delete programs", false],
+        ],
+      ],
+      [
+        "Reviews and reports",
+        [
+          ["Review assignments and assessments", true],
+          ["Assign retraining", true],
+          ["Mark Q&A attendance", true],
+          ["Answer and hand over queries", true],
+          ["Export reports for their batches", true],
+        ],
+      ],
+    ],
+  },
+  admin: {
+    intro: "What admins can see and do.",
+    groups: [
+      [
+        "Organisation",
+        [
+          ["See every user and department", true],
+          ["Invite and import people", true],
+          ["Change roles and departments", true, "Not their own role"],
+          ["Deactivate and reactivate people", true, "Not themselves"],
+        ],
+      ],
+      [
+        "Help and governance",
+        [
+          ["Answer and hand over any query", true, "Queries no trainer can take land in the admin queue"],
+          ["Read the audit log", true],
+        ],
+      ],
+      [
+        "Content",
+        [
+          ["Create or edit programs", false, "Trainers do this"],
+          ["Create batches", false, "Trainers do this"],
+        ],
+      ],
+    ],
+  },
+};
+
+const SHOWN = 12;
+
+export default async function RolePage({ params }: { params: Promise<{ role: string }> }) {
   await requireUser("admin");
-  return <ComingSoon title="Role permissions" subtitle="What each role can do." icon={ShieldCheck} what="Turn permissions on or off for trainees, trainers and admins." />;
+  const { role } = await params;
+  if (!(ROLES as string[]).includes(role)) notFound();
+  const r = role as Role;
+  const people = (await adminUsers()).filter((u) => u.role === r && u.status !== "deactivated");
+  const cap = CAPABILITIES[r];
+
+  return (
+    <>
+      <PageHeader
+        breadcrumb={[{ label: "Users and roles", href: "/admin/users" }]}
+        title={`${ROLE_LABEL[r]} role`}
+        subtitle={`${cap.intro} ${people.length} ${people.length === 1 ? "person has" : "people have"} this role.`}
+      />
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <Card title="Permissions">
+          <p className="-mt-2 mb-5 text-body text-tertiary">Permissions are fixed in this version. Change what someone can do by changing their role.</p>
+          <div className="flex flex-col gap-6">
+            {cap.groups.map(([group, lines]) => (
+              <section key={group}>
+                <h3 className="mb-2 text-micro font-semibold uppercase tracking-wide text-muted">{group}</h3>
+                <ul className="divide-y divide-subtle rounded-lg border border-subtle">
+                  {lines.map(([label, allowed, note]) => (
+                    <li key={label} className="flex items-center justify-between gap-4 px-4 py-3">
+                      <span>
+                        <span className="block text-body text-primary">{label}</span>
+                        {note && <span className="block text-caption text-tertiary">{note}</span>}
+                      </span>
+                      {allowed ? (
+                        <span className="flex items-center gap-1.5 text-caption font-semibold text-success">
+                          <Check className="size-4" aria-hidden />
+                          Yes
+                        </span>
+                      ) : (
+                        <span className="flex items-center gap-1.5 text-caption font-semibold text-muted">
+                          <Minus className="size-4" aria-hidden />
+                          No
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
+        </Card>
+        <Card title="People with this role">
+          {people.length ? (
+            <ul className="flex flex-col gap-3">
+              {people.slice(0, SHOWN).map((p) => (
+                <li key={p.id}>
+                  <Link href={`/admin/users/${p.id}`} className="flex items-center gap-3 hover:text-brand-600">
+                    <Avatar name={p.name} src={p.photoUrl} size={32} />
+                    <span className="text-body text-secondary">
+                      <span className="font-semibold text-primary">{p.name}</span>
+                      {p.department && ` · ${p.department}`}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-body text-tertiary">No one yet.</p>
+          )}
+          {people.length > SHOWN && (
+            <Link href={`/admin/users?tab=${r}`} className="mt-4 inline-block text-body font-semibold text-brand-600 hover:underline">
+              See all {people.length}
+            </Link>
+          )}
+        </Card>
+      </div>
+    </>
+  );
 }
