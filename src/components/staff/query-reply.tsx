@@ -188,11 +188,14 @@ const REASONS = [
 /** Reassign modal (Figma 1267:3858). The audit log records it and the trainee is told. */
 export function ReassignButton({
   queryId,
+  backHref = "/train/queries",
   title,
   meta,
   people,
 }: {
   queryId: string;
+  /** where to go after reassigning */
+  backHref?: string;
   title: string;
   meta: string;
   people: { id: string; label: string }[];
@@ -221,7 +224,7 @@ export function ReassignButton({
         tone: "success",
         message: "Query reassigned. The trainee has been told.",
       });
-      router.push("/train/queries");
+      router.push(backHref);
       router.refresh();
     });
 

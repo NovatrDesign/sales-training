@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { elapsedWorkingDays, istYmd, nthWorkingDay } from "@/lib/time";
 
@@ -399,4 +399,14 @@ export async function trainerBatchSummaries(userId: string, now = new Date()) {
       rows: rs,
     };
   });
+}
+
+/** Open queries in the admin queue: no owner, or owned by an admin. */
+export async function adminQueueCount() {
+  const [r] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(s.queries)
+    .leftJoin(s.users, eq(s.users.id, s.queries.ownerId))
+    .where(and(inArray(s.queries.status, ["open", "reassigned"]), or(isNull(s.queries.ownerId), eq(s.users.role, "admin"))));
+  return r?.n ?? 0;
 }

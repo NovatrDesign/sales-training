@@ -146,9 +146,6 @@ Other rules implemented from the PRD:
 - **Admin portal**: the dashboard and audit log work. Users, departments, roles, programs,
   reports and settings are still placeholder pages, as are the quick tour and the admin period
   switcher.
-- **Unassigned queries**: when no trainer on a batch is available, a query has no owner and goes
-  to "the admin queue", but there is no admin screen for it yet. Admins get an email and in-app
-  notification, but its link points at the trainer portal, which admins can't open.
 - **Attendance**: trainees check themselves in during a Q&A session. Trainers can see attendance
   but can't mark it, although a trainee who misses the window is told to ask their trainer.
 - **Scheduled reminders**: nothing runs on a schedule, so there are no "new day unlocked",
