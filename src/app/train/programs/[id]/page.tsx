@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AlertTriangle, CalendarDays, Pencil, Plus } from "lucide-react";
+import { AlertTriangle, CalendarDays, Eye, Pencil, Plus } from "lucide-react";
 import { LinkButton } from "@/components/ui/button";
 import { ProgramSteps } from "@/components/staff/program-steps";
 import { AddDay, DayTitle, DiscardDraft, ItemActions, PublishButton } from "@/components/staff/program-editor";
@@ -49,6 +49,11 @@ export default async function CurriculumPage({ params, searchParams }: { params:
             <LinkButton href={`/train/programs/${id}/details`} variant="secondary" icon={<Pencil className="size-4" aria-hidden />}>
               Details
             </LinkButton>
+            {items.length > 0 && (
+              <LinkButton href={`/train/programs/${id}/preview`} variant="secondary" icon={<Eye className="size-4" aria-hidden />}>
+                Preview
+              </LinkButton>
+            )}
             {isDraft && !neverPublished && <DiscardDraft programId={id} />}
             {c.days.length > 0 && (
               <LinkButton href={`/train/programs/${id}/items/new${dayParam ? `?day=${dayParam}` : ""}`} variant="secondary" icon={<Plus className="size-4" aria-hidden />}>

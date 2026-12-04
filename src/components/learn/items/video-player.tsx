@@ -17,6 +17,8 @@ type Props = {
   completed: boolean;
   completionPercent: number;
   onCompleted?: () => void;
+  /** trainer preview: plays without saving progress */
+  preview?: boolean;
 };
 
 /* Minimal typings for the two player APIs we use. */
@@ -58,7 +60,7 @@ function queue(p: Pending) {
  * at the configured watch percent. Seeking ahead does not count as watching: the furthest point
  * only advances during normal playback. Offline progress is queued and sent on reconnect.
  */
-export function VideoPlayer({ activityId, provider, mediaId, startAt, initialPercent, durationHint, completed, completionPercent, onCompleted }: Props) {
+export function VideoPlayer({ activityId, provider, mediaId, startAt, initialPercent, durationHint, completed, completionPercent, onCompleted, preview = false }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const api = useRef<{ time: () => number; duration: () => number; seek: (s: number) => void } | null>(null);
   const furthest = useRef(((initialPercent || 0) / 100) * (durationHint ?? 0));
@@ -71,7 +73,7 @@ export function VideoPlayer({ activityId, provider, mediaId, startAt, initialPer
 
   const send = useCallback(async () => {
     const a = api.current;
-    if (!a) return;
+    if (!a || preview) return;
     const pos = a.time();
     const dur = a.duration() || durationHint || 0;
     if (!dur) return;
@@ -89,7 +91,7 @@ export function VideoPlayer({ activityId, provider, mediaId, startAt, initialPer
     } catch {
       queue(p);
     }
-  }, [activityId, durationHint, onCompleted, toast]);
+  }, [activityId, durationHint, onCompleted, toast, preview]);
 
   // Flush anything queued while offline.
   useEffect(() => {

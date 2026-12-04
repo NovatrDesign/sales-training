@@ -7,19 +7,19 @@ import { saveReadingPage } from "@/server/actions/learn";
 import { cn } from "@/lib/cn";
 
 /** DocumentViewer (Handoff §4.3): page counter, zoom, outline list, Download. Remembers the last page. */
-export function DocumentViewer({ activityId, fileUrl, pages, outline, startPage, title }: { activityId: string; fileUrl: string; pages: number; outline: { title: string; page: number }[]; startPage: number; title: string }) {
+export function DocumentViewer({ activityId, fileUrl, pages, outline, startPage, title, preview = false }: { activityId: string; fileUrl: string; pages: number; outline: { title: string; page: number }[]; startPage: number; title: string; preview?: boolean }) {
   const [page, setPage] = useState(Math.min(Math.max(1, startPage || 1), pages || 1));
   const [zoom, setZoom] = useState(100);
   const saved = useRef(page);
   useEffect(() => {
     const t = setTimeout(() => {
-      if (saved.current !== page) {
+      if (!preview && saved.current !== page) {
         saved.current = page;
         void saveReadingPage(activityId, page).catch(() => {});
       }
     }, 1500);
     return () => clearTimeout(t);
-  }, [page, activityId]);
+  }, [page, activityId, preview]);
 
   const go = (p: number) => setPage(Math.min(Math.max(1, p), pages || 1));
   return (
