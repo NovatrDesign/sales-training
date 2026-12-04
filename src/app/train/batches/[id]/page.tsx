@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, asc, desc, eq, gte, inArray } from "drizzle-orm";
-import { CalendarDays, FileBarChart, Users } from "lucide-react";
+import { CalendarDays, FileBarChart, Users, Video } from "lucide-react";
 import { LinkButton } from "@/components/ui/button";
 import { AddPeopleButton } from "@/components/staff/batch-forms";
 import { NudgeButton } from "@/components/staff/nudge-button";
+import { AttendanceButton } from "@/components/staff/attendance-button";
 import { Table, Td } from "@/components/staff/table";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge, type Tone } from "@/components/ui/badge";
@@ -71,6 +72,34 @@ export default async function BatchDetail({ params }: { params: Promise<{ id: st
   const currentIdx = unlockDays.reduce((cur, ymd, i) => (ymd <= today ? i : cur), -1);
 
   const subtitle = [b.programName, b.state === "upcoming" ? `starts ${formatDay(istInstant(b.start, 12))}` : `started ${formatDay(istInstant(b.start, 12))}`, plural(b.trainees, "trainee")].join(" · ");
+  // Q&A sessions in this batch's program, with who attended
+  const dayIds = dayRows.map((d) => d.id);
+  const sessionActs = dayIds.length
+    ? (await db.query.activities.findMany({ where: and(inArray(s.activities.dayId, dayIds), eq(s.activities.type, "qa")) }))
+        .filter((a) => a.config.startsAt)
+        .sort((x, y) => x.config.startsAt!.localeCompare(y.config.startsAt!))
+    : [];
+  const attendRows =
+    sessionActs.length && b.rows.length
+      ? await db.query.attendance.findMany({ where: and(inArray(s.attendance.activityId, sessionActs.map((a) => a.id)), inArray(s.attendance.enrolmentId, b.rows.map((r) => r.enrolmentId))) })
+      : [];
+  const sessions = sessionActs.map((a) => {
+    const start = new Date(a.config.startsAt!);
+    const att = attendRows.filter((x) => x.activityId === a.id);
+    return {
+      a,
+      start,
+      started: start <= now,
+      attended: att.length,
+      rows: [...b.rows]
+        .sort((x, y) => x.name.localeCompare(y.name))
+        .map((r) => {
+          const hit = att.find((x) => x.enrolmentId === r.enrolmentId);
+          return { enrolmentId: r.enrolmentId, name: r.name, present: !!hit, self: !!hit && !hit.markedBy };
+        }),
+    };
+  });
+
   const lastNudge = new Map<string, Date>();
   for (const n of nudges) for (const uid of (n.after as { userIds?: string[] } | null)?.userIds ?? []) if (!lastNudge.has(uid)) lastNudge.set(uid, n.createdAt);
   const nudgeable = b.rows
@@ -123,37 +152,64 @@ export default async function BatchDetail({ params }: { params: Promise<{ id: st
       </div>
 
       <div className="grid gap-[26px] lg:grid-cols-[minmax(0,1fr)_360px]">
-        <Card title="Trainees" titleId="trainees" action={b.trainees > 0 ? <CardLink href={`/train/trainees?batch=${b.id}`}>See all {b.trainees}</CardLink> : undefined}>
-          {rows.length ? (
-            <Table head={["Trainee", "Progress", "Score", "Status"]}>
-              {rows.slice(0, SHOWN).map((r) => {
-                const st = STATUS_LABEL[statusOf(r)];
-                return (
-                  <tr key={r.enrolmentId}>
-                    <Td>
-                      <Link href={`/train/trainees/${r.userId}`} className="flex items-center gap-2.5 font-semibold text-primary hover:text-brand-600">
-                        <Avatar name={r.name} size={32} />
-                        {r.name}
-                      </Link>
-                    </Td>
-                    <Td className="min-w-[150px]">
-                      <div className="flex items-center gap-2.5">
-                        <ProgressBar value={r.percent} className="w-24" label={`${r.name} progress`} />
-                        <span className="text-caption font-semibold text-secondary">{r.percent}%</span>
-                      </div>
-                    </Td>
-                    <Td>{r.score != null ? `${r.score}%` : "–"}</Td>
-                    <Td>
-                      <Badge tone={st.tone}>{st.label}</Badge>
-                    </Td>
-                  </tr>
-                );
-              })}
-            </Table>
-          ) : (
-            <EmptyState icon={Users} title="No trainees yet" body="People added to this batch show here." className="py-6" />
+        <div className="flex min-w-0 flex-col gap-[26px]">
+          <Card title="Trainees" titleId="trainees" action={b.trainees > 0 ? <CardLink href={`/train/trainees?batch=${b.id}`}>See all {b.trainees}</CardLink> : undefined}>
+            {rows.length ? (
+              <Table head={["Trainee", "Progress", "Score", "Status"]}>
+                {rows.slice(0, SHOWN).map((r) => {
+                  const st = STATUS_LABEL[statusOf(r)];
+                  return (
+                    <tr key={r.enrolmentId}>
+                      <Td>
+                        <Link href={`/train/trainees/${r.userId}`} className="flex items-center gap-2.5 font-semibold text-primary hover:text-brand-600">
+                          <Avatar name={r.name} size={32} />
+                          {r.name}
+                        </Link>
+                      </Td>
+                      <Td className="min-w-[150px]">
+                        <div className="flex items-center gap-2.5">
+                          <ProgressBar value={r.percent} className="w-24" label={`${r.name} progress`} />
+                          <span className="text-caption font-semibold text-secondary">{r.percent}%</span>
+                        </div>
+                      </Td>
+                      <Td>{r.score != null ? `${r.score}%` : "–"}</Td>
+                      <Td>
+                        <Badge tone={st.tone}>{st.label}</Badge>
+                      </Td>
+                    </tr>
+                  );
+                })}
+              </Table>
+            ) : (
+              <EmptyState icon={Users} title="No trainees yet" body="People added to this batch show here." className="py-6" />
+            )}
+          </Card>
+          {sessions.length > 0 && (
+            <Card title="Q&A sessions" titleId="sessions">
+              <ul className="flex flex-col divide-y divide-subtle">
+                {sessions.map((x) => (
+                  <li key={x.a.id} className="flex flex-wrap items-center gap-3 py-3.5 first:pt-0 last:pb-0">
+                    <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-md bg-brand-50 text-brand-600">
+                      <Video className="size-4" aria-hidden />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-body font-semibold text-primary">{x.a.title}</span>
+                      <span className="block text-caption text-tertiary">
+                        {formatDay(x.start)}, {formatTime(x.start)}
+                        {x.started && b.rows.length ? ` · ${x.attended} of ${b.rows.length} attended` : ""}
+                      </span>
+                    </span>
+                    {x.started && b.rows.length ? (
+                      <AttendanceButton batchId={b.id} activityId={x.a.id} title={x.a.title} when={`${formatDay(x.start)}, ${formatTime(x.start)}`} rows={x.rows} />
+                    ) : (
+                      <Badge tone="neutral">{x.started ? "No trainees" : "Upcoming"}</Badge>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </Card>
           )}
-        </Card>
+        </div>
 
         <div className="flex min-w-0 flex-col gap-[26px]">
           <Card title="Schedule" titleId="schedule">
