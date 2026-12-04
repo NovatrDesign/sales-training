@@ -28,6 +28,7 @@ export async function signInWithPassword(_: FormState, form: FormData): Promise<
   } catch (e) {
     if (e instanceof AuthError) {
       const code = (e as AuthError & { code?: string }).code;
+      if (code === "no_access") redirect(`/login/no-access?email=${encodeURIComponent(email)}&reason=not-added`);
       if (code === "locked")
         return { error: `Too many attempts. Sign-in is locked for ${LOCKOUT.minutes} minutes. Use Forgot password to reset it.`, values };
       return { fieldErrors: { password: "That email and password don't match. Try again or reset your password." }, values };

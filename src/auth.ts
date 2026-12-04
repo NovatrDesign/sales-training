@@ -16,6 +16,10 @@ class InvalidLogin extends CredentialsSignin {
 class LockedLogin extends CredentialsSignin {
   code = "locked";
 }
+/** Right password, but an admin hasn't added this trainee to a department or batch yet. */
+class NotProvisioned extends CredentialsSignin {
+  code = "no_access";
+}
 
 async function findUser(email: string) {
   return db.query.users.findFirst({ where: eq(schema.users.email, email.toLowerCase()) });
@@ -72,7 +76,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           if (lock) throw new LockedLogin();
           throw new InvalidLogin();
         }
-        if (!(await isProvisioned(user))) throw new InvalidLogin();
+        // Only checked after the password matches, so it never reveals whether an account exists.
+        if (!(await isProvisioned(user))) throw new NotProvisioned();
 
         await db
           .update(schema.users)
