@@ -122,3 +122,77 @@ export async function similarQueries(text: string, _activityId?: string | null) 
   const mine = new Set((await db.query.enrolments.findMany({ where: eq(s.enrolments.userId, user.id) })).map((e) => e.id));
   return rows.map((r) => ({ id: r.id, title: r.title, openable: mine.has(r.mine) }));
 }
+
+/* ───────────── Trainer side (PRD 6.3) ───────────── */
+
+/** A query this trainer may act on: they own it, or it comes from one of their batches. */
+async function trainerQuery(queryId: string) {
+  const user = await actionUser("trainer");
+  const [row] = await db
+    .select({ q: s.queries, batchId: s.enrolments.batchId, traineeId: s.enrolments.userId })
+    .from(s.queries)
+    .innerJoin(s.enrolments, eq(s.enrolments.id, s.queries.enrolmentId))
+    .where(eq(s.queries.id, z.string().uuid().parse(queryId)));
+  if (!row) throw new Error("Query not found");
+  const onBatch = await db.query.batchTrainers.findFirst({ where: and(eq(s.batchTrainers.batchId, row.batchId), eq(s.batchTrainers.userId, user.id)) });
+  if (row.q.ownerId !== user.id && !onBatch) throw new Error("This query isn't one of yours");
+  return { user, ...row };
+}
+
+const replyInput = z.object({
+  queryId: z.string().uuid(),
+  body: z.string().trim().min(2, "Write a reply first.").max(4000),
+  linkedActivityId: z.string().uuid().nullish(),
+  attachment: fileSchema.nullish(),
+});
+
+/** Answer a query. Sets it to Answered and tells the trainee (in app and by email). */
+export async function replyToQuery(input: z.input<typeof replyInput>): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const { queryId, body, linkedActivityId, attachment } = replyInput.parse(input);
+    const { user, q, traineeId } = await trainerQuery(queryId);
+    if (q.status === "resolved") return { ok: false, error: "The trainee closed this query." };
+    if (attachment && fileUrlOwner(attachment.url) !== user.id) return { ok: false, error: "The attachment couldn't be added. Upload it again." };
+    if (linkedActivityId) {
+      const ok = await findItemForUser(traineeId, linkedActivityId);
+      if (!ok) return { ok: false, error: "That item isn't in the trainee's program." };
+    }
+    await db.insert(s.queryMessages).values({ queryId: q.id, authorId: user.id, body, linkedActivityId: linkedActivityId ?? null, attachment: attachment ?? null });
+    await db
+      .update(s.queries)
+      .set({ status: "answered", answeredAt: q.answeredAt ?? new Date(), ownerId: q.ownerId ?? user.id, updatedAt: new Date() })
+      .where(eq(s.queries.id, q.id));
+    await notifyUsers([traineeId], { event: "query_answered", title: "Your query was answered", body: q.title, href: `/learn/queries/${q.id}` });
+    revalidatePath("/train", "layout");
+    revalidatePath("/learn/queries", "layout");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e instanceof z.ZodError ? e.issues[0]!.message : (e as Error).message };
+  }
+}
+
+const reassignInput = z.object({
+  queryId: z.string().uuid(),
+  toUserId: z.string().uuid(),
+  reason: z.string().trim().min(3, "Pick or write a reason.").max(200),
+  note: z.string().trim().max(1000).optional(),
+});
+
+/** Hand a query to another trainer or an admin (PRD 6.3). The trainee is told; the audit log records it. */
+export async function reassignQuery(input: z.input<typeof reassignInput>): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const { queryId, toUserId, reason, note } = reassignInput.parse(input);
+    const { user, q, traineeId } = await trainerQuery(queryId);
+    if (toUserId === user.id) return { ok: false, error: "Pick someone other than yourself." };
+    const target = await db.query.users.findFirst({ where: eq(s.users.id, toUserId) });
+    if (!target || target.status === "deactivated" || (target.role !== "trainer" && target.role !== "admin")) return { ok: false, error: "Pick an active trainer or admin." };
+    await db.update(s.queries).set({ ownerId: target.id, status: "open", updatedAt: new Date() }).where(eq(s.queries.id, q.id));
+    await audit({ actorId: user.id, action: "query.reassign", targetType: "query", targetId: q.id, before: { ownerId: q.ownerId }, after: { ownerId: target.id }, reason: note ? `${reason}: ${note}` : reason });
+    await notifyUsers([target.id], { event: "new_query", title: `Query handed to you: ${q.title}`, body: `From ${fullName(user)}. ${reason}`, href: target.role === "admin" ? "/admin" : `/train/queries/${q.id}` });
+    await notifyUsers([traineeId], { event: "query_reassigned", title: "Your query moved to another trainer", body: `${fullName(target)} will reply to "${q.title}".`, href: `/learn/queries/${q.id}` });
+    revalidatePath("/train", "layout");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e instanceof z.ZodError ? e.issues[0]!.message : (e as Error).message };
+  }
+}
