@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { db, schema as s } from "@/db";
-import { elapsedWorkingDays, istYmd } from "@/lib/time";
+import { elapsedWorkingDays, istYmd, nthWorkingDay } from "@/lib/time";
 
 /* PRD 8.4: who needs attention */
 const BEHIND_POINTS = 10;
@@ -348,4 +348,55 @@ export function describeAudit(action: string, targetType: string): string {
   if (["sign_in", "sign_out", "password_set", "password_reset", "routed_to_admins"].includes(verb)) return v;
   const article = /^[aeio]/i.test(targetType) ? "an" : "a";
   return `${v} ${article} ${targetType.replace(/_/g, " ")}`;
+}
+
+/* ───────────────────────── Batches ───────────────────────── */
+
+export type BatchState = "upcoming" | "ongoing" | "completed";
+
+/** Every batch this trainer is on, with dates, progress and state (PRD 6.2, 8.4). */
+export async function trainerBatchSummaries(userId: string, now = new Date()) {
+  const rows = await db
+    .select({ b: s.batches, p: s.programs, v: s.programVersions, dept: s.departments.name })
+    .from(s.batchTrainers)
+    .innerJoin(s.batches, eq(s.batches.id, s.batchTrainers.batchId))
+    .innerJoin(s.programVersions, eq(s.programVersions.id, s.batches.programVersionId))
+    .innerJoin(s.programs, eq(s.programs.id, s.programVersions.programId))
+    .leftJoin(s.departments, eq(s.departments.id, s.batches.departmentId))
+    .where(eq(s.batchTrainers.userId, userId))
+    .orderBy(asc(s.batches.startDate));
+  if (!rows.length) return [];
+  const versionIds = [...new Set(rows.map((r) => r.v.id))];
+  const dayCounts = await db
+    .select({ versionId: s.days.versionId, n: sql<number>`count(*)::int` })
+    .from(s.days)
+    .where(inArray(s.days.versionId, versionIds))
+    .groupBy(s.days.versionId);
+  const enrol = await enrolmentRows({ batchIds: rows.map((r) => r.b.id) }, now);
+  const today = istYmd(now);
+
+  return rows.map(({ b, p, v, dept }) => {
+    const planned = Math.max(1, dayCounts.find((d) => d.versionId === v.id)?.n ?? p.lengthDays);
+    const end = nthWorkingDay(b.startDate, planned - 1);
+    const rs = enrol.filter((r) => r.batchId === b.id);
+    const allDone = rs.length > 0 && rs.every((r) => r.status === "completed");
+    const state: BatchState = b.startDate > today ? "upcoming" : allDone || (!p.freeAccess && end < today && rs.every((r) => r.status === "completed" || r.percent === 100)) ? "completed" : "ongoing";
+    return {
+      id: b.id,
+      name: b.name,
+      programName: p.name,
+      programId: p.id,
+      selfPaced: p.freeAccess,
+      departmentId: b.departmentId,
+      department: dept ?? (p.audienceDepartmentIds == null ? "All employees" : "No department"),
+      trainees: rs.length,
+      start: b.startDate,
+      end,
+      plannedDays: planned,
+      percent: avg(rs.filter((r) => r.status !== "completed").map((r) => r.percent)) ?? (allDone ? 100 : 0),
+      expected: rs[0]?.expected ?? 0,
+      state,
+      rows: rs,
+    };
+  });
 }

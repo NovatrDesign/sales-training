@@ -1,0 +1,174 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { and, asc, eq, inArray } from "drizzle-orm";
+import { CalendarDays, Users } from "lucide-react";
+import { Table, Td } from "@/components/staff/table";
+import { Avatar } from "@/components/ui/avatar";
+import { Badge, type Tone } from "@/components/ui/badge";
+import { Card, CardLink, EmptyState, PageHeader, StatCard } from "@/components/ui/card";
+import { ProgressBar } from "@/components/ui/progress";
+import { db, schema as s } from "@/db";
+import { dayUnlockAt, formatDay, formatRelative, formatTime, istInstant, istYmd } from "@/lib/time";
+import { loadProgramState } from "@/server/learning";
+import { requireUser } from "@/server/session";
+import { trainerBatchSummaries } from "@/server/staff";
+import { STATUS_LABEL, statusOf } from "@/server/trainees";
+
+export const metadata: Metadata = { title: "Batch" };
+
+const isUuid = (v: string) => /^[0-9a-f-]{36}$/i.test(v);
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const avg = (xs: number[]) => (xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : null);
+const SHOWN = 8;
+
+export default async function BatchDetail({ params }: { params: Promise<{ id: string }> }) {
+  const user = await requireUser("trainer");
+  const { id } = await params;
+  if (!isUuid(id)) notFound();
+  const b = (await trainerBatchSummaries(user.id)).find((x) => x.id === id);
+  if (!b) notFound();
+
+  const batch = (await db.query.batches.findFirst({ where: eq(s.batches.id, id) }))!;
+  const version = (await db.query.programVersions.findFirst({ where: eq(s.programVersions.id, batch.programVersionId) }))!;
+  const program = (await db.query.programs.findFirst({ where: eq(s.programs.id, version.programId) }))!;
+  const [dayRows, trainers, openQ, scores] = await Promise.all([
+    db.query.days.findMany({ where: eq(s.days.versionId, version.id), orderBy: asc(s.days.order) }),
+    db
+      .select({ first: s.users.firstName, last: s.users.lastName, primary: s.batchTrainers.isPrimary })
+      .from(s.batchTrainers)
+      .innerJoin(s.users, eq(s.users.id, s.batchTrainers.userId))
+      .where(eq(s.batchTrainers.batchId, id)),
+    b.rows.length
+      ? db
+          .select({ createdAt: s.queries.createdAt })
+          .from(s.queries)
+          .where(and(inArray(s.queries.enrolmentId, b.rows.map((r) => r.enrolmentId)), inArray(s.queries.status, ["open", "reassigned"])))
+          .orderBy(asc(s.queries.createdAt))
+      : [],
+    Promise.all(b.rows.map((r) => loadProgramState(r.enrolmentId, r.userId).then((st) => st?.scores.overall ?? null))),
+  ]);
+
+  const passMark = batch.passMarkOverride ?? program.passMark;
+  const avgScore = avg(scores.filter((x): x is number => x != null));
+  const behind = b.rows.filter((r) => r.attention === "behind").length;
+  const retraining = b.rows.filter((r) => r.attention === "retraining").length;
+  const inactive = b.rows.filter((r) => r.attention === "inactive").length;
+  const attention = behind + retraining + inactive;
+  const now = new Date();
+  const today = istYmd(now);
+  const rule = { startDate: batch.startDate, unlockHour: batch.unlockHour, unlockRule: program.freeAccess ? ("all_at_once" as const) : batch.unlockRule };
+  const unlockDays = dayRows.map((d) => istYmd(dayUnlockAt(rule, d.order)));
+  const currentIdx = unlockDays.reduce((cur, ymd, i) => (ymd <= today ? i : cur), -1);
+
+  const subtitle = [b.programName, b.state === "upcoming" ? `starts ${formatDay(istInstant(b.start, 12))}` : `started ${formatDay(istInstant(b.start, 12))}`, plural(b.trainees, "trainee")].join(" · ");
+  const rows = b.rows.map((r, i) => ({ ...r, score: scores[i] })).sort((x, y) => x.name.localeCompare(y.name));
+
+  return (
+    <>
+      <PageHeader title={b.name} subtitle={subtitle} breadcrumb={[{ label: "Batches", href: "/train/batches" }]} />
+
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <StatCard
+          label="Progress"
+          value={`${b.percent}%`}
+          sub={b.state === "upcoming" ? "not started" : <span className={b.percent + 10 < b.expected ? "text-error" : "text-success"}>expected {b.expected}%</span>}
+        />
+        <StatCard
+          label="Avg score"
+          value={avgScore != null ? `${avgScore}%` : "–"}
+          sub={avgScore == null ? `pass mark ${passMark}%` : <span className={avgScore >= passMark ? "text-success" : "text-error"}>pass mark {passMark}%</span>}
+        />
+        <StatCard
+          label="Needs attention"
+          value={attention}
+          href={`/train/trainees?batch=${b.id}`}
+          sub={
+            attention ? (
+              <span className="text-error">{[behind && `${behind} behind`, retraining && `${retraining} retraining`, inactive && `${inactive} inactive`].filter(Boolean).join(", ")}</span>
+            ) : (
+              "everyone on track"
+            )
+          }
+        />
+        <StatCard label="Open queries" value={openQ.length} href="/train/queries" sub={openQ[0] ? `oldest ${formatRelative(openQ[0].createdAt, now)}` : "nothing waiting"} />
+      </div>
+
+      <div className="grid gap-[26px] lg:grid-cols-[minmax(0,1fr)_360px]">
+        <Card title="Trainees" titleId="trainees" action={b.trainees > 0 ? <CardLink href={`/train/trainees?batch=${b.id}`}>See all {b.trainees}</CardLink> : undefined}>
+          {rows.length ? (
+            <Table head={["Trainee", "Progress", "Score", "Status"]}>
+              {rows.slice(0, SHOWN).map((r) => {
+                const st = STATUS_LABEL[statusOf(r)];
+                return (
+                  <tr key={r.enrolmentId}>
+                    <Td>
+                      <Link href={`/train/trainees/${r.userId}`} className="flex items-center gap-2.5 font-semibold text-primary hover:text-brand-600">
+                        <Avatar name={r.name} size={32} />
+                        {r.name}
+                      </Link>
+                    </Td>
+                    <Td className="min-w-[150px]">
+                      <div className="flex items-center gap-2.5">
+                        <ProgressBar value={r.percent} className="w-24" label={`${r.name} progress`} />
+                        <span className="text-caption font-semibold text-secondary">{r.percent}%</span>
+                      </div>
+                    </Td>
+                    <Td>{r.score != null ? `${r.score}%` : "–"}</Td>
+                    <Td>
+                      <Badge tone={st.tone}>{st.label}</Badge>
+                    </Td>
+                  </tr>
+                );
+              })}
+            </Table>
+          ) : (
+            <EmptyState icon={Users} title="No trainees yet" body="People added to this batch show here." className="py-6" />
+          )}
+        </Card>
+
+        <div className="flex min-w-0 flex-col gap-[26px]">
+          <Card title="Schedule" titleId="schedule">
+            <ul className="flex flex-col gap-3.5">
+              {dayRows.map((d, i) => {
+                const state: { label: string; tone: Tone } = program.freeAccess
+                  ? { label: "Open", tone: "brand" }
+                  : i < currentIdx
+                    ? { label: "Done", tone: "success" }
+                    : i === currentIdx
+                      ? { label: "Today", tone: "brand" }
+                      : { label: `From ${formatDay(istInstant(unlockDays[i]!, 12)).slice(4)}`, tone: "neutral" };
+                return (
+                  <li key={d.id} className="flex items-center gap-3">
+                    <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-brand-50 text-brand-600">
+                      <CalendarDays className="size-4" aria-hidden />
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-body font-semibold text-primary">
+                      Day {String(d.order).padStart(2, "0")} · {d.title}
+                    </span>
+                    <Badge tone={state.tone}>{state.label}</Badge>
+                  </li>
+                );
+              })}
+            </ul>
+          </Card>
+          <Card title="Batch settings" titleId="settings">
+            <dl className="flex flex-col gap-3 text-body">
+              {[
+                ["Program", program.name],
+                ["Trainer", trainers.sort((x, y) => Number(y.primary) - Number(x.primary)).map((t) => `${t.first} ${t.last.slice(0, 1)}.`).join(", ")],
+                ["Content unlocks", program.freeAccess || batch.unlockRule === "all_at_once" ? "All at once" : `Day by day, ${formatTime(istInstant(batch.startDate, batch.unlockHour))}`],
+                ["Pass mark", `${passMark}%`],
+              ].map(([k, v]) => (
+                <div key={k} className="flex justify-between gap-4">
+                  <dt className="text-tertiary">{k}</dt>
+                  <dd className="text-right font-semibold text-primary">{v}</dd>
+                </div>
+              ))}
+            </dl>
+          </Card>
+        </div>
+      </div>
+    </>
+  );
+}

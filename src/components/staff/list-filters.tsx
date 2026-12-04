@@ -5,8 +5,8 @@ import { useEffect, useState } from "react";
 import { Search } from "lucide-react";
 import { Input, Select } from "@/components/ui/form";
 
-/** Search plus dropdown filters that live in the URL (?q=&batch=&status=). */
-export function ListFilters({ selects, searchLabel }: { searchLabel: string; selects: { key: string; label: string; options: { value: string; label: string }[] }[] }) {
+/** Optional search plus dropdown filters that live in the URL (?q=&batch=&status=). */
+export function ListFilters({ selects, searchLabel }: { searchLabel?: string; selects: { key: string; label: string; options: { value: string; label: string }[] }[] }) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -30,10 +30,12 @@ export function ListFilters({ selects, searchLabel }: { searchLabel: string; sel
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <label className="w-full max-w-xs">
-        <span className="sr-only">{searchLabel}</span>
-        <Input prefixIcon={<Search className="size-4" aria-hidden />} value={q} onChange={(e) => setQ(e.target.value)} placeholder={searchLabel} type="search" />
-      </label>
+      {searchLabel && (
+        <label className="w-full max-w-xs">
+          <span className="sr-only">{searchLabel}</span>
+          <Input prefixIcon={<Search className="size-4" aria-hidden />} value={q} onChange={(e) => setQ(e.target.value)} placeholder={searchLabel} type="search" />
+        </label>
+      )}
       <div className="flex flex-wrap gap-3">
         {selects.map((f) => (
           <label key={f.key}>
