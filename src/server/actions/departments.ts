@@ -1,0 +1,118 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { and, eq, ne, sql } from "drizzle-orm";
+import { z } from "zod";
+import { db, schema as s } from "@/db";
+import { audit } from "@/server/audit";
+import { actionUser } from "@/server/session";
+
+type Result = { ok: true; id?: string } | { ok: false; error: string };
+
+const uuid = z.string().uuid();
+const deptName = z.string().trim().min(2, "Give the department a name.").max(60, "Keep the name under 60 characters.");
+const teamName = z.string().trim().min(2, "Give the team a name.").max(60, "Keep the team name under 60 characters.");
+
+const done = (id?: string) => {
+  revalidatePath("/admin/departments", "layout");
+  revalidatePath("/admin/users", "layout");
+  revalidatePath("/admin");
+  if (id) revalidatePath(`/admin/departments/${id}`);
+};
+
+async function nameTaken(name: string, exceptId?: string) {
+  const row = await db.query.departments.findFirst({ where: and(sql`lower(${s.departments.name}) = ${name.toLowerCase()}`, exceptId ? ne(s.departments.id, exceptId) : undefined) });
+  return !!row;
+}
+
+async function validHead(headUserId: string | null) {
+  if (!headUserId) return true;
+  const u = await db.query.users.findFirst({ where: eq(s.users.id, headUserId) });
+  return !!u && u.status !== "deactivated";
+}
+
+const createInput = z.object({ name: deptName, headUserId: uuid.nullable(), teams: z.array(teamName).max(20, "Add at most 20 teams at a time.") });
+
+/** "Add a department" (Figma 1270:3893). */
+export async function createDepartment(input: z.input<typeof createInput>): Promise<Result> {
+  const admin = await actionUser("admin");
+  const parsed = createInput.safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]!.message };
+  const d = parsed.data;
+  if (await nameTaken(d.name)) return { ok: false, error: `There's already a department called ${d.name}.` };
+  if (!(await validHead(d.headUserId))) return { ok: false, error: "Pick someone who can sign in as the head." };
+  const teams = [...new Map(d.teams.map((t) => [t.toLowerCase(), t])).values()];
+  const dept = await db.transaction(async (tx) => {
+    const [row] = await tx.insert(s.departments).values({ name: d.name, headUserId: d.headUserId }).returning();
+    if (teams.length) await tx.insert(s.teams).values(teams.map((name) => ({ name, departmentId: row!.id })));
+    return row!;
+  });
+  await audit({ actorId: admin.id, action: "department.create", targetType: "department", targetId: dept.id, after: { name: d.name, headUserId: d.headUserId, teams } });
+  done();
+  return { ok: true, id: dept.id };
+}
+
+const updateInput = z.object({ id: uuid, name: deptName, headUserId: uuid.nullable() });
+
+export async function updateDepartment(input: z.input<typeof updateInput>): Promise<Result> {
+  const admin = await actionUser("admin");
+  const parsed = updateInput.safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]!.message };
+  const d = parsed.data;
+  const before = await db.query.departments.findFirst({ where: eq(s.departments.id, d.id) });
+  if (!before) return { ok: false, error: "This department no longer exists." };
+  if (await nameTaken(d.name, d.id)) return { ok: false, error: `There's already a department called ${d.name}.` };
+  if (!(await validHead(d.headUserId))) return { ok: false, error: "Pick someone who can sign in as the head." };
+  await db.update(s.departments).set({ name: d.name, headUserId: d.headUserId, updatedAt: new Date() }).where(eq(s.departments.id, d.id));
+  await audit({ actorId: admin.id, action: "department.update", targetType: "department", targetId: d.id, before: { name: before.name, headUserId: before.headUserId }, after: { name: d.name, headUserId: d.headUserId } });
+  done(d.id);
+  return { ok: true };
+}
+
+export async function addTeam(departmentId: string, name: string): Promise<Result> {
+  const admin = await actionUser("admin");
+  const id = uuid.safeParse(departmentId);
+  const n = teamName.safeParse(name);
+  if (!id.success) return { ok: false, error: "This department no longer exists." };
+  if (!n.success) return { ok: false, error: n.error.issues[0]!.message };
+  if (!(await db.query.departments.findFirst({ where: eq(s.departments.id, id.data) }))) return { ok: false, error: "This department no longer exists." };
+  const clash = await db.query.teams.findFirst({ where: and(eq(s.teams.departmentId, id.data), sql`lower(${s.teams.name}) = ${n.data.toLowerCase()}`) });
+  if (clash) return { ok: false, error: `There's already a team called ${n.data}.` };
+  const [team] = await db.insert(s.teams).values({ departmentId: id.data, name: n.data }).returning();
+  await audit({ actorId: admin.id, action: "team.create", targetType: "team", targetId: team!.id, after: { name: n.data, departmentId: id.data } });
+  done(id.data);
+  return { ok: true, id: team!.id };
+}
+
+/** Only an empty team can be removed, so no one loses their team silently. */
+export async function removeTeam(teamId: string): Promise<Result> {
+  const admin = await actionUser("admin");
+  const id = uuid.safeParse(teamId);
+  if (!id.success) return { ok: false, error: "This team no longer exists." };
+  const team = await db.query.teams.findFirst({ where: eq(s.teams.id, id.data) });
+  if (!team) return { ok: false, error: "This team no longer exists." };
+  const members = await db.query.users.findMany({ where: eq(s.users.teamId, team.id), columns: { id: true } });
+  if (members.length) return { ok: false, error: `${members.length} ${members.length === 1 ? "person is" : "people are"} in ${team.name}. Move them to another team first.` };
+  await db.delete(s.teams).where(eq(s.teams.id, team.id));
+  await audit({ actorId: admin.id, action: "team.delete", targetType: "team", targetId: team.id, before: { name: team.name, departmentId: team.departmentId } });
+  done(team.departmentId);
+  return { ok: true };
+}
+
+/** Add this department to a program's audience, or take it off. "All employees" programs aren't changed here. */
+export async function setProgramAudience(departmentId: string, programId: string, include: boolean): Promise<Result> {
+  const admin = await actionUser("admin");
+  if (!uuid.safeParse(departmentId).success || !uuid.safeParse(programId).success) return { ok: false, error: "Pick a program." };
+  const [dept, program] = await Promise.all([db.query.departments.findFirst({ where: eq(s.departments.id, departmentId) }), db.query.programs.findFirst({ where: eq(s.programs.id, programId) })]);
+  if (!dept) return { ok: false, error: "This department no longer exists." };
+  if (!program || program.status === "archived") return { ok: false, error: "That program isn't available." };
+  if (program.audienceDepartmentIds == null) return { ok: false, error: `${program.name} is already for all employees.` };
+  const before = program.audienceDepartmentIds;
+  const after = include ? [...new Set([...before, departmentId])] : before.filter((d) => d !== departmentId);
+  if (after.length === before.length) return { ok: true };
+  await db.update(s.programs).set({ audienceDepartmentIds: after, updatedAt: new Date() }).where(eq(s.programs.id, programId));
+  await audit({ actorId: admin.id, action: "program.update", targetType: "program", targetId: programId, before: { audienceDepartmentIds: before }, after: { audienceDepartmentIds: after } });
+  revalidatePath("/train", "layout");
+  done(departmentId);
+  return { ok: true };
+}

@@ -70,7 +70,9 @@ export function ProgramDetailsForm({
     setError(null);
     setGoingNext(next);
     start(async () => {
-      const base = { name, description, passMark, departmentIds: audience === "all" ? null : [audience] };
+      // an admin can add more departments; keep them unless the trainer picks a different audience
+      const extra = audience === firstDept && initial?.departmentIds && initial.departmentIds.length > 1;
+      const base = { name, description, passMark, departmentIds: audience === "all" ? null : extra ? initial!.departmentIds : [audience] };
       const res = creating ? await createProgram({ ...base, lengthDays, start: copying ? copyId : "blank" }) : await updateProgramDetails(mode.programId, base);
       if (!res.ok) return setError(res.error);
       toast({ tone: "success", message: creating ? (next ? "Program created. Now name the days and add content." : "Saved as a draft.") : "Details saved." });
@@ -179,10 +181,13 @@ export function ProgramDetailsForm({
           <Card title="Who is it for" titleId="audience">
             <div role="radiogroup" aria-labelledby="audience" className="grid gap-3 sm:grid-cols-2">
               {offered.map((d) => (
-                <RadioCard key={d.id} name="audience" checked={audience === d.id} onChange={() => setAudience(d.id)} title={/department/i.test(d.name) ? d.name : `${d.name} department`} body={`Only ${d.name} trainees can be added to batches`} />
+                <RadioCard key={d.id} name="audience" checked={audience === d.id} onChange={() => setAudience(d.id)} title={/department/i.test(d.name) ? d.name : `${d.name} department`} body={`Made for ${d.name} trainees`} />
               ))}
-              <RadioCard name="audience" checked={audience === "all"} onChange={() => setAudience("all")} title="All employees" body="Anyone in the company can be added to batches" />
+              <RadioCard name="audience" checked={audience === "all"} onChange={() => setAudience("all")} title="All employees" body="Made for everyone in the company" />
             </div>
+            {initial?.departmentIds && initial.departmentIds.length > 1 && audience === firstDept && (
+              <p className="mt-3 text-caption text-tertiary">An admin also assigned this program to {initial.departmentIds.length - 1} other department{initial.departmentIds.length === 2 ? "" : "s"}. They stay assigned unless you pick a different audience.</p>
+            )}
           </Card>
         </div>
 

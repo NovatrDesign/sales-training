@@ -177,7 +177,7 @@ export async function importUsers(input: z.input<typeof runInput>): Promise<{ ok
 
 /* ───────────── One person ───────────── */
 
-const updateInput = z.object({ userId: uuid, role, departmentId: uuid.nullable() });
+const updateInput = z.object({ userId: uuid, role, departmentId: uuid.nullable(), teamId: uuid.nullable().default(null) });
 
 /** Change someone's role or department. Takes effect on their next page load. */
 export async function updateUser(input: z.input<typeof updateInput>): Promise<{ ok: true } | Fail> {
@@ -189,6 +189,10 @@ export async function updateUser(input: z.input<typeof updateInput>): Promise<{ 
   if (!user) return { ok: false, error: "This person no longer exists." };
   if (user.id === admin.id && d.role !== user.role) return { ok: false, error: "You can't change your own role. Ask another admin." };
   if (d.departmentId && !(await db.query.departments.findFirst({ where: eq(s.departments.id, d.departmentId) }))) return { ok: false, error: "Pick a department." };
+  if (d.teamId) {
+    const team = await db.query.teams.findFirst({ where: eq(s.teams.id, d.teamId) });
+    if (!team || team.departmentId !== d.departmentId) return { ok: false, error: "Pick a team in their department." };
+  }
 
   if (d.role !== user.role) {
     if (user.role === "trainee") {
@@ -205,15 +209,15 @@ export async function updateUser(input: z.input<typeof updateInput>): Promise<{ 
     const e = await db.query.enrolments.findFirst({ where: eq(s.enrolments.userId, user.id) });
     if (!e) return { ok: false, error: "Trainees need a department, or they can't sign in." };
   }
-  if (d.role === user.role && d.departmentId === user.departmentId) return { ok: true };
-  await db.update(s.users).set({ role: d.role, departmentId: d.departmentId, updatedAt: new Date() }).where(eq(s.users.id, user.id));
+  if (d.role === user.role && d.departmentId === user.departmentId && d.teamId === user.teamId) return { ok: true };
+  await db.update(s.users).set({ role: d.role, departmentId: d.departmentId, teamId: d.teamId, updatedAt: new Date() }).where(eq(s.users.id, user.id));
   await audit({
     actorId: admin.id,
     action: d.role !== user.role ? "user.role_change" : "user.update",
     targetType: "user",
     targetId: user.id,
-    before: { role: user.role, departmentId: user.departmentId },
-    after: { role: d.role, departmentId: d.departmentId },
+    before: { role: user.role, departmentId: user.departmentId, teamId: user.teamId },
+    after: { role: d.role, departmentId: d.departmentId, teamId: d.teamId },
   });
   done();
   return { ok: true };

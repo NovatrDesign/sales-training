@@ -4,6 +4,8 @@ import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Card, PageHeader } from "@/components/ui/card";
 import { formatDateTime, formatRelative } from "@/lib/time";
+import { asc } from "drizzle-orm";
+import { db, schema as s } from "@/db";
 import { adminUserDetail, departmentOptions, ROLE_LABEL } from "@/server/admin-users";
 import { AccessCard, RoleForm } from "./user-actions";
 
@@ -11,7 +13,7 @@ const ENROL_LABEL: Record<string, string> = { on_track: "On track", behind: "Beh
 
 /** One person, for admins: role, department, access, and what they train or take. */
 export async function UserDetail({ id, me }: { id: string; me: string }) {
-  const [d, departments] = await Promise.all([adminUserDetail(id), departmentOptions()]);
+  const [d, departments, teams] = await Promise.all([adminUserDetail(id), departmentOptions(), db.query.teams.findMany({ orderBy: asc(s.teams.name), columns: { id: true, name: true, departmentId: true } })]);
   if (!d) notFound();
   const u = d.user;
   const name = `${u.firstName} ${u.lastName}`.trim();
@@ -24,7 +26,7 @@ export async function UserDetail({ id, me }: { id: string; me: string }) {
       <PageHeader breadcrumb={[{ label: "Users and roles", href: "/admin/users" }]} title={name} subtitle={u.email} />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="flex flex-col gap-6">
-          <Card title="Role and department">
+          <Card title="Role, department and team">
             <div className="mb-5 flex items-center gap-4">
               <Avatar name={name} src={u.photoUrl} size={40} />
               <div className="min-w-0">
@@ -32,7 +34,7 @@ export async function UserDetail({ id, me }: { id: string; me: string }) {
                 <p className="text-caption text-tertiary">{[u.jobTitle, ROLE_LABEL[u.role], d.department].filter(Boolean).join(" · ")}</p>
               </div>
             </div>
-            <RoleForm userId={u.id} role={u.role} departmentId={u.departmentId} departments={departments} self={self} />
+            <RoleForm userId={u.id} role={u.role} departmentId={u.departmentId} teamId={u.teamId} departments={departments} teams={teams} self={self} />
           </Card>
           <Card title={u.role === "trainee" ? "Training" : "Batches and programs"}>
             {u.role === "trainee" ? (

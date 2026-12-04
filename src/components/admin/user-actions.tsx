@@ -10,19 +10,21 @@ import { resendInvite, setUserAccess, updateUser } from "@/server/actions/users"
 
 type Role = "trainee" | "trainer" | "admin";
 
-export function RoleForm({ userId, role, departmentId, departments, self }: { userId: string; role: Role; departmentId: string | null; departments: { id: string; name: string }[]; self: boolean }) {
+export function RoleForm({ userId, role, departmentId, teamId, departments, teams, self }: { userId: string; role: Role; departmentId: string | null; teamId: string | null; departments: { id: string; name: string }[]; teams: { id: string; name: string; departmentId: string }[]; self: boolean }) {
   const router = useRouter();
   const { toast } = useToast();
   const [r, setR] = useState<Role>(role);
   const [dept, setDept] = useState(departmentId ?? "");
+  const [team, setTeam] = useState(teamId ?? "");
+  const deptTeams = teams.filter((t) => t.departmentId === dept);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const dirty = r !== role || dept !== (departmentId ?? "");
+  const dirty = r !== role || dept !== (departmentId ?? "") || team !== (teamId ?? "");
 
   const save = () => {
     setError(null);
     start(async () => {
-      const res = await updateUser({ userId, role: r, departmentId: dept || null });
+      const res = await updateUser({ userId, role: r, departmentId: dept || null, teamId: team || null });
       if (!res.ok) return setError(res.error);
       toast({ tone: "success", message: "Saved." });
       router.refresh();
@@ -31,7 +33,7 @@ export function RoleForm({ userId, role, departmentId, departments, self }: { us
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-3">
         <Field label="Role" hint={self ? "You can't change your own role." : r !== role ? "Takes effect on their next page load." : undefined}>
           {(f) => (
             <Select {...f} value={r} onChange={(e) => setR(e.target.value as Role)} disabled={self}>
@@ -43,11 +45,30 @@ export function RoleForm({ userId, role, departmentId, departments, self }: { us
         </Field>
         <Field label="Department">
           {(f) => (
-            <Select {...f} value={dept} onChange={(e) => setDept(e.target.value)}>
+            <Select
+              {...f}
+              value={dept}
+              onChange={(e) => {
+                setDept(e.target.value);
+                setTeam("");
+              }}
+            >
               <option value="">No department</option>
               {departments.map((d) => (
                 <option key={d.id} value={d.id}>
                   {d.name}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+        <Field label="Team" hint={dept && !deptTeams.length ? "This department has no teams yet." : undefined}>
+          {(f) => (
+            <Select {...f} value={team} onChange={(e) => setTeam(e.target.value)} disabled={!deptTeams.length}>
+              <option value="">No team</option>
+              {deptTeams.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
                 </option>
               ))}
             </Select>
@@ -66,6 +87,7 @@ export function RoleForm({ userId, role, departmentId, departments, self }: { us
             onClick={() => {
               setR(role);
               setDept(departmentId ?? "");
+              setTeam(teamId ?? "");
               setError(null);
             }}
           >
