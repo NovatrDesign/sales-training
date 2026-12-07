@@ -6,7 +6,7 @@ import { ArrowLeft, MessageSquare, Paperclip } from "lucide-react";
 import { db, schema as s } from "@/db";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge, CategoryTag } from "@/components/ui/badge";
-import { EmptyState, PageHeader } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/card";
 import { Tabs } from "@/components/ui/tabs";
 import { AskQueryButton } from "@/components/learn/ask-query";
 import { ThreadActions } from "@/components/learn/query-thread";
@@ -19,10 +19,10 @@ import { cn } from "@/lib/cn";
 export const metadata: Metadata = { title: "Queries" };
 
 const STATUS = {
-  open: { label: "Open", tone: "brand" },
-  answered: { label: "Answered", tone: "info" },
+  open: { label: "Open", tone: "warning" },
+  answered: { label: "Answered", tone: "success" },
   resolved: { label: "Resolved", tone: "success" },
-  reassigned: { label: "Reassigned", tone: "neutral" },
+  reassigned: { label: "Open", tone: "warning" },
 } as const;
 
 type Filter = "all" | "open" | "answered";
@@ -40,18 +40,31 @@ export default async function QueriesPage({ params, searchParams }: { params: Pr
   const isOpen = (q: (typeof all)[number]) => q.status === "open" || q.status === "reassigned";
   const isAnswered = (q: (typeof all)[number]) => q.status === "answered" || q.status === "resolved";
   const list = all.filter((q) => (filter === "open" ? isOpen(q) : filter === "answered" ? isAnswered(q) : true));
-  const selected = selectedId ? all.find((q) => q.id === selectedId) : undefined;
+  // like the design, the first question opens straight away on wide screens; phones start on the list
+  const selected = selectedId ? all.find((q) => q.id === selectedId) : list[0];
   if (selectedId && !selected) notFound();
 
   const qs = (f: Filter) => (f === "all" ? "" : `?filter=${f}`);
-  const base = selected ? `/learn/queries/${selected.id}` : "/learn/queries";
+  const base = selectedId ? `/learn/queries/${selectedId}` : "/learn/queries";
+  // item labels for the list ("Lecture 2 · 3 h ago")
+  const itemIds = [...new Set(list.map((q) => q.activityId).filter(Boolean) as string[])];
+  const items = itemIds.length ? await db.query.activities.findMany({ where: inArray(s.activities.id, itemIds), columns: { id: true, type: true, typeIndex: true } }) : [];
+  const itemLabel = (id: string | null) => {
+    const a = id ? items.find((x) => x.id === id) : undefined;
+    return a ? `${TYPE_LABEL[a.type === "reading" ? "lecture" : a.type]} ${a.typeIndex}` : null;
+  };
 
   return (
-    <>
-      <PageHeader title="Queries" subtitle="Ask your trainer anything about your training. Answers show up here." actions={<AskQueryButton variant="primary" label="Ask a new question" blobEnabled={blobEnabled} />} />
-      <div className="grid min-h-[560px] overflow-hidden rounded-xl border border-subtle bg-surface lg:grid-cols-[340px_minmax(0,1fr)]">
-        <section aria-label="Your queries" className={cn("flex flex-col border-divider lg:border-r", selected && "max-lg:hidden")}>
-          <div className="px-5 pt-4">
+      <div className="-mx-4 -my-6 grid min-h-[calc(100dvh-4rem)] sm:-mx-6 lg:-mx-10 lg:-my-9 lg:grid-cols-[380px_minmax(0,1fr)]">
+        <section aria-label="Your queries" className={cn("flex flex-col gap-4 border-subtle bg-inset px-5 py-7 lg:border-r", selectedId && "max-lg:hidden")}>
+          <header>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h1 className="text-title-md font-bold text-primary">My queries</h1>
+              <AskQueryButton label="Raise a query" blobEnabled={blobEnabled} />
+            </div>
+            <p className="mt-1.5 text-body text-muted">Questions you&apos;ve raised. Your trainer answers them here.</p>
+          </header>
+          <div>
             <Tabs
               label="Filter queries"
               active={filter}
@@ -65,30 +78,32 @@ export default async function QueriesPage({ params, searchParams }: { params: Pr
           {list.length === 0 ? (
             <EmptyState icon={MessageSquare} title="No questions yet" body="Ask your trainer anything about today's videos." />
           ) : (
-            <ul className="flex-1 overflow-y-auto p-2">
-              {list.map((q) => (
-                <li key={q.id}>
-                  <Link
-                    href={`/learn/queries/${q.id}${qs(filter)}`}
-                    aria-current={q.id === selected?.id ? "page" : undefined}
-                    className={cn("block rounded-lg px-3 py-3", q.id === selected?.id ? "bg-brand-50" : "hover:bg-inset")}
-                  >
-                    <span className="flex items-start justify-between gap-2">
-                      <span className="line-clamp-2 text-body font-semibold text-strong">{q.title}</span>
-                      <Badge tone={STATUS[q.status].tone}>{STATUS[q.status].label}</Badge>
-                    </span>
-                    <span className="mt-1 block text-caption text-muted">{formatRelative(q.updatedAt)}</span>
-                  </Link>
-                </li>
-              ))}
+            <ul className="flex flex-col gap-2">
+              {list.map((q) => {
+                const on = q.id === selected?.id;
+                return (
+                  <li key={q.id}>
+                    <Link
+                      href={`/learn/queries/${q.id}${qs(filter)}`}
+                      aria-current={on ? "page" : undefined}
+                      className={cn("block rounded-lg border px-4 py-3.5", on ? "border-brand-500 bg-surface" : "border-transparent hover:bg-surface")}
+                    >
+                      <span className="line-clamp-2 block text-body font-semibold text-primary">{q.title}</span>
+                      <span className="mt-1.5 flex items-center justify-between gap-2">
+                        <span className="truncate text-caption text-muted">{[itemLabel(q.activityId), formatRelative(q.updatedAt)].filter(Boolean).join(" · ")}</span>
+                        <Badge tone={STATUS[q.status].tone}>{STATUS[q.status].label}</Badge>
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </section>
-        <section aria-label="Conversation" className={cn("min-w-0", !selected && "max-lg:hidden")}>
-          {selected ? <Thread queryId={selected.id} userId={user.id} filterQs={qs(filter)} /> : <EmptyState icon={MessageSquare} title="Pick a question" body="Select a query on the left to read the conversation." className="h-full" />}
+        <section aria-label="Conversation" className={cn("min-w-0 bg-surface", !selectedId && "max-lg:hidden")}>
+          {selected ? <Thread queryId={selected.id} userId={user.id} filterQs={qs(filter)} /> : <EmptyState icon={MessageSquare} title="No questions yet" body="When you raise a query, the conversation with your trainer shows here." className="h-full" />}
         </section>
       </div>
-    </>
   );
 }
 
@@ -106,7 +121,7 @@ async function Thread({ queryId, userId, filterQs }: { queryId: string; userId: 
 
   return (
     <div className="flex h-full flex-col">
-      <header className="border-b border-divider px-6 py-5">
+      <header className="border-b border-divider px-6 py-6 lg:px-8">
         <Link href={`/learn/queries${filterQs}`} className="mb-3 inline-flex items-center gap-1 text-body font-medium text-muted hover:text-brand-600 lg:hidden">
           <ArrowLeft className="size-4" aria-hidden /> All queries
         </Link>
