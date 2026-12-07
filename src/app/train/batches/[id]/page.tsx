@@ -17,7 +17,7 @@ import { db, schema as s } from "@/db";
 import { dayUnlockAt, formatDay, formatRelative, formatTime, istInstant, istYmd } from "@/lib/time";
 import { batchAudience, traineePool } from "@/server/batch-form";
 import { loadProgramState } from "@/server/learning";
-import { requireUser } from "@/server/session";
+import { requireStaff } from "@/server/session";
 import { trainerCan } from "@/server/permissions";
 import { trainerBatchSummaries } from "@/server/staff";
 import { STATUS_LABEL, statusOf } from "@/server/trainees";
@@ -30,10 +30,12 @@ const avg = (xs: number[]) => (xs.length ? Math.round(xs.reduce((a, b) => a + b,
 const SHOWN = 8;
 
 export default async function BatchDetail({ params }: { params: Promise<{ id: string }> }) {
-  const user = await requireUser("trainer");
+  // trainers see their own batches; admins see every batch, without the trainer-only actions
+  const user = await requireStaff();
+  const isAdmin = user.role === "admin";
   const { id } = await params;
   if (!isUuid(id)) notFound();
-  const b = (await trainerBatchSummaries(user.id)).find((x) => x.id === id);
+  const b = (await trainerBatchSummaries(user.id, new Date(), isAdmin)).find((x) => x.id === id);
   if (!b) notFound();
 
   const batch = (await db.query.batches.findFirst({ where: eq(s.batches.id, id) }))!;
@@ -120,10 +122,12 @@ export default async function BatchDetail({ params }: { params: Promise<{ id: st
         breadcrumb={[{ label: "Batches", href: "/train/batches" }]}
         actions={
           <>
-            <LinkButton href={`/train/reports/batch/${b.id}`} variant="secondary" icon={<FileBarChart className="size-4" aria-hidden />}>
-              Report
-            </LinkButton>
-            {nudgeable.length > 0 && may["nudges.send"] && <NudgeButton batchId={b.id} batchName={b.name} programName={b.programName} candidates={nudgeable} />}
+            {(!isAdmin || b.departmentId) && (
+              <LinkButton href={isAdmin ? `/admin/reports/${b.departmentId}?batch=${b.id}` : `/train/reports/batch/${b.id}`} variant="secondary" icon={<FileBarChart className="size-4" aria-hidden />}>
+                Report
+              </LinkButton>
+            )}
+            {nudgeable.length > 0 && !isAdmin && may["nudges.send"] && <NudgeButton batchId={b.id} batchName={b.name} programName={b.programName} candidates={nudgeable} />}
             {b.state !== "completed" && may["batches.add_trainees"] && <AddPeopleButton pool={pool} batches={[{ id: b.id, name: b.name, audience }]} batchId={b.id} enrolled={{ [b.id]: b.rows.map((r) => r.userId) }} label="Add trainees" />}
           </>
         }
@@ -143,7 +147,7 @@ export default async function BatchDetail({ params }: { params: Promise<{ id: st
         <StatCard
           label="Needs attention"
           value={attention}
-          href={`/train/trainees?batch=${b.id}`}
+          href={isAdmin ? undefined : `/train/trainees?batch=${b.id}`}
           sub={
             attention ? (
               <span className="text-error">{[behind && `${behind} behind`, retraining && `${retraining} retraining`, inactive && `${inactive} inactive`].filter(Boolean).join(", ")}</span>
@@ -152,12 +156,12 @@ export default async function BatchDetail({ params }: { params: Promise<{ id: st
             )
           }
         />
-        <StatCard label="Open queries" value={openQ.length} href="/train/queries" sub={openQ[0] ? `oldest ${formatRelative(openQ[0].createdAt, now)}` : "nothing waiting"} />
+        <StatCard label="Open queries" value={openQ.length} href={isAdmin ? "/admin/queries" : "/train/queries"} sub={openQ[0] ? `oldest ${formatRelative(openQ[0].createdAt, now)}` : "nothing waiting"} />
       </div>
 
       <div className="grid gap-[26px] lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="flex min-w-0 flex-col gap-[26px]">
-          <Card title="Trainees" titleId="trainees" action={b.trainees > 0 ? <CardLink href={`/train/trainees?batch=${b.id}`}>See all {b.trainees}</CardLink> : undefined}>
+          <Card title="Trainees" titleId="trainees" action={b.trainees > 0 && !isAdmin ? <CardLink href={`/train/trainees?batch=${b.id}`}>See all {b.trainees}</CardLink> : undefined}>
             {rows.length ? (
               <Table head={["Trainee", "Progress", "Score", "Status"]}>
                 {rows.slice(0, SHOWN).map((r) => {
@@ -165,7 +169,7 @@ export default async function BatchDetail({ params }: { params: Promise<{ id: st
                   return (
                     <tr key={r.enrolmentId}>
                       <Td>
-                        <Link href={`/train/trainees/${r.userId}`} className="flex items-center gap-2.5 font-semibold text-primary hover:text-brand-600">
+                        <Link href={isAdmin ? `/admin/users/${r.userId}` : `/train/trainees/${r.userId}`} className="flex items-center gap-2.5 font-semibold text-primary hover:text-brand-600">
                           <Avatar name={r.name} size={32} />
                           {r.name}
                         </Link>
@@ -203,7 +207,7 @@ export default async function BatchDetail({ params }: { params: Promise<{ id: st
                         {x.started && b.rows.length ? ` · ${x.attended} of ${b.rows.length} attended` : ""}
                       </span>
                     </span>
-                    {x.started && b.rows.length && may["attendance.mark"] ? (
+                    {x.started && b.rows.length && !isAdmin && may["attendance.mark"] ? (
                       <AttendanceButton batchId={b.id} activityId={x.a.id} title={x.a.title} when={`${formatDay(x.start)}, ${formatTime(x.start)}`} rows={x.rows} />
                     ) : x.started && b.rows.length ? (
                       <Badge tone="neutral">{x.attended} attended</Badge>

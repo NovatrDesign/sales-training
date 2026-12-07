@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { BookOpen, FolderKanban, Plus } from "lucide-react";
 import { Badge, type Tone } from "@/components/ui/badge";
 import { LinkButton } from "@/components/ui/button";
@@ -6,7 +7,7 @@ import { EmptyState, PageHeader } from "@/components/ui/card";
 import { DeleteProgramButton } from "@/components/staff/delete-program";
 import { unitCount } from "@/lib/units";
 import { trainerPrograms } from "@/server/programs";
-import { requireUser } from "@/server/session";
+import { requireStaff } from "@/server/session";
 import { trainerCan } from "@/server/permissions";
 
 export const metadata: Metadata = { title: "Programs" };
@@ -18,7 +19,8 @@ const STATUS: Record<string, { label: string; tone: Tone }> = {
 };
 
 export default async function ProgramsPage() {
-  const user = await requireUser("trainer");
+  const user = await requireStaff();
+  if (user.role === "admin") redirect("/admin/programs");
   const [cards, may] = await Promise.all([trainerPrograms(user.id), trainerCan(user)]);
   const n = (v: number, one: string) => `${v} ${one}${v === 1 ? "" : "s"}`;
   return (

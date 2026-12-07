@@ -146,6 +146,11 @@ Other rules implemented from the PRD:
 - **Program approval**: trainers submit a version for approval and it's locked while it waits.
   An admin publishes it or sends it back with notes, and the trainers on the program are told.
   Running batches keep the version they started with.
+- **Admins build too**: admins have New program and Import on Programs and use the same builder
+  as trainers, but Publish puts a version live straight away (audited as `program.publish`). An
+  admin who creates a program owns it without being listed as one of its trainers. Admins also
+  have Batches: they see every batch, create batches and pick the trainers who run them (the first
+  ticked leads), and add people to any batch. Nudges and attendance stay with the batch's trainers.
 - **Invites**: invite links last 7 days and only the newest one works.
 - **Program parts**: a program is split into Days, Modules, Chapters, Sessions, Lessons, Weeks or a
   name the trainer types (e.g. Sprint). Every screen uses that name ("Module 03"). How parts open

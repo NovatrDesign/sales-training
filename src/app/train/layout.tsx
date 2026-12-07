@@ -3,11 +3,14 @@ import { AppShell } from "@/components/shell/app-shell";
 import { ScopeChip } from "@/components/shell/scope-chip";
 import type { SerializableNav } from "@/components/shell/sidebar";
 import { db, schema as s } from "@/db";
-import { requireUser } from "@/server/session";
+import { AdminShell } from "@/components/shell/admin-shell";
+import { requireStaff } from "@/server/session";
 import { openQueryCount, trainerBatches } from "@/server/staff";
 
 export default async function Layout({ children }: { children: React.ReactNode }) {
-  const user = await requireUser("trainer");
+  // admins build programs and make batches here too, inside their own shell (pages check access)
+  const user = await requireStaff();
+  if (user.role === "admin") return <AdminShell user={user}>{children}</AdminShell>;
   const [batches, openQueries, dept] = await Promise.all([
     trainerBatches(user.id),
     openQueryCount(user.id),

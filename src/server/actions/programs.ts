@@ -8,16 +8,17 @@ import { db, schema as s } from "@/db";
 import { youtubeId } from "@/lib/program-sheet";
 import { audit } from "@/server/audit";
 import { adminIds, notifyUsers } from "@/server/notify";
-import { assertNotArchived, assertNotSubmitted, checkCurriculum, ensureDraft, loadCurriculum, renumber, submittedDraft, trainerProgramIds } from "@/server/programs";
-import { actionUser, fullName } from "@/server/session";
+import { assertNotArchived, assertNotSubmitted, checkCurriculum, ensureDraft, loadCurriculum, programIdsFor, publishVersion, renumber, submittedDraft } from "@/server/programs";
+import { actionStaff, fullName } from "@/server/session";
 
 type Result = { ok: true } | { ok: false; error: string };
 const uuid = z.string().uuid();
 
 async function access(programId: string, { locked = false } = {}) {
-  const user = await actionUser("trainer");
+  // trainers edit programs they're on; admins any program
+  const user = await actionStaff();
   await requirePermission(user, "programs.edit");
-  if (!uuid.safeParse(programId).success || !(await trainerProgramIds(user.id)).includes(programId)) throw new Error("You can't edit this program.");
+  if (!uuid.safeParse(programId).success || !(await programIdsFor(user)).includes(programId)) throw new Error("You can't edit this program.");
   await assertNotArchived(programId);
   if (!locked) await assertNotSubmitted(programId);
   return user;
@@ -144,6 +145,14 @@ export async function submitProgram(programId: string, note: string): Promise<Re
     const blocking = checkCurriculum(c).issues.filter((i) => i.level === "error");
     if (blocking.length) return { ok: false, error: `Fix this first: ${blocking[0]!.text}.` };
     const changeNote = z.string().trim().max(300).parse(note) || null;
+    if (user.role === "admin") {
+      // admins don't need anyone's approval: publish straight away
+      await db.update(s.programVersions).set({ submittedBy: user.id, submittedAt: new Date(), changeNote }).where(eq(s.programVersions.id, c.version.id));
+      await publishVersion(programId, c.version.id, user.id, c.days.length);
+      await audit({ actorId: user.id, action: "program.publish", targetType: "program", targetId: programId, after: { version: c.version.versionNo, days: c.days.length }, reason: changeNote });
+      revalidatePath("/admin", "layout");
+      return done(programId);
+    }
     await db.update(s.programVersions).set({ submittedBy: user.id, submittedAt: new Date(), changeNote, reviewNote: null, reviewedBy: null, reviewedAt: null }).where(eq(s.programVersions.id, c.version.id));
     await audit({ actorId: user.id, action: "program.submit", targetType: "program", targetId: programId, after: { version: c.version.versionNo, days: c.days.length }, reason: changeNote });
     await notifyUsers(await adminIds(), {

@@ -7,8 +7,8 @@ import { requirePermission } from "@/server/permissions";
 import { db, schema as s } from "@/db";
 import { audit } from "@/server/audit";
 import { parseProgramSheet, SHEET_LIMITS } from "@/lib/program-sheet";
-import { assertNotArchived, copyVersion, renumber, trainerProgramIds } from "@/server/programs";
-import { actionUser } from "@/server/session";
+import { assertNotArchived, copyVersion, programIdsFor, renumber } from "@/server/programs";
+import { actionStaff } from "@/server/session";
 import { cleanUnitName, untitledUnit } from "@/lib/units";
 
 type Result = { ok: true; href: string } | { ok: false; error: string };
@@ -51,7 +51,7 @@ const fail = (e: unknown): Result => ({ ok: false, error: e instanceof z.ZodErro
  */
 export async function createProgram(input: CreateProgramInput): Promise<Result> {
   try {
-    const user = await actionUser("trainer");
+    const user = await actionStaff();
     await requirePermission(user, "programs.create");
     const d = createInput.parse(input);
     const departmentIds = await checkDepartments(d.departmentIds);
@@ -71,7 +71,8 @@ export async function createProgram(input: CreateProgramInput): Promise<Result> 
         .values({ name: d.name, description: d.description || null, passMark: NEW_PASS_MARK, audienceDepartmentIds: departmentIds, ownerId: user.id, lengthDays: source?.days ?? 1, unitName: d.unitName, openRule: d.openRule, status: "draft" })
         .returning({ id: s.programs.id });
       const id = program!.id;
-      await tx.insert(s.programTrainers).values({ programId: id, userId: user.id });
+      // an admin owns it without being listed as one of its trainers
+      if (user.role === "trainer") await tx.insert(s.programTrainers).values({ programId: id, userId: user.id });
       const [version] = await tx.insert(s.programVersions).values({ programId: id, versionNo: 1, status: "draft" }).returning({ id: s.programVersions.id });
       if (source) await copyVersion(tx, source.versionId, version!.id);
       else
@@ -80,6 +81,7 @@ export async function createProgram(input: CreateProgramInput): Promise<Result> 
     });
     await audit({ actorId: user.id, action: "program.create", targetType: "program", targetId: programId, after: { name: d.name, start: d.start, days: source?.days ?? 1 } });
     revalidatePath("/train/programs");
+    revalidatePath("/admin/programs", "layout");
     return { ok: true, href: `/train/programs/${programId}` };
   } catch (e) {
     return fail(e);
@@ -89,9 +91,9 @@ export async function createProgram(input: CreateProgramInput): Promise<Result> 
 /** Edit name, description, pass mark and audience. Days are changed on the curriculum page. */
 export async function updateProgramDetails(programId: string, input: ProgramDetailsInput): Promise<Result> {
   try {
-    const user = await actionUser("trainer");
+    const user = await actionStaff();
     await requirePermission(user, "programs.edit");
-    if (!z.string().uuid().safeParse(programId).success || !(await trainerProgramIds(user.id)).includes(programId)) throw new Error("You can't edit this program.");
+    if (!z.string().uuid().safeParse(programId).success || !(await programIdsFor(user)).includes(programId)) throw new Error("You can't edit this program.");
     await assertNotArchived(programId);
     const d = details.parse(input);
     const departmentIds = await checkDepartments(d.departmentIds);
@@ -109,6 +111,7 @@ export async function updateProgramDetails(programId: string, input: ProgramDeta
       after: { name: d.name, passMark: d.passMark, audienceDepartmentIds: departmentIds, unitName: d.unitName, openRule: d.openRule },
     });
     revalidatePath("/train/programs");
+    revalidatePath("/admin/programs", "layout");
     revalidatePath(`/train/programs/${programId}`);
     return { ok: true, href: `/train/programs/${programId}` };
   } catch (e) {
@@ -127,7 +130,7 @@ const sheetRows = z
  */
 export async function importProgram(input: ImportProgramInput, rows: string[][]): Promise<Result & { days?: number; items?: number }> {
   try {
-    const user = await actionUser("trainer");
+    const user = await actionStaff();
     await requirePermission(user, "programs.create");
     const d = importInput.parse(input);
     const departmentIds = await checkDepartments(d.departmentIds);
@@ -142,7 +145,8 @@ export async function importProgram(input: ImportProgramInput, rows: string[][])
         .values({ name: d.name, description: d.description || null, passMark: NEW_PASS_MARK, audienceDepartmentIds: departmentIds, ownerId: user.id, lengthDays: plan.days.length, status: "draft" })
         .returning({ id: s.programs.id });
       const id = program!.id;
-      await tx.insert(s.programTrainers).values({ programId: id, userId: user.id });
+      // an admin owns it without being listed as one of its trainers
+      if (user.role === "trainer") await tx.insert(s.programTrainers).values({ programId: id, userId: user.id });
       const [version] = await tx.insert(s.programVersions).values({ programId: id, versionNo: 1, status: "draft" }).returning({ id: s.programVersions.id });
       const dayRows = await tx
         .insert(s.days)
@@ -186,6 +190,7 @@ export async function importProgram(input: ImportProgramInput, rows: string[][])
     await renumber(versionId);
     await audit({ actorId: user.id, action: "program.create", targetType: "program", targetId: programId, after: { name: d.name, start: "sheet", days: plan.days.length, items: plan.items } });
     revalidatePath("/train/programs");
+    revalidatePath("/admin/programs", "layout");
     return { ok: true, href: `/train/programs/${programId}`, days: plan.days.length, items: plan.items };
   } catch (e) {
     return fail(e);

@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ItemEditorPage } from "../editor-page";
-import { trainerProgramIds } from "@/server/programs";
-import { requireUser } from "@/server/session";
+import { programIdsFor } from "@/server/programs";
+import { requireStaff } from "@/server/session";
 import { itemEditorData } from "@/server/item-editor-data";
 
 export const metadata: Metadata = { title: "Edit item" };
@@ -10,9 +10,9 @@ export const metadata: Metadata = { title: "Edit item" };
 const isUuid = (v: string) => /^[0-9a-f-]{36}$/i.test(v);
 
 export default async function EditItem({ params }: { params: Promise<{ id: string; itemId: string }> }) {
-  const user = await requireUser("trainer");
+  const user = await requireStaff();
   const { id, itemId } = await params;
-  if (!isUuid(id) || !isUuid(itemId) || !(await trainerProgramIds(user.id)).includes(id)) notFound();
+  if (!isUuid(id) || !isUuid(itemId) || !(await programIdsFor(user)).includes(id)) notFound();
   const data = await itemEditorData(id, itemId, null);
   if (!data?.initial || !data.activity) notFound();
   return (

@@ -5,10 +5,11 @@ import { cn } from "@/lib/cn";
 const STEPS = ["Details", "Structure", "Content", "Submit"] as const;
 
 /** New-program progress (Figma 1268:3015). `current` is 1-based; earlier steps show as done. */
-export function ProgramSteps({ current }: { current: 1 | 2 | 3 | 4 }) {
+export function ProgramSteps({ current, publish = false }: { current: 1 | 2 | 3 | 4; publish?: boolean }) {
   return (
     <ol aria-label="Program setup" className="flex flex-wrap items-center gap-x-3 gap-y-2">
-      {STEPS.map((label, i) => {
+      {STEPS.map((step, i) => {
+        const label = publish && step === "Submit" ? "Publish" : step;
         const n = i + 1;
         const done = n < current;
         const on = n === current;

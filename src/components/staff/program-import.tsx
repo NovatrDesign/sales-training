@@ -95,7 +95,7 @@ export function ProgramImport({ departments }: { departments: Option[] }) {
             <span className="font-semibold text-primary">Import</span>
           </nav>
           <h1 className="text-[26px] font-bold leading-[1.2] text-primary">Import from a sheet</h1>
-          <p className="mt-2 text-body-strong font-normal text-muted">One row per activity. The program is saved as a draft for you to finish and submit for approval.</p>
+          <p className="mt-2 text-body-strong font-normal text-muted">One row per activity. The program is saved as a draft for you to finish, then publish (admins) or submit for approval (trainers).</p>
         </div>
         <div className="flex items-center gap-3">
           <Button type="button" variant="secondary" onClick={() => (!plan || window.confirm("Leave without importing?")) && router.push("/train/programs/new")}>

@@ -60,13 +60,13 @@ export async function livePrograms(): Promise<ProgramOption[]> {
 }
 
 /** The trainer's batches that can still take people (not finished), with who's already in each. */
-export async function openBatchesFor(trainerId: string) {
+export async function openBatchesFor(trainerId: string, all = false) {
   const rows = await db
     .select({ id: s.batches.id, name: s.batches.name, start: s.batches.startDate, days: s.programs.lengthDays, audience: s.programs.audienceDepartmentIds, dept: s.batches.departmentId })
     .from(s.batches)
-    .innerJoin(s.batchTrainers, and(eq(s.batchTrainers.batchId, s.batches.id), eq(s.batchTrainers.userId, trainerId)))
     .innerJoin(s.programVersions, eq(s.programVersions.id, s.batches.programVersionId))
     .innerJoin(s.programs, eq(s.programs.id, s.programVersions.programId))
+    .where(all ? undefined : inArray(s.batches.id, db.select({ id: s.batchTrainers.batchId }).from(s.batchTrainers).where(eq(s.batchTrainers.userId, trainerId))))
     .orderBy(desc(s.batches.startDate));
   const today = istYmd(new Date());
   const open = rows.filter((r) => nthWorkingDay(r.start, Math.max(1, r.days) - 1) >= today);

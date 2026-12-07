@@ -201,9 +201,12 @@ export function CreateBatchForm({
   departments,
   pool,
   trainerName,
+  trainers = null,
   defaultDepartmentId,
   today,
 }: {
+  /** Admins only: the trainers to choose from. Null when a trainer creates the batch (they run it). */
+  trainers?: { id: string; name: string; email: string }[] | null;
   programs: ProgramOption[];
   departments: Option[];
   pool: Person[];
@@ -220,6 +223,7 @@ export function CreateBatchForm({
   const [startDate, setStartDate] = useState(firstStart);
   const [unlock, setUnlock] = useState("day_by_day:9");
   const [people, setPeople] = useState<string[]>([]);
+  const [trainerIds, setTrainerIds] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [sy, sm] = (startDate || firstStart).split("-").map(Number) as [number, number];
   const [name, setName] = useState("");
@@ -245,7 +249,7 @@ export function CreateBatchForm({
   const submit = () => {
     setError(null);
     start(async () => {
-      const res = await createBatch({ name: name.trim() || suggested, programId, startDate, unlock: rule, unlockHour: Number(hour), departmentId: deptValue || null, traineeIds: people });
+      const res = await createBatch({ name: name.trim() || suggested, programId, startDate, unlock: rule, unlockHour: Number(hour), departmentId: deptValue || null, traineeIds: people, ...(trainers ? { trainerIds } : {}) });
       if (!res.ok) return setError(res.error);
       toast({ tone: "success", message: `Batch created${res.added ? ` with ${res.added} trainee${res.added === 1 ? "" : "s"}` : ""}.` });
       router.push(res.href);
@@ -276,7 +280,7 @@ export function CreateBatchForm({
           <Button type="button" variant="secondary" onClick={() => (!dirty || window.confirm("Discard this batch?")) && router.push("/train/batches")}>
             Cancel
           </Button>
-          <Button type="submit" loading={pending} disabled={!program || blockedPicked}>
+          <Button type="submit" loading={pending} disabled={!program || blockedPicked || (!!trainers && !trainerIds.length)}>
             Create batch
           </Button>
         </div>
@@ -352,6 +356,39 @@ export function CreateBatchForm({
               </Field>
             </div>
           </Card>
+          {trainers && (
+            <Card title="Trainers" titleId="trainers">
+              <fieldset>
+                <legend className="mb-3 text-body text-tertiary">Who runs this batch. The first one you tick leads it.</legend>
+                {trainers.length ? (
+                  <ul className="grid gap-2 sm:grid-cols-2">
+                    {trainers.map((tr) => {
+                      const on = trainerIds.includes(tr.id);
+                      return (
+                        <li key={tr.id}>
+                          <label className={cn("flex cursor-pointer items-center gap-3 rounded-md border px-3 py-2.5", on ? "border-brand-600 bg-brand-50" : "border-subtle hover:bg-inset")}>
+                            <input
+                              type="checkbox"
+                              className="size-4 accent-[var(--color-brand-600)]"
+                              checked={on}
+                              onChange={() => setTrainerIds((cur) => (on ? cur.filter((x) => x !== tr.id) : [...cur, tr.id]))}
+                            />
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-body font-semibold text-primary">{tr.name}</span>
+                              <span className="block truncate text-caption text-tertiary">{tr.email}</span>
+                            </span>
+                            {trainerIds[0] === tr.id && <span className="text-caption font-semibold text-brand-600">Lead</span>}
+                          </label>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : (
+                  <p className="text-body text-tertiary">There are no active trainers yet. Invite one from Users first.</p>
+                )}
+              </fieldset>
+            </Card>
+          )}
           <Card title="Trainees" titleId="trainees">
             <PeoplePicker pool={pool} value={people} onChange={setPeople} audience={audience} />
             <p className="mt-3 text-body text-tertiary">
@@ -368,7 +405,9 @@ export function CreateBatchForm({
               ["Starts", begins ? day(begins) : "–"],
               ["Ends", ends ? day(ends) : "–"],
               ["Trainees", String(people.length)],
-              ["Trainer", `You (${trainerName})`],
+              trainers
+                ? ["Trainer", trainerIds.length ? trainerIds.map((id) => trainers.find((x) => x.id === id)?.name).join(", ") : "–"]
+                : ["Trainer", `You (${trainerName})`],
             ].map(([k, v]) => (
               <div key={k} className="flex justify-between gap-4">
                 <dt className="text-tertiary">{k}</dt>

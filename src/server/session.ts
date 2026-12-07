@@ -19,6 +19,17 @@ export const requireUser = cache(async (role: Role) => {
   return user;
 });
 
+/** Pages trainers and admins share: building programs and making batches. Trainees go home. */
+export const requireStaff = cache(async () => {
+  const session = await auth();
+  if (!session?.user?.id) redirect("/login");
+  const user = await db.query.users.findFirst({ where: eq(s.users.id, session.user.id) });
+  if (!user || user.status === "deactivated") redirect("/login");
+  if (user.role !== "trainer" && user.role !== "admin") redirect(PORTAL_HOME[user.role]);
+  await touchLastActive(user.id);
+  return user;
+});
+
 /** For server actions: same check, but throws instead of redirecting mid-mutation. */
 export async function actionUser(role: Role) {
   const session = await auth();

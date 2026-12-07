@@ -156,7 +156,9 @@ export function SubmitButton({
   ok,
   issues,
   disabled,
+  canPublish = false,
 }: {
+  canPublish?: boolean;
   programId: string;
   programName: string;
   ok: string[];
@@ -171,7 +173,7 @@ export function SubmitButton({
   return (
     <>
       <Button onClick={() => setOpen(true)} disabled={disabled} title={disabled ? "No unpublished changes" : undefined}>
-        Submit for approval
+        {canPublish ? "Publish" : "Submit for approval"}
       </Button>
       <Modal
         open={open}
@@ -182,17 +184,21 @@ export function SubmitButton({
             <span className="inline-flex size-10 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
               <Send className="size-5" aria-hidden />
             </span>
-            Submit {programName} for approval?
+            {canPublish ? `Publish ${programName}?` : `Submit ${programName} for approval?`}
           </span>
         }
-        description="An admin reviews it, then publishes it or sends it back with notes. You’re told either way. Once it’s published, new batches get it; running batches keep the version they started with."
+        description={
+          canPublish
+            ? "It goes live straight away. New batches get it; running batches keep the version they started with."
+            : "An admin reviews it, then publishes it or sends it back with notes. You’re told either way. Once it’s published, new batches get it; running batches keep the version they started with."
+        }
         footer={
           <div className="grid w-full grid-cols-2 gap-3">
             <Button variant="secondary" onClick={() => setOpen(false)}>
               {warned ? "Fix first" : "Cancel"}
             </Button>
-            <Button disabled={blocked} loading={pending} onClick={() => go(() => submitProgram(programId, note), "Submitted. An admin will review it.", () => setOpen(false))}>
-              {warned && !blocked ? "Submit anyway" : "Submit"}
+            <Button disabled={blocked} loading={pending} onClick={() => go(() => submitProgram(programId, note), canPublish ? "Published. New batches get this version." : "Submitted. An admin will review it.", () => setOpen(false))}>
+              {canPublish ? (warned && !blocked ? "Publish anyway" : "Publish") : warned && !blocked ? "Submit anyway" : "Submit"}
             </Button>
           </div>
         }
@@ -210,7 +216,7 @@ export function SubmitButton({
           ))}
         </ul>
         <label className="mt-5 block text-body font-medium text-body" htmlFor="change-note">
-          Change note for the reviewer (also kept in the audit log)
+          {canPublish ? "Change note (kept in the audit log)" : "Change note for the reviewer (also kept in the audit log)"}
         </label>
         <Input id="change-note" className="mt-1.5" value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} placeholder="What changed, e.g. New pricing lecture" />
       </Modal>

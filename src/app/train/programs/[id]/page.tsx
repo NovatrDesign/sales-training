@@ -13,18 +13,18 @@ import { Card, PageHeader } from "@/components/ui/card";
 import { categoryOf, TYPE_LABEL } from "@/lib/categories";
 import { cn } from "@/lib/cn";
 import { formatDateTime, formatDay } from "@/lib/time";
-import { checkCurriculum, loadCurriculum, trainerProgramIds } from "@/server/programs";
+import { checkCurriculum, loadCurriculum, programIdsFor } from "@/server/programs";
 import { PermissionNotice } from "@/components/staff/permission-notice";
-import { requireUser } from "@/server/session";
+import { requireStaff } from "@/server/session";
 
 export const metadata: Metadata = { title: "Curriculum" };
 
 const isUuid = (v: string) => /^[0-9a-f-]{36}$/i.test(v);
 
 export default async function CurriculumPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ day?: string }> }) {
-  const user = await requireUser("trainer");
+  const user = await requireStaff();
   const { id } = await params;
-  if (!isUuid(id) || !(await trainerProgramIds(user.id)).includes(id)) notFound();
+  if (!isUuid(id) || !(await programIdsFor(user)).includes(id)) notFound();
   const c = await loadCurriculum(id);
   if (!c) notFound();
   const unit = c.program.unitName;
@@ -39,6 +39,7 @@ export default async function CurriculumPage({ params, searchParams }: { params:
   const archived = c.program.status === "archived";
   const locked = waiting || archived;
   const reviewer = isDraft && !waiting && c.version.reviewNote && c.version.reviewedBy ? await db.query.users.findFirst({ where: eq(s.users.id, c.version.reviewedBy) }) : null;
+  const isAdmin = user.role === "admin";
   const flat = c.days.flatMap((d) => d.items.map((a) => a.id));
 
   const subtitle = [
@@ -70,13 +71,13 @@ export default async function CurriculumPage({ params, searchParams }: { params:
                 Add item
               </LinkButton>
             )}
-            {waiting ? <WithdrawButton programId={id} /> : !archived && <SubmitButton programId={id} programName={c.program.name} ok={ok} issues={issues} disabled={!isDraft} />}
+            {waiting ? isAdmin ? <LinkButton href={`/admin/programs/${id}`}>Review</LinkButton> : <WithdrawButton programId={id} /> : !archived && <SubmitButton programId={id} programName={c.program.name} ok={ok} issues={issues} disabled={!isDraft} canPublish={isAdmin} />}
           </>
         }
       />
       <PermissionNotice user={user} permission="programs.edit" />
 
-      {neverPublished && <ProgramSteps current={!items.length ? 2 : issues.some((i) => i.level === "error") ? 3 : 4} />}
+      {neverPublished && <ProgramSteps publish={isAdmin} current={!items.length ? 2 : issues.some((i) => i.level === "error") ? 3 : 4} />}
       {archived && (
         <p className="rounded-lg border border-subtle bg-surface px-4 py-3 text-body text-secondary">This program is archived, so it can&apos;t be edited. Ask an admin to restore it.</p>
       )}
@@ -84,7 +85,8 @@ export default async function CurriculumPage({ params, searchParams }: { params:
         <p role="status" className="flex items-start gap-2.5 rounded-lg border border-subtle bg-info-bg px-4 py-3 text-body text-info">
           <Clock className="mt-0.5 size-4 shrink-0" aria-hidden />
           <span>
-            Submitted for approval {formatDateTime(c.version.submittedAt!)}. You&apos;ll be told when an admin publishes it or sends it back. Withdraw it if you need to change something first.
+            Submitted for approval {formatDateTime(c.version.submittedAt!)}.{" "}
+            {isAdmin ? "Review it to publish it or send it back." : "You’ll be told when an admin publishes it or sends it back. Withdraw it if you need to change something first."}
           </span>
         </p>
       )}
@@ -102,12 +104,12 @@ export default async function CurriculumPage({ params, searchParams }: { params:
       )}
       {!isDraft && !archived && (
         <p className="rounded-lg border border-subtle bg-surface px-4 py-3 text-body text-secondary">
-          You&apos;re looking at the published version. Your first change starts a draft; running batches keep this version until a new one is approved and a new batch starts.
+          You&apos;re looking at the published version. Your first change starts a draft; running batches keep this version until a new one is {isAdmin ? "published" : "approved"} and a new batch starts.
         </p>
       )}
       {neverPublished && !items.length && c.days.length > 0 && (
         <p className="rounded-lg border border-subtle bg-surface px-4 py-3 text-body text-secondary">
-          Name each {unit.toLowerCase()} with the pencil, then use <span className="font-semibold text-primary">Add item</span> to fill it. Nobody sees the program until an admin approves it.
+          Name each {unit.toLowerCase()} with the pencil, then use <span className="font-semibold text-primary">Add item</span> to fill it. Nobody sees the program until {isAdmin ? "you publish it" : "an admin approves it"}.
         </p>
       )}
       {issues.length > 0 && (items.length > 0 || !c.days.length) && (

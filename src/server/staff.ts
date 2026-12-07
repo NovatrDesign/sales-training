@@ -413,16 +413,15 @@ export function describeAudit(action: string, targetType: string): string {
 
 export type BatchState = "upcoming" | "ongoing" | "completed";
 
-/** Every batch this trainer is on, with dates, progress and state (PRD 6.2, 8.4). */
-export async function trainerBatchSummaries(userId: string, now = new Date()) {
+/** Every batch this trainer is on (every batch, with `all`, for admins), with dates, progress and state (PRD 6.2, 8.4). */
+export async function trainerBatchSummaries(userId: string, now = new Date(), all = false) {
   const rows = await db
     .select({ b: s.batches, p: s.programs, v: s.programVersions, dept: s.departments.name })
-    .from(s.batchTrainers)
-    .innerJoin(s.batches, eq(s.batches.id, s.batchTrainers.batchId))
+    .from(s.batches)
     .innerJoin(s.programVersions, eq(s.programVersions.id, s.batches.programVersionId))
     .innerJoin(s.programs, eq(s.programs.id, s.programVersions.programId))
     .leftJoin(s.departments, eq(s.departments.id, s.batches.departmentId))
-    .where(eq(s.batchTrainers.userId, userId))
+    .where(all ? undefined : inArray(s.batches.id, db.select({ id: s.batchTrainers.batchId }).from(s.batchTrainers).where(eq(s.batchTrainers.userId, userId))))
     .orderBy(asc(s.batches.startDate));
   if (!rows.length) return [];
   const versionIds = [...new Set(rows.map((r) => r.v.id))];

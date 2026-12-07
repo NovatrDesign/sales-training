@@ -12,7 +12,7 @@ import { cn } from "@/lib/cn";
 import { formatDay, istInstant } from "@/lib/time";
 import { openBatchesFor, traineePool } from "@/server/batch-form";
 import { db, schema as s } from "@/db";
-import { requireUser } from "@/server/session";
+import { requireStaff } from "@/server/session";
 import { trainerCan } from "@/server/permissions";
 import { trainerBatchSummaries, type BatchState } from "@/server/staff";
 
@@ -32,10 +32,11 @@ const STATE: Record<BatchState, { label: string; tone: Tone }> = {
 const short = (ymd: string) => formatDay(istInstant(ymd, 12)).slice(4);
 
 export default async function BatchesPage({ searchParams }: { searchParams: Promise<{ tab?: string; program?: string; department?: string }> }) {
-  const user = await requireUser("trainer");
+  const user = await requireStaff();
+  const isAdmin = user.role === "admin";
   const sp = await searchParams;
   const tab = (TABS.find((t) => t.key === sp.tab)?.key ?? "ongoing") as BatchState;
-  const [all, may, pool, open] = await Promise.all([trainerBatchSummaries(user.id), trainerCan(user), traineePool(user), openBatchesFor(user.id)]);
+  const [all, may, pool, open] = await Promise.all([trainerBatchSummaries(user.id, new Date(), isAdmin), trainerCan(user), traineePool(user), openBatchesFor(user.id, isAdmin)]);
   // Trainees this trainer could add who have never been in a batch: "Not assigned yet".
   const enrolledIds = new Set((await db.selectDistinct({ id: s.enrolments.userId }).from(s.enrolments)).map((r) => r.id));
   const unassigned = pool.filter((p) => !enrolledIds.has(p.id));
@@ -59,7 +60,7 @@ export default async function BatchesPage({ searchParams }: { searchParams: Prom
     <>
       <PageHeader
         title="Batches"
-        subtitle="Every batch you train, across programs and departments."
+        subtitle={isAdmin ? "Every batch, across programs, departments and trainers." : "Every batch you train, across programs and departments."}
         actions={
           may["batches.create"] ? (
             <LinkButton href="/train/batches/new" icon={<Plus className="size-4" aria-hidden />}>
@@ -121,7 +122,7 @@ export default async function BatchesPage({ searchParams }: { searchParams: Prom
               ))}
             </Table>
           ) : (
-            <EmptyState icon={LayoutGrid} title={`No ${TABS.find((t) => t.key === tab)!.label.toLowerCase()} batches`} body={all.length ? "Try another tab or clear the filters." : "An admin assigns you to batches. They show here once you're on one."} />
+            <EmptyState icon={LayoutGrid} title={`No ${TABS.find((t) => t.key === tab)!.label.toLowerCase()} batches`} body={all.length ? "Try another tab or clear the filters." : isAdmin ? "Create a batch to start a program for a group of people." : "An admin assigns you to batches. They show here once you're on one."} />
           )}
         </div>
       </Card>

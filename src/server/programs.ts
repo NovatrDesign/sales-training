@@ -22,6 +22,12 @@ export async function trainerProgramIds(userId: string) {
   return [...new Set([...listed, ...owned, ...viaBatch].map((r) => r.id))];
 }
 
+/** Programs this person may build: admins any program, trainers the ones they're on. */
+export async function programIdsFor(user: { id: string; role: string }) {
+  if (user.role === "admin") return (await db.select({ id: s.programs.id }).from(s.programs)).map((r) => r.id);
+  return trainerProgramIds(user.id);
+}
+
 /** Archived programs are read-only until an admin restores them. */
 export async function assertNotArchived(programId: string) {
   const p = await db.query.programs.findFirst({ where: eq(s.programs.id, programId), columns: { status: true } });
@@ -247,6 +253,12 @@ export async function renumber(versionId: string) {
 }
 
 /** Departments a trainer can aim a program at: their own and those of batches they train. */
+/** Departments a program can be made for: admins any, trainers theirs (see trainerDepartments). */
+export async function departmentsFor(user: { id: string; role: string; departmentId: string | null }) {
+  if (user.role === "admin") return db.query.departments.findMany({ orderBy: asc(s.departments.name), columns: { id: true, name: true } });
+  return trainerDepartments(user.id, user.departmentId);
+}
+
 export async function trainerDepartments(userId: string, ownDepartmentId: string | null) {
   const viaBatch = await db
     .selectDistinct({ id: s.batches.departmentId })

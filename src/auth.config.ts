@@ -32,7 +32,9 @@ export const authConfig = {
       const portal = (["/learn", "/train", "/admin"] as const).find((p) => path === p || path.startsWith(p + "/"));
       if (!portal) return true;
       if (!role) return false; // → /login
-      if (PORTAL_HOME[role] !== portal) return Response.redirect(new URL(PORTAL_HOME[role], request.nextUrl));
+      // admins share the program builder and batch pages with trainers
+      const shared = role === "admin" && /^\/train\/(programs|batches)(\/|$)/.test(path);
+      if (PORTAL_HOME[role] !== portal && !shared) return Response.redirect(new URL(PORTAL_HOME[role], request.nextUrl));
       return true;
     },
   },

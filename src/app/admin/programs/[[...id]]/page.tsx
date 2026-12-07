@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BookOpen, ChevronRight, Eye } from "lucide-react";
+import { BookOpen, ChevronRight, Eye, Pencil, Plus, Upload } from "lucide-react";
 import { ArchiveButton, ProgramTrainers, ReviewButton } from "@/components/admin/program-admin";
 import { OPEN_RULES, unitCount, unitLabel } from "@/lib/units";
 import { DeleteProgramButton } from "@/components/staff/delete-program";
@@ -53,7 +53,20 @@ async function ProgramList({ sp }: { sp: Search }) {
 
   return (
     <>
-      <PageHeader title="Programs" subtitle="Every program, who it’s for and who runs it. Trainers build programs and submit them; admins approve and publish." />
+      <PageHeader
+        title="Programs"
+        subtitle="Every program, who it’s for and who runs it. Trainers build programs and submit them for approval; admins can build them too and publish straight away."
+        actions={
+          <>
+            <LinkButton href="/train/programs/import" variant="secondary" icon={<Upload className="size-4" aria-hidden />}>
+              Import from a sheet
+            </LinkButton>
+            <LinkButton href="/train/programs/new" icon={<Plus className="size-4" aria-hidden />}>
+              New program
+            </LinkButton>
+          </>
+        }
+      />
       <Card padding={0}>
         <div className="flex flex-col gap-4 p-5 pb-4">
           <Tabs
@@ -134,6 +147,11 @@ async function ProgramView({ id }: { id: string }) {
         subtitle={[owner ? `Owner: ${owner.name}` : "No owner", d.audience.join(", "), versionLine].join(" · ")}
         actions={
           <>
+            {p.status !== "archived" && (
+              <LinkButton href={`/train/programs/${p.id}`} variant="secondary" icon={<Pencil className="size-4" aria-hidden />}>
+                Edit content
+              </LinkButton>
+            )}
             {d.shown && (
               <LinkButton href={`/admin/programs/${p.id}/preview`} variant="secondary" icon={<Eye className="size-4" aria-hidden />}>
                 Preview
