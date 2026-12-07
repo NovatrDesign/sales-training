@@ -149,6 +149,8 @@ function detail(e: Ev, n: Lookup): string {
       const label: Record<string, string> = { name: "name", passMark: "pass mark", audienceDepartmentIds: "audience" };
       return `${target}${what.length ? `: ${what.map((k) => label[k] ?? k).join(", ")} changed` : ""}`;
     }
+    case "program.delete":
+      return `${b.name ?? "A program"}${b.status === "unpublished" ? " (unpublished)" : " (draft)"}`;
     case "program.create":
       return `${target}${a.start === "sheet" ? ", imported from a sheet" : a.copiedFrom ? `, copied from ${a.copiedFrom}` : ""}`;
     case "department.create":

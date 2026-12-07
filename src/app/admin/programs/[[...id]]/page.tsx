@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BookOpen, ChevronRight, Eye } from "lucide-react";
 import { ArchiveButton, ProgramTrainers, ReviewButton } from "@/components/admin/program-admin";
+import { DeleteProgramButton } from "@/components/staff/delete-program";
 import { ListFilters } from "@/components/staff/list-filters";
 import { ProgramPreview } from "@/components/staff/program-preview";
 import { Table, Td } from "@/components/staff/table";
@@ -136,7 +137,11 @@ async function ProgramView({ id }: { id: string }) {
                 Preview
               </LinkButton>
             )}
-            <ArchiveButton programId={p.id} name={p.name} archived={p.status === "archived"} />
+            {(p.status === "draft" || p.status === "unpublished") && d.batches === 0 ? (
+              <DeleteProgramButton programId={p.id} name={p.name} afterHref="/admin/programs" />
+            ) : (
+              <ArchiveButton programId={p.id} name={p.name} archived={p.status === "archived"} />
+            )}
             {d.waiting && <ReviewButton programId={p.id} name={p.name} waiting={d.waiting} />}
           </>
         }

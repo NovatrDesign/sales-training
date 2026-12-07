@@ -3,6 +3,7 @@ import { BookOpen, FolderKanban, Plus } from "lucide-react";
 import { Badge, type Tone } from "@/components/ui/badge";
 import { LinkButton } from "@/components/ui/button";
 import { EmptyState, PageHeader } from "@/components/ui/card";
+import { DeleteProgramButton } from "@/components/staff/delete-program";
 import { trainerPrograms } from "@/server/programs";
 import { requireUser } from "@/server/session";
 import { trainerCan } from "@/server/permissions";
@@ -68,6 +69,7 @@ export default async function ProgramsPage() {
                   <LinkButton href={`/train/programs/${c.program.id}/preview`} variant="secondary">
                     Preview
                   </LinkButton>
+                  {may["programs.create"] && (c.program.status === "draft" || c.program.status === "unpublished") && c.batches === 0 && <DeleteProgramButton programId={c.program.id} name={c.program.name} />}
                 </div>
               </li>
             );

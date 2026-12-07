@@ -28,5 +28,14 @@ export async function actionUser(role: Role) {
   return user;
 }
 
+/** For actions trainers and admins share (building programs, making batches). */
+export async function actionStaff() {
+  const session = await auth();
+  if (!session?.user?.id) throw new Error("Not signed in");
+  const user = await db.query.users.findFirst({ where: eq(s.users.id, session.user.id) });
+  if (!user || user.status === "deactivated" || (user.role !== "trainer" && user.role !== "admin")) throw new Error("Not allowed");
+  return user;
+}
+
 export const fullName = (u: { firstName: string; lastName: string }) => `${u.firstName} ${u.lastName}`.trim();
 export const shortName = (u: { firstName: string; lastName: string }) => `${u.firstName}${u.lastName ? ` ${u.lastName[0]}.` : ""}`;
