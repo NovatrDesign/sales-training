@@ -31,8 +31,18 @@ export default async function AttemptPage({ params }: { params: Promise<{ id: st
     const seed = [...attempt.id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
     ordered = [...qs].sort((a, b) => ((seed ^ a.order * 2654435761) >>> 0) - ((seed ^ b.order * 2654435761) >>> 0));
   }
+  const day = state.days.find((d) => d.day.order === item.dayOrder);
+  const others = (day?.items ?? []).filter((x) => x.activity.type === "assessment" && x.activity.id !== id).map((x) => `${x.label} · ${x.activity.title}`);
+  const a = item.activity;
   return (
     <QuizRunner
+      meta={{
+        dayOrder: item.dayOrder,
+        label: item.label,
+        category: item.category,
+        subtitle: [a.coverage, a.outcome && `Outcome: ${a.outcome}`].filter(Boolean).join(" · "),
+        others,
+      }}
       attemptId={attempt.id}
       title={item.activity.title}
       backHref={`/learn/item/${id}`}
