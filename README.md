@@ -95,8 +95,8 @@ See `.env.example`. Required in production: `DATABASE_URL`, `AUTH_SECRET`, `AUTH
    `npm run user:add -- --email you@novatr.com --first You --role admin`.
 6. **Google OAuth**: add `https://<your-domain>/api/auth/callback/google` as a redirect URI.
 
-**Speed**: put the Vercel functions in the same region as the Neon database (Settings →
-Functions → Function Region, or `"regions"` in `vercel.json`). Every page makes several database
+**Speed**: the Vercel functions must run in the same region as the Neon database. `vercel.json`
+pins them to `sin1` (Singapore) to match the Neon database in `ap-southeast-1`; change both together. Every page makes several database
 round trips, so a cross-region gap of 100 ms or more makes each page feel slow. Pages fetch their
 data in parallel where they can. To see each query's time locally, start the app with `PERF_LOG=1`.
 
