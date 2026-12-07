@@ -12,7 +12,8 @@ export default async function Page() {
   const saved = await db.query.notificationPreferences.findMany({ where: eq(s.notificationPreferences.userId, user.id) });
   const rows = TRAINEE_EVENT_ROWS.map((r) => {
     const p = saved.find((x) => x.event === r.events[0]);
-    return { key: r.key, label: r.label, body: r.body, inApp: p?.inApp ?? true, email: p?.email ?? r.emailDefault };
+    const emailOnly = "emailOnly" in r;
+    return { key: r.key, label: r.label, body: r.body, emailOnly, inApp: emailOnly ? false : (p?.inApp ?? true), email: p?.email ?? r.emailDefault };
   });
-  return <TraineeNotificationForm rows={rows} />;
+  return <TraineeNotificationForm rows={rows} quiet={{ from: user.quietFrom, to: user.quietTo }} />;
 }

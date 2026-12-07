@@ -1,8 +1,9 @@
 import "server-only";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNull, lte } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { sendEmail, appUrl } from "./email";
 import { istYmd } from "@/lib/time";
+import { inQuietHours, quietEndsAt } from "@/lib/quiet-hours";
 
 type Note = { event: string; title: string; body?: string | null; href?: string | null };
 
@@ -20,9 +21,11 @@ const EMAIL_DEFAULT: Record<string, boolean> = {
   program_reviewed: true,
   program_trainer: false,
   batch_added: true,
-  submission_waiting: false, // daily digest instead
+  submission_waiting: true, // in the app right away; the email is the 9:00 AM digest (src/server/jobs.ts)
   day_unlocked: false,
   due_soon: false,
+  weekly_summary: true,
+  weekly_batch_summary: true,
 };
 
 /**
@@ -37,24 +40,50 @@ export async function notifyUsers(userIds: string[], note: Note, channels: { inA
   const inApp = channels.inApp ? ids.filter((id) => pref.get(id)?.inApp ?? true) : [];
   if (inApp.length) await db.insert(s.notifications).values(inApp.map((userId) => ({ userId, event: note.event, title: note.title, body: note.body ?? null, href: note.href ?? null })));
   const emailIds = !channels.email ? [] : ids.filter((id) => pref.get(id)?.email ?? EMAIL_DEFAULT[note.event] ?? false);
+  // Held emails also go out whenever the app is sending anything, not only on the daily run.
+  await sendHeldEmails().catch((e) => console.error("[email] held emails", e));
   if (!emailIds.length) return;
   const users = await db.query.users.findMany({ where: inArray(s.users.id, emailIds) });
+  const now = new Date();
   await Promise.all(
     users
       .filter((u) => u.status === "active")
-      .map((u) =>
-        sendEmail({
-          to: u.email,
+      .map(async (u) => {
+        const mail = {
           subject: note.title,
           text: `Hi ${u.firstName},\n\n${note.title}${note.body ? `\n${note.body}` : ""}\n\n${note.href ? appUrl(note.href) : appUrl("/")}\n\n— Novatr Learn`,
-        }),
-      ),
+        };
+        // Trainees' quiet hours hold the email; the next scheduled run after they end sends it.
+        const quiet = { from: u.quietFrom, to: u.quietTo };
+        if (u.role === "trainee" && inQuietHours(quiet, now))
+          return db.insert(s.emailOutbox).values({ userId: u.id, ...mail, sendAfter: quietEndsAt({ to: quiet.to! }, now) });
+        return sendEmail({ to: u.email, ...mail });
+      }),
   );
 }
 
-export async function notifyBatchTrainers(batchId: string, note: Note) {
+/** Send emails held for quiet hours whose hold has ended. Each is marked sent first, so it goes once. */
+export async function sendHeldEmails(now = new Date()) {
+  const due = await db.query.emailOutbox.findMany({ where: and(isNull(s.emailOutbox.sentAt), lte(s.emailOutbox.sendAfter, now)), limit: 200 });
+  let sent = 0;
+  for (const m of due) {
+    const [mine] = await db
+      .update(s.emailOutbox)
+      .set({ sentAt: now })
+      .where(and(eq(s.emailOutbox.id, m.id), isNull(s.emailOutbox.sentAt)))
+      .returning({ id: s.emailOutbox.id });
+    if (!mine) continue;
+    const u = await db.query.users.findFirst({ where: eq(s.users.id, m.userId) });
+    if (u?.status !== "active") continue;
+    await sendEmail({ to: u.email, subject: m.subject, text: m.text });
+    sent++;
+  }
+  return sent;
+}
+
+export async function notifyBatchTrainers(batchId: string, note: Note, channels?: { inApp: boolean; email: boolean }) {
   const trainers = await db.query.batchTrainers.findMany({ where: eq(s.batchTrainers.batchId, batchId) });
-  await notifyUsers(trainers.map((t) => t.userId), note);
+  await notifyUsers(trainers.map((t) => t.userId), note, channels);
 }
 
 const available = (u: { takingQueries: boolean; outOfOfficeUntil: string | null; status: string }, today: string) =>

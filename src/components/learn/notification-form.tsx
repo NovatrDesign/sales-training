@@ -4,17 +4,19 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Toggle } from "@/components/ui/form";
+import { Select, Toggle } from "@/components/ui/form";
+import { hourLabel, QUIET_HOURS, type Quiet } from "@/lib/quiet-hours";
 import { useToast } from "@/components/ui/toast";
 import { updateTraineeNotifications } from "@/server/actions/trainee-account";
 
-type Row = { key: string; label: string; body: string; inApp: boolean; email: boolean };
+type Row = { key: string; label: string; body: string; emailOnly: boolean; inApp: boolean; email: boolean };
 
 /** "Notification settings" (Figma 1265:3647). */
-export function TraineeNotificationForm({ rows: initial }: { rows: Row[] }) {
+export function TraineeNotificationForm({ rows: initial, quiet: initialQuiet }: { rows: Row[]; quiet: Quiet }) {
   const router = useRouter();
   const { toast } = useToast();
   const [rows, setRows] = useState(initial);
+  const [quiet, setQuiet] = useState<Quiet>(initialQuiet.from != null && initialQuiet.to != null ? initialQuiet : { from: null, to: null });
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const setRow = (key: string, k: "inApp" | "email", on: boolean) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, [k]: on } : r)));
@@ -22,7 +24,7 @@ export function TraineeNotificationForm({ rows: initial }: { rows: Row[] }) {
   const save = () =>
     start(async () => {
       setError(null);
-      const res = await updateTraineeNotifications(rows.map(({ key, inApp, email }) => ({ key, inApp, email })));
+      const res = await updateTraineeNotifications({ rows: rows.map(({ key, inApp, email }) => ({ key, inApp, email })), quiet });
       if (!res.ok) return setError(res.error);
       toast({ tone: "success", message: "Notification settings saved." });
       router.refresh();
@@ -46,7 +48,7 @@ export function TraineeNotificationForm({ rows: initial }: { rows: Row[] }) {
             <span className="font-semibold text-primary">Notifications</span>
           </nav>
           <h1 className="text-[26px] font-bold leading-[1.2] text-primary">Notification settings</h1>
-          <p className="mt-2 text-body-strong font-normal text-muted">Choose how Novatr Learn tells you about things.</p>
+          <p className="mt-2 text-body-strong font-normal text-muted">Choose how Novatr Learn reminds you.</p>
         </div>
         <Button type="submit" loading={pending}>
           Save
@@ -75,7 +77,13 @@ export function TraineeNotificationForm({ rows: initial }: { rows: Row[] }) {
                     <span className="block text-caption text-tertiary">{r.body}</span>
                   </td>
                   <td className="px-3 py-3.5 text-center">
-                    <Toggle checked={r.inApp} onChange={(on) => setRow(r.key, "inApp", on)} label={`${r.label}: in app`} />
+                    {r.emailOnly ? (
+                      <span className="text-caption text-muted" title="Sent by email only">
+                        Email only
+                      </span>
+                    ) : (
+                      <Toggle checked={r.inApp} onChange={(on) => setRow(r.key, "inApp", on)} label={`${r.label}: in app`} />
+                    )}
                   </td>
                   <td className="px-6 py-3.5 text-center">
                     <Toggle checked={r.email} onChange={(on) => setRow(r.key, "email", on)} label={`${r.label}: email`} />
@@ -86,6 +94,40 @@ export function TraineeNotificationForm({ rows: initial }: { rows: Row[] }) {
           </table>
         </div>
         <p className="mt-4 text-caption text-tertiary">Due dates and newly opened days always show on your dashboard and in Training Studio.</p>
+      </Card>
+      <Card title="Quiet hours" titleId="quiet">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="flex flex-col gap-1.5">
+            <span className="text-body font-medium text-body">From</span>
+            <Select
+              value={quiet.from ?? ""}
+              onChange={(e) => setQuiet(e.target.value === "" ? { from: null, to: null } : { from: Number(e.target.value), to: quiet.to ?? 8 })}
+            >
+              <option value="">No quiet hours</option>
+              {QUIET_HOURS.map((h) => (
+                <option key={h} value={h}>
+                  {hourLabel(h)}
+                </option>
+              ))}
+            </Select>
+          </label>
+          <label className="flex flex-col gap-1.5">
+            <span className="text-body font-medium text-body">To</span>
+            <Select value={quiet.to ?? ""} disabled={quiet.from == null} onChange={(e) => setQuiet({ ...quiet, to: Number(e.target.value) })}>
+              {quiet.from == null && <option value="">–</option>}
+              {QUIET_HOURS.filter((h) => h !== quiet.from).map((h) => (
+                <option key={h} value={h}>
+                  {hourLabel(h)}
+                </option>
+              ))}
+            </Select>
+          </label>
+        </div>
+        <p className="mt-4 text-caption text-tertiary">
+          {quiet.from != null && quiet.to != null
+            ? `No emails from ${hourLabel(quiet.from)} to ${hourLabel(quiet.to)} (India time). They’re sent once quiet hours end. Everything still shows in the app.`
+            : "Emails can arrive at any time. Everything also shows in the app."}
+        </p>
       </Card>
     </form>
   );

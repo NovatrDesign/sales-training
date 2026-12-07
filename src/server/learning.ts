@@ -75,7 +75,8 @@ export const getTraineeEnrolments = cache(async (userId: string) => {
 
 export const loadProgramState = cache(async (enrolmentId: string, userId: string) => computeProgramState(enrolmentId, userId));
 
-async function computeProgramState(enrolmentId: string, userId: string, now = new Date()) {
+/** Uncached, at a given moment: for scheduled jobs. Pages use loadProgramState. */
+export async function computeProgramState(enrolmentId: string, userId: string, now = new Date()) {
   const enrolment = await db.query.enrolments.findFirst({ where: and(eq(s.enrolments.id, enrolmentId), eq(s.enrolments.userId, userId)) });
   if (!enrolment) return null;
   const batch = (await db.query.batches.findFirst({ where: eq(s.batches.id, enrolment.batchId) }))!;

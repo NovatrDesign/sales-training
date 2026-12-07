@@ -355,6 +355,9 @@ export function describeAudit(action: string, targetType: string): string {
   };
   if (action === "settings.update") return "changed organisation settings";
   if (action === "data.export") return "downloaded all LMS data";
+  if (action === "report_schedule.create") return "scheduled a monthly report";
+  if (action === "report_schedule.stop") return "stopped a monthly report";
+  if (action === "jobs.run") return "ran the scheduled jobs";
   const [, verb = action] = action.split(".");
   const v = verbs[verb] ?? verb.replace(/_/g, " ");
   if (["sign_in", "sign_out", "password_set", "password_reset", "routed_to_admins"].includes(verb)) return v;

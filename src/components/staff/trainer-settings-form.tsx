@@ -9,7 +9,7 @@ import { Field, Select, Toggle } from "@/components/ui/form";
 import { useToast } from "@/components/ui/toast";
 import { updateTrainerSettings } from "@/server/actions/trainer-account";
 
-type Pref = { event: string; label: string; body: string; inApp: boolean; email: boolean };
+type Pref = { event: string; label: string; body: string; emailOnly: boolean; inApp: boolean; email: boolean };
 
 /** Settings (Figma 1244:7705). */
 export function TrainerSettingsForm({ prefs: initialPrefs, defaultPassMark, companyPassMark, reply }: { prefs: Pref[]; defaultPassMark: number | null; companyPassMark: number; reply: string }) {
@@ -72,7 +72,7 @@ export function TrainerSettingsForm({ prefs: initialPrefs, defaultPassMark, comp
                       <span className="block text-caption text-tertiary">{p.body}</span>
                     </td>
                     <td className="px-3 py-3.5 text-center">
-                      <Toggle checked={p.inApp} onChange={(on) => setPref(p.event, "inApp", on)} label={`${p.label}: in app`} />
+                      {p.emailOnly ? <span className="text-caption text-muted">Email only</span> : <Toggle checked={p.inApp} onChange={(on) => setPref(p.event, "inApp", on)} label={`${p.label}: in app`} />}
                     </td>
                     <td className="px-6 py-3.5 text-center">
                       <Toggle checked={p.email} onChange={(on) => setPref(p.event, "email", on)} label={`${p.label}: email`} />

@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BarChart3, Building2 } from "lucide-react";
+import { isNull, desc } from "drizzle-orm";
 import { ReportExportButton, type ReportChoice } from "@/components/admin/report-export";
+import { StopScheduleButton } from "@/components/admin/report-schedules";
+import { db, schema as sc } from "@/db";
+import { formatDay } from "@/lib/time";
 import { ListFilters } from "@/components/staff/list-filters";
 import { AutoPrint } from "@/components/staff/report-controls";
 import { Table, Td } from "@/components/staff/table";
@@ -24,7 +28,11 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   await requireUser("admin");
   const sp = await searchParams;
   const printing = sp.print === "1";
-  const [all, opts] = await Promise.all([reportRows(), reportFilterOptions()]);
+  const [all, opts, schedules] = await Promise.all([
+    reportRows(),
+    reportFilterOptions(),
+    db.query.reportSchedules.findMany({ where: isNull(sc.reportSchedules.stoppedAt), orderBy: desc(sc.reportSchedules.createdAt) }),
+  ]);
   const months = monthOptions(all);
   const month = monthWindow(sp.month) ? sp.month : undefined;
   const rows = filterRows(all, { ...sp, month }).sort((a, b) => a.name.localeCompare(b.name) || a.program.localeCompare(b.program));
@@ -36,6 +44,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     { value: "trainees", label: Object.keys(filters).length ? "Trainee report · current filters" : "Trainee report · all trainees", ranges: [{ value: "", label: "All time" }, ...months] },
     ...opts.departments.map((d) => ({ value: `dept:${d.value}`, label: `Department summary · ${d.label}`, ranges: periodOpts })),
   ];
+  const filterLabel = [dept?.label ?? (sp.dept === "none" ? "No department" : null), opts.programs.find((p) => p.value === sp.program)?.label].filter(Boolean).join(" · ");
   const scope = [dept?.label, opts.programs.find((p) => p.value === sp.program)?.label, monthWindow(month)?.label].filter(Boolean).join(" · ");
 
   return (
@@ -52,7 +61,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                   {dept.label} report
                 </LinkButton>
               )}
-              <ReportExportButton reports={reports} initial={dept ? `dept:${dept.value}` : "trainees"} initialRange={dept ? "90d" : (month ?? "")} filters={filters} note={!dept && Object.keys(filters).length ? "Only the trainees that match the search and filters on this page." : undefined} />
+              <ReportExportButton reports={reports} initial={dept ? `dept:${dept.value}` : "trainees"} initialRange={dept ? "90d" : (month ?? "")} filters={filters} filterLabel={filterLabel} note={!dept && Object.keys(filters).length ? "Only the trainees that match the search and filters on this page." : undefined} />
             </>
           )
         }
@@ -139,6 +148,26 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         )}
       </Card>
       {!printing && rows.length > 0 && <p className="px-1 text-caption text-tertiary">Progress and scores are as of today. A month shows the trainees whose batch ran in it.</p>}
+      {!printing && schedules.length > 0 && (
+        <Card title="Monthly emails" titleId="schedules" padding={0}>
+          <div className="px-6">
+            <Table head={["Report", "Format", "Sent to", "Last sent", ""]}>
+              {schedules.map((x) => (
+                <tr key={x.id}>
+                  <Td className="font-semibold text-primary">{x.label}</Td>
+                  <Td>{x.format === "xlsx" ? "Excel" : "CSV"}</Td>
+                  <Td className="min-w-[200px] break-all">{x.recipients.join(", ")}</Td>
+                  <Td className="whitespace-nowrap">{x.lastSentAt ? formatDay(x.lastSentAt) : "Not yet"}</Td>
+                  <Td className="text-right">
+                    <StopScheduleButton id={x.id} label={x.label} />
+                  </Td>
+                </tr>
+              ))}
+            </Table>
+          </div>
+          <p className="border-t border-divider px-6 py-4 text-caption text-tertiary">Sent on the 1st of each month around 9:30 AM. Trainee reports cover the month before; department reports cover their date range.</p>
+        </Card>
+      )}
     </>
   );
 }

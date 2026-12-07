@@ -100,6 +100,9 @@ export const users = pgTable(
     // sign-in lockout (PRD 8.1: 5 failures lock sign-in for 15 minutes)
     failedSignIns: integer("failed_sign_ins").notNull().default(0),
     lockedUntil: timestamp("locked_until", { withTimezone: true }),
+    // quiet hours (trainees, PRD 8.8): emails are held from this IST hour until the next; null = off
+    quietFrom: integer("quiet_from").default(21),
+    quietTo: integer("quiet_to").default(8),
     // first-run
     welcomeSeenAt: timestamp("welcome_seen_at", { withTimezone: true }),
     tourDoneAt: timestamp("tour_done_at", { withTimezone: true }),
@@ -539,6 +542,58 @@ export const orgSettings = pgTable("org_settings", {
   value: jsonb("value").notNull(),
   updatedBy: uuid("updated_by").references(() => users.id),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/* ───────────────────────── Scheduled jobs ───────────────────────── */
+
+/** One row per reminder, digest or report already sent, so a repeated or late run never sends twice. */
+export const scheduledSends = pgTable("scheduled_sends", {
+  key: text("key").primaryKey(),
+  sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Each run of the scheduled jobs, for Settings › Integrations. */
+export const jobRuns = pgTable(
+  "job_runs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    trigger: text("trigger").$type<"schedule" | "manual">().notNull(),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+    summary: jsonb("summary").$type<Record<string, number>>(),
+    error: text("error"),
+  },
+  (t) => [index("job_runs_started_idx").on(t.startedAt)],
+);
+
+/** Emails held during a trainee's quiet hours; the next run after `sendAfter` sends them. */
+export const emailOutbox = pgTable(
+  "email_outbox",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").notNull().references(() => users.id),
+    subject: text("subject").notNull(),
+    text: text("text").notNull(),
+    sendAfter: timestamp("send_after", { withTimezone: true }).notNull(),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("email_outbox_due_idx").on(t.sentAt, t.sendAfter)],
+);
+
+/** Monthly report emails (PRD 8.9: 1st of the month, 9:00 AM, to named recipients). */
+export const reportSchedules = pgTable("report_schedules", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  /** what the export modal would download: "trainees" or a department id, with its filters */
+  params: jsonb("params").$type<{ report: string; dept?: string; program?: string; period?: string; batch?: string }>().notNull(),
+  label: text("label").notNull(),
+  format: text("format").$type<"xlsx" | "csv">().notNull(),
+  recipients: text("recipients").array().notNull(),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  lastSentAt: timestamp("last_sent_at", { withTimezone: true }),
+  stoppedAt: timestamp("stopped_at", { withTimezone: true }),
+  stoppedBy: uuid("stopped_by").references(() => users.id),
 });
 
 export type User = typeof users.$inferSelect;

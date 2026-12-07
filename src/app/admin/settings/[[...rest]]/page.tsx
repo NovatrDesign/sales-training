@@ -1,13 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronRight, Database, Download, FileUp, KeyRound, Mail, PlayCircle, Plug, ShieldCheck, type LucideIcon } from "lucide-react";
+import { CalendarClock, ChevronRight, Database, Download, FileUp, KeyRound, Mail, PlayCircle, Plug, ShieldCheck, type LucideIcon } from "lucide-react";
+import { RunJobsButton } from "@/components/admin/run-jobs-button";
 import { SettingList, SettingRow } from "@/components/admin/setting-row";
 import { SessionForm, SettingsForm } from "@/components/admin/settings-forms";
 import { Badge } from "@/components/ui/badge";
 import { LinkButton } from "@/components/ui/button";
 import { Card, PageHeader } from "@/components/ui/card";
 import { integrationStatus } from "@/server/admin-settings";
+import { JOB_LABELS, nextScheduledRun, recentJobRuns, type JobSummary } from "@/server/jobs";
+import { formatDateTime } from "@/lib/time";
 import { getOrgSettings, googleConfigured } from "@/server/org-settings";
 import { allowedDomain } from "@/auth";
 import { requireUser } from "@/server/session";
@@ -70,7 +73,9 @@ function Service({ icon: Icon, title, sub, on, onLabel = "Connected", offLabel =
 }
 
 async function Integrations() {
-  const [st, settings] = await Promise.all([integrationStatus(), getOrgSettings()]);
+  const [st, settings, runs] = await Promise.all([integrationStatus(), getOrgSettings(), recentJobRuns(5)]);
+  const last = runs[0];
+  const cron = !!process.env.CRON_SECRET;
   const n = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
   return (
     <>
@@ -120,7 +125,21 @@ async function Integrations() {
             on={st.blob}
             note={st.blob ? "Uploads are private and only shown to the people allowed to see them." : "Add BLOB_READ_WRITE_TOKEN. Until then, uploads go to a local folder, which only works in development."}
           />
+          <Service
+            icon={CalendarClock}
+            title="Scheduled jobs"
+            sub="Reminders, digests, weekly summaries and monthly reports"
+            on={cron}
+            onLabel="On"
+            note={
+              cron
+                ? `Runs every day around 9:30 AM. Next: ${formatDateTime(nextScheduledRun())}.${last ? ` Last run ${formatDateTime(last.startedAt)}${last.trigger === "manual" ? " (run by an admin)" : ""}${last.error ? ", which failed." : "."}` : " It hasn’t run yet."}`
+                : "Add CRON_SECRET in the hosting environment so the daily run can start. Until then, reminders and monthly reports only go out when an admin presses Run now."
+            }
+            action={<RunJobsButton />}
+          />
         </div>
+        <div className="flex flex-col gap-6">
         <Card title="Health" titleId="health">
           <dl className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-3 text-body">
             <dt className="text-secondary">Live videos with no link</dt>
@@ -134,6 +153,31 @@ async function Integrations() {
           </dl>
           <p className="mt-4 text-caption text-tertiary">Worked out when you open this page. Links aren’t checked against YouTube, so a deleted video won’t show here.</p>
         </Card>
+        <Card title="Last run" titleId="last-run">
+          {last ? (
+            <>
+              <p className="mb-3 text-caption text-tertiary">
+                {formatDateTime(last.startedAt)}
+                {last.trigger === "manual" ? " · run by an admin" : ""}
+              </p>
+              {last.error ? (
+                <p className="text-body font-medium text-error">It stopped with an error: {last.error}</p>
+              ) : (
+                <dl className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 text-body">
+                  {(Object.keys(JOB_LABELS) as (keyof JobSummary)[]).map((k) => (
+                    <div key={k} className="contents">
+                      <dt className="text-secondary">{JOB_LABELS[k]}</dt>
+                      <dd className="text-right font-semibold text-primary">{last.summary?.[k] ?? 0}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
+            </>
+          ) : (
+            <p className="text-body text-tertiary">Nothing has run yet.</p>
+          )}
+        </Card>
+        </div>
       </div>
     </>
   );

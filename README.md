@@ -66,7 +66,8 @@ working days before today, so Day 03 is always "today".
 ## Environment
 
 See `.env.example`. Required in production: `DATABASE_URL`, `AUTH_SECRET`, `AUTH_URL`,
-`AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `RESEND_API_KEY`, `EMAIL_FROM`, `BLOB_READ_WRITE_TOKEN`.
+`AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `RESEND_API_KEY`, `EMAIL_FROM`, `BLOB_READ_WRITE_TOKEN`,
+`CRON_SECRET`.
 
 - **Google sign-in** needs an OAuth client in Google Cloud (type "Web application") with the
   redirect URI `<AUTH_URL>/api/auth/callback/google`. Only `ALLOWED_EMAIL_DOMAIN` accounts are
@@ -74,6 +75,11 @@ See `.env.example`. Required in production: `DATABASE_URL`, `AUTH_SECRET`, `AUTH
 - **JW Player** lectures need `NEXT_PUBLIC_JWPLAYER_LIBRARY`. YouTube lectures work without it.
 - **Support contact**: `NEXT_PUBLIC_SUPPORT_EMAIL` appears on the login and no-access screens;
   links are hidden when it's blank.
+- **Scheduled jobs**: `vercel.json` has Vercel Cron call `/api/cron` once a day at 04:00 UTC
+  (9:30 AM IST; on the Hobby plan Vercel may start it any time in that hour). Vercel sends
+  `CRON_SECRET` with the call; without it the endpoint refuses to run. Admins can also press
+  Run now in Settings › Integrations. Every send is recorded, so running more often (hourly, on
+  the Pro plan) is safe and makes the 2-hour due-date reminders and quiet-hours releases timelier.
 
 ## Deploying to Vercel
 
@@ -82,7 +88,8 @@ See `.env.example`. Required in production: `DATABASE_URL`, `AUTH_SECRET`, `AUTH
 2. **Files**: Storage → create a **Blob** store with **Private** access, tick **Add a read-write token env var**, leave the prefix empty and connect it. It sets `BLOB_READ_WRITE_TOKEN`.
 3. **Environment variables** (Settings → Environment Variables): `AUTH_SECRET`,
    `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `ALLOWED_EMAIL_DOMAIN`, `RESEND_API_KEY`, `EMAIL_FROM`,
-   `NEXT_PUBLIC_SUPPORT_EMAIL`, and `AUTH_URL` (your production URL, Production scope only).
+   `NEXT_PUBLIC_SUPPORT_EMAIL`, `CRON_SECRET` (any long random string), and `AUTH_URL` (your
+   production URL, Production scope only).
 4. **Build command**: `npm run db:migrate && npm run build`, so migrations apply on each deploy.
 5. **First admin**: from a laptop with the production `DATABASE_URL` in `.env`, run
    `npm run user:add -- --email you@novatr.com --first You --role admin`.
@@ -162,8 +169,9 @@ Other rules implemented from the PRD:
   a JW Player API sync, checking video links against YouTube, and the ratings, department-head
   and leaderboard privacy switches (none of those features exist). Service keys are set in the
   hosting environment; Integrations shows which are set.
-- **Reports**: exports are PDF (the page printed from the browser), Excel or CSV, downloaded on
-  demand. The design's "Send every month" schedule isn't built (see scheduled reminders). There's
+- **Reports**: exports are PDF (the page printed from the browser), Excel or CSV. "Send every
+  month" emails Excel or CSV only, since PDFs are printed in the browser, and only to addresses at
+  the organisation's own email domain (the domain of its admins). There's
   no completion target setting, so department completion is compared with where trainees should
   be by now. Reports work out every trainee's score when the page loads, which is fine for
   hundreds of trainees but will want caching beyond a few thousand.
@@ -172,9 +180,11 @@ Other rules implemented from the PRD:
   yet, and "Copy programs from another department" from the design isn't built.
 - **Role permissions are fixed**: each role page lists what that role can do, but the
   permissions can't be edited. The `role_permissions` table is not used yet.
-- **Scheduled reminders**: nothing runs on a schedule, so there are no "new day unlocked",
-  "due soon" or weekly summary notifications, and no quiet hours. Due dates and newly opened
-  days show on the trainee dashboard and in Training Studio.
+- **Scheduled reminders** run once a day by default (see Environment), so "due in 2 hours"
+  reminders only go out if the job runs more often, and "due within a day" reminders reach an item
+  at the first run inside its last 24 hours. Emails held for quiet hours go out at the next run, or
+  sooner when the app sends any other notification. Trainers' "trainee below pass mark" alert
+  from the PRD isn't built.
 - **Ratings**: there is no ratings table, so the Figma "ratings" cards on trainer reports and
   the trainee profile are not built.
 - **Progress history** isn't stored, so dashboards show "on pace / N points under expected"

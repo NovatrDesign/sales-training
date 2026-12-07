@@ -32,3 +32,11 @@ describe("formatting", () => {
     expect(formatRelative(new Date("2027-01-01T08:00:00Z"), now)).toBe("Fri 01 Jan");
   });
 });
+
+describe("previousMonth", () => {
+  it("steps back a month, across a year", async () => {
+    const { previousMonth } = await import("./time");
+    expect(previousMonth("2027-01-01")).toBe("2026-12");
+    expect(previousMonth("2026-12-01")).toBe("2026-11");
+  });
+});

@@ -14,7 +14,7 @@ export const AUDIT_KINDS = {
   queries: { label: "Queries", tone: "warning", prefixes: ["query."] },
   training: { label: "Training", tone: "success", prefixes: ["batch.", "attendance.", "retraining.", "enrolment."] },
   signins: { label: "Sign-ins", tone: "neutral", prefixes: ["auth."] },
-  system: { label: "Settings and data", tone: "error", prefixes: ["settings.", "data."] },
+  system: { label: "Settings and data", tone: "error", prefixes: ["settings.", "data.", "report_schedule.", "jobs."] },
 } as const satisfies Record<string, { label: string; tone: Tone; prefixes: readonly string[] }>;
 export type AuditKind = keyof typeof AUDIT_KINDS;
 export const asKind = (k: string | undefined): AuditKind | null => (k && k in AUDIT_KINDS ? (k as AuditKind) : null);
@@ -175,6 +175,14 @@ function detail(e: Ev, n: Lookup): string {
       const en = n.get(e.targetId);
       return `${en?.name ?? target}${en?.dept ? ` · ${en.dept}` : ""}${e.action === "enrolment.update" && a.status ? ` now ${String(a.status).replace(/_/g, " ")}` : ""}`;
     }
+    case "report_schedule.create":
+      return `${a.label} to ${arr(a.recipients).join(", ")}`;
+    case "report_schedule.stop":
+      return String(b.label ?? "A monthly report");
+    case "jobs.run":
+      return Object.values(a).some((v) => typeof v === "number" && v > 0)
+        ? `${Object.values(a).reduce((x: number, v) => x + (typeof v === "number" ? v : 0), 0)} sent`
+        : "Nothing was due";
     case "settings.update":
       return Object.keys(a)
         .map((k) => `${SETTING_LABEL[k] ?? k} ${settingValue(k, b[k])} → ${settingValue(k, a[k])}`)

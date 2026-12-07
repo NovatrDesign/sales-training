@@ -126,7 +126,7 @@ export async function saveAssignment(activityId: string, input: z.input<typeof a
         title: `New submission: ${a.title}`,
         body: `${user.firstName} ${user.lastName}`.trim(),
         href: `/train/reviews`,
-      });
+      }, { inApp: true, email: false }); // the email is the 9:00 AM digest
     }
     refresh(a.id);
     return { ok: true };
@@ -214,7 +214,7 @@ export async function submitAttempt(attemptId: string, answers: Record<string, n
       .where(eq(s.assessmentAttempts.id, attempt.id));
     if (!needsReview) await settleRetraining(enrolment.id);
     if (needsReview) {
-      await notifyBatchTrainers(enrolment.batchId, { event: "submission_waiting", title: `Short answers to mark: ${activity.title}`, body: `${user.firstName} ${user.lastName}`.trim(), href: "/train/reviews" });
+      await notifyBatchTrainers(enrolment.batchId, { event: "submission_waiting", title: `Short answers to mark: ${activity.title}`, body: `${user.firstName} ${user.lastName}`.trim(), href: "/train/reviews" }, { inApp: true, email: false });
     }
     refresh(activity.id);
     return { ok: true };

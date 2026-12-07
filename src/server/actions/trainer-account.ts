@@ -79,12 +79,13 @@ export async function updateTrainerSettings(input: TrainerSettingsInput): Promis
     const d = settingsInput.parse(input);
     const known = new Set<string>(TRAINER_EVENTS.map((e) => e.event));
     const prefs = d.prefs.filter((p) => known.has(p.event));
+    const emailOnly = new Set<string>(TRAINER_EVENTS.filter((e) => "emailOnly" in e).map((e) => e.event));
     await db.transaction(async (tx) => {
       for (const p of prefs) {
         await tx
           .insert(s.notificationPreferences)
-          .values({ userId: user.id, event: p.event, inApp: p.inApp, email: p.email })
-          .onConflictDoUpdate({ target: [s.notificationPreferences.userId, s.notificationPreferences.event], set: { inApp: p.inApp, email: p.email } });
+          .values({ userId: user.id, event: p.event, inApp: emailOnly.has(p.event) ? false : p.inApp, email: p.email })
+          .onConflictDoUpdate({ target: [s.notificationPreferences.userId, s.notificationPreferences.event], set: { inApp: emailOnly.has(p.event) ? false : p.inApp, email: p.email } });
       }
       await tx.update(s.users).set({ defaultPassMark: d.defaultPassMark, updatedAt: new Date() }).where(eq(s.users.id, user.id));
     });

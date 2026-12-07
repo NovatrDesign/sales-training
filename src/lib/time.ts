@@ -23,17 +23,17 @@ export function istYmd(d: Date): string {
   return istFields(d).toISOString().slice(0, 10);
 }
 
-function addDaysYmd(ymd: string, n: number): string {
+export function addDaysYmd(ymd: string, n: number): string {
   const [y, m, d] = ymd.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d) + n * DAY_MS).toISOString().slice(0, 10);
 }
 
-function weekday(ymd: string): number {
+export function weekday(ymd: string): number {
   const [y, m, d] = ymd.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
 }
 
-const isWorkingDay = (ymd: string) => weekday(ymd) !== 0 && weekday(ymd) !== 6;
+export const isWorkingDay = (ymd: string) => weekday(ymd) !== 0 && weekday(ymd) !== 6;
 
 /** The n-th working day (0-based) on or after `startYmd`. Mon–Fri are working days. */
 export function nthWorkingDay(startYmd: string, n: number): string {
@@ -124,4 +124,10 @@ export function formatClock(seconds: number): string {
 export function istNowParts(now = new Date()) {
   const f = istFields(now);
   return { year: f.getUTCFullYear(), month0: f.getUTCMonth(), date: f.getUTCDate(), hour: f.getUTCHours() };
+}
+
+/** The month before `ymd` as "YYYY-MM" (monthly reports cover last month). */
+export function previousMonth(ymd: string) {
+  const [y, m] = ymd.split("-").map(Number) as [number, number];
+  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
 }

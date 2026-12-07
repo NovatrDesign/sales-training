@@ -13,7 +13,8 @@ export default async function Page() {
   const saved = await db.query.notificationPreferences.findMany({ where: eq(s.notificationPreferences.userId, user.id) });
   const prefs = TRAINER_EVENTS.map((e) => {
     const p = saved.find((x) => x.event === e.event);
-    return { event: e.event, label: e.label, body: e.body, inApp: p?.inApp ?? true, email: p?.email ?? e.emailDefault };
+    const emailOnly = "emailOnly" in e;
+    return { event: e.event, label: e.label, body: e.body, emailOnly, inApp: emailOnly ? false : (p?.inApp ?? true), email: p?.email ?? e.emailDefault };
   });
   const h = user.replyWithinHours;
   const reply = !user.takingQueries ? "You're not taking new queries right now" : `Trainees see “usually replies within ${h >= 24 ? `${Math.round(h / 24)} working day${h >= 48 ? "s" : ""}` : `${h} working hours`}”`;
