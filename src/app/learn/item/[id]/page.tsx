@@ -143,6 +143,7 @@ export default async function ItemPage({ params }: Params) {
         </div>
 
         <aside className="flex flex-col gap-6">
+          {a.type === "assignment" && item.status !== "locked" && <HowReviewed item={item} state={state} />}
           <section className="rounded-xl border border-subtle bg-surface p-5 lg:p-6" aria-labelledby="next-title">
             <h2 id="next-title" className="flex items-center gap-2.5 text-title-sm font-bold text-primary">
               <span className="h-[18px] w-[3px] rounded-full bg-brand-600" aria-hidden />
@@ -488,5 +489,48 @@ async function LectureStatus({ item, state, userId }: { item: ItemState; state: 
         )}
       </div>
     </div>
+  );
+}
+
+/** "How it is reviewed" (Figma 1244:5203), from the assignment's own settings. */
+async function HowReviewed({ item, state }: { item: ItemState; state: ProgramState }) {
+  const a = item.activity;
+  const maxPoints = a.config.maxPoints ?? 10;
+  const passPoints = Math.ceil((maxPoints * ASSIGNMENT_PASS_PERCENT) / 100);
+  const sub = item.submission;
+  let reviewer: string;
+  if (sub?.reviewerId) {
+    const u = await db.query.users.findFirst({ where: eq(s.users.id, sub.reviewerId) });
+    reviewer = u ? fullName(u) : "Your trainer";
+  } else {
+    const rows = await db
+      .select({ firstName: s.users.firstName, lastName: s.users.lastName, primary: s.batchTrainers.isPrimary })
+      .from(s.batchTrainers)
+      .innerJoin(s.users, eq(s.users.id, s.batchTrainers.userId))
+      .where(eq(s.batchTrainers.batchId, state.enrolment.batchId))
+      .orderBy(desc(s.batchTrainers.isPrimary));
+    reviewer = rows.length ? rows.map((u) => fullName(u)).join(", ") : "Your batch's trainer";
+  }
+  const rows: [string, string][] = [
+    ["Pass mark", `${passPoints} of ${maxPoints} points`],
+    ["Reviewer", reviewer],
+    ["Resubmit", a.config.allowResubmission ? "One more try; the higher score counts" : "One submission"],
+    ["Result", "Score and comment show on this page; the score counts towards your Performance average"],
+  ];
+  return (
+    <section className="rounded-xl border border-subtle bg-surface p-5 lg:p-6" aria-labelledby="review-title">
+      <h2 id="review-title" className="flex items-center gap-2.5 text-title-sm font-bold text-primary">
+        <span className="h-[18px] w-[3px] rounded-full bg-brand-600" aria-hidden />
+        How it is reviewed
+      </h2>
+      <dl className="mt-3 grid grid-cols-[96px_minmax(0,1fr)] gap-x-4 gap-y-2.5 text-body">
+        {rows.map(([k, v]) => (
+          <div key={k} className="contents">
+            <dt className="text-tertiary">{k}</dt>
+            <dd className="font-medium text-primary">{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }
