@@ -15,6 +15,8 @@ export const metadata: Metadata = { title: "Review submission" };
 
 const isUuid = (v: string) => /^[0-9a-f-]{36}$/i.test(v);
 const size = (b: number) => (b >= 1_000_000 ? `${(b / 1_000_000).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1000))} KB`);
+/** "Priya R." */
+const shortName = (name: string) => name.split(" ").map((p, i) => (i ? `${p[0]}.` : p)).join(" ");
 const crumbs = [{ label: "Review queue", href: "/train/reviews" }];
 
 export default async function ReviewPage({ params }: { params: Promise<{ id: string }> }) {
@@ -119,7 +121,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
     if (done) {
       return (
         <>
-          <PageHeader title={activity.title} subtitle={subtitle} breadcrumb={crumbs} />
+          <PageHeader title={activity.title} subtitle={subtitle} breadcrumb={crumbs} current={shortName(name)} />
           <PermissionNotice user={user} permission="reviews.score" />
           <Card>
             <EmptyState
@@ -144,6 +146,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
         title={activity.title}
         subtitle={subtitle}
         breadcrumb={crumbs}
+        current={shortName(name)}
         traineeFirstName={trainee.firstName}
         rubric={rubric.map((r) => ({ id: r.id, label: r.label, maxPoints: r.maxPoints }))}
         maxPoints={maxPoints}
@@ -168,6 +171,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
         title={`${att.activity.title} · short answers`}
         subtitle={`${name} · ${att.batch.name}${att.attempt.submittedAt ? ` · submitted ${formatDateTime(att.attempt.submittedAt)}` : ""}`}
         breadcrumb={crumbs}
+        current={shortName(name)}
       />
       <PermissionNotice user={user} permission="reviews.score" />
       <div className="grid gap-[26px] lg:grid-cols-[minmax(0,1fr)_320px]">

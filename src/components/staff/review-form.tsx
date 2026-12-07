@@ -43,6 +43,7 @@ export function AssignmentReview({
   title,
   subtitle,
   breadcrumb,
+  current,
   traineeFirstName,
   rubric,
   maxPoints,
@@ -54,6 +55,8 @@ export function AssignmentReview({
   title: string;
   subtitle: string;
   breadcrumb: { label: string; href: string }[];
+  /** Last breadcrumb: the trainee's name. */
+  current?: string;
   traineeFirstName: string;
   rubric: { id: string; label: string; maxPoints: number }[];
   maxPoints: number;
@@ -95,6 +98,7 @@ export function AssignmentReview({
         title={title}
         subtitle={subtitle}
         breadcrumb={breadcrumb}
+        current={current}
         actions={
           <>
             {skipHref && (
