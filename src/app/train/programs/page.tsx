@@ -65,6 +65,9 @@ export default async function ProgramsPage() {
                   <LinkButton href={`/train/programs/${c.program.id}`} variant="secondary">
                     Edit
                   </LinkButton>
+                  <LinkButton href={`/train/programs/${c.program.id}/preview`} variant="secondary">
+                    Preview
+                  </LinkButton>
                 </div>
               </li>
             );
