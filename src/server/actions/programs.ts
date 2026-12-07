@@ -72,12 +72,13 @@ export async function addDay(programId: string, dayTitle: string): Promise<Resul
   });
 }
 
-export async function renameDay(programId: string, dayId: string, dayTitle: string): Promise<Result> {
+export async function renameDay(programId: string, dayId: string, dayTitle: string, description?: string): Promise<Result> {
   return run(async () => {
     const user = await access(programId);
     const t = title.parse(dayTitle);
+    const desc = description === undefined ? undefined : z.string().trim().max(400, "Keep the description under 400 characters.").parse(description) || null;
     const { day } = await draftDay(programId, user.id, uuid.parse(dayId));
-    await db.update(s.days).set({ title: t }).where(eq(s.days.id, day.id));
+    await db.update(s.days).set({ title: t, ...(desc === undefined ? {} : { description: desc }) }).where(eq(s.days.id, day.id));
     return done(programId);
   });
 }

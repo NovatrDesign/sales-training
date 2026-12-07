@@ -165,7 +165,7 @@ export default async function CurriculumPage({ params, searchParams }: { params:
                           {dd(d.order)} · <span className="text-primary">{d.title}</span>
                         </span>
                       ) : (
-                        <DayTitle programId={id} dayId={d.id} label={dd(d.order)} title={d.title} empty={!d.items.length} unit={unit} />
+                        <DayTitle programId={id} dayId={d.id} label={dd(d.order)} title={d.title} description={d.description} empty={!d.items.length} unit={unit} />
                       )}
                       {d.weekNumber && <Badge tone="neutral">Week {d.weekNumber}</Badge>}
                       {!locked && (

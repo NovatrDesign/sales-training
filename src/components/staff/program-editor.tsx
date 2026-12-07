@@ -4,7 +4,7 @@ import { AlertTriangle, ArrowDown, ArrowUp, Check, Pencil, Plus, Send, Trash2, U
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/form";
+import { Input, Textarea } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
@@ -53,45 +53,61 @@ export function ItemActions({ programId, activityId, title, first, last }: { pro
   );
 }
 
-export function DayTitle({ programId, dayId, label, title, empty, unit }: { programId: string; dayId: string; label: string; title: string; empty: boolean; unit: string }) {
+export function DayTitle({ programId, dayId, label, title, description, empty, unit }: { programId: string; dayId: string; label: string; title: string; description: string | null; empty: boolean; unit: string }) {
   const { pending, go } = useAction();
   const [editing, setEditing] = useState(false);
   // a placeholder title ("Untitled module") opens empty, ready for the real name
   const untitled = /^untitled\b/i.test(title.trim());
   const [value, setValue] = useState(untitled ? "" : title);
+  const [about, setAbout] = useState(description ?? "");
   if (editing) {
     return (
       <form
-        className="flex items-center gap-2"
+        className="flex w-full max-w-2xl flex-col gap-2"
         onSubmit={(e) => {
           e.preventDefault();
-          go(() => renameDay(programId, dayId, value), undefined, () => setEditing(false));
+          go(() => renameDay(programId, dayId, value, about), undefined, () => setEditing(false));
         }}
       >
-        <span className="text-body font-semibold text-brand-600">{label} ·</span>
-        <Input value={value} onChange={(e) => setValue(e.target.value)} className="h-8 w-72" aria-label={`${label} title`} placeholder={`${unit} title, e.g. Objection handling`} autoFocus maxLength={120} />
-        <Button type="submit" size="sm" loading={pending}>
-          Save
-        </Button>
-        <Button type="button" size="sm" variant="tertiary" onClick={() => (setEditing(false), setValue(untitled ? "" : title))}>
-          Cancel
-        </Button>
+        <span className="flex items-center gap-2">
+          <span className="shrink-0 text-body font-semibold text-brand-600">{label} ·</span>
+          <Input value={value} onChange={(e) => setValue(e.target.value)} className="h-8 flex-1" aria-label={`${label} title`} placeholder={`${unit} title, e.g. Objection handling`} autoFocus maxLength={120} />
+        </span>
+        <Textarea
+          value={about}
+          onChange={(e) => setAbout(e.target.value)}
+          rows={2}
+          maxLength={400}
+          aria-label={`${label} description`}
+          placeholder={`Optional: what trainees learn in this ${unit.toLowerCase()}. Shown at the top of it in the Training Studio.`}
+        />
+        <span className="flex gap-2">
+          <Button type="submit" size="sm" loading={pending}>
+            Save
+          </Button>
+          <Button type="button" size="sm" variant="tertiary" onClick={() => (setEditing(false), setValue(untitled ? "" : title), setAbout(description ?? ""))}>
+            Cancel
+          </Button>
+        </span>
       </form>
     );
   }
   return (
-    <span className="flex items-center gap-1.5">
-      <span className="text-body font-semibold text-brand-600">
-        {label} · {untitled ? <span className="font-normal italic text-tertiary">{untitledUnit(unit)}</span> : title}
-      </span>
-      <button type="button" className={iconBtn} onClick={() => setEditing(true)} aria-label={`Rename ${label}`} title={`Rename this ${unit.toLowerCase()}`}>
-        <Pencil className="size-3.5" aria-hidden />
-      </button>
-      {empty && (
-        <button type="button" className={cn(iconBtn, "hover:text-error")} disabled={pending} onClick={() => go(() => deleteDay(programId, dayId), `${label} deleted.`)} aria-label={`Delete ${label}`}>
-          <Trash2 className="size-3.5" aria-hidden />
+    <span className="flex min-w-0 flex-col">
+      <span className="flex items-center gap-1.5">
+        <span className="text-body font-semibold text-brand-600">
+          {label} · {untitled ? <span className="font-normal italic text-tertiary">{untitledUnit(unit)}</span> : title}
+        </span>
+        <button type="button" className={iconBtn} onClick={() => setEditing(true)} aria-label={`Rename ${label}`} title={`Edit this ${unit.toLowerCase()}'s title and description`}>
+          <Pencil className="size-3.5" aria-hidden />
         </button>
-      )}
+        {empty && (
+          <button type="button" className={cn(iconBtn, "hover:text-error")} disabled={pending} onClick={() => go(() => deleteDay(programId, dayId), `${label} deleted.`)} aria-label={`Delete ${label}`}>
+            <Trash2 className="size-3.5" aria-hidden />
+          </button>
+        )}
+      </span>
+      {description && <span className="mt-0.5 line-clamp-2 text-caption font-normal text-tertiary">{description}</span>}
     </span>
   );
 }

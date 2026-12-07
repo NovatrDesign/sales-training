@@ -234,6 +234,17 @@ Other rules implemented from the PRD:
   "+N% since <last month>" once there's history to compare with; a batch that started inside the
   window counts from 0%. Until then they show "on pace / N points under expected". Reports still
   show a past month's trainees with their scores as of today.
+- **Training Studio** follows the Figma "Training Studio" screen: a card per program (click one to
+  switch), the program's weeks and units on the left, and the chosen unit on the right with
+  Previous/Next, its date (for programs that open one per working day), activity count, rough
+  length (video length, session length and quiz time limits) and optional description, then its
+  activities lettered A, B, C. Weeks show only when units have week numbers (set by importing a
+  spreadsheet with a Week column); otherwise the units are listed on their own. Trainers add a
+  unit's description with the pencil next to its title on the curriculum page. "Optional content"
+  appears when a program mixes required and optional items, and lists the optional ones.
+- **No loading screens between pages**: Next.js 15.5 sometimes left the old page on screen when
+  moving between two pages of the same kind (one day to another, one item to another) if a shared
+  loading screen (`loading.tsx`) wrapped them, so the app has none. Pages swap once they're ready.
 - **Whole company batches**: ticking "Whole company" (or "Everyone in <departments>" for a
   department program) when creating a batch adds every active trainee who can take the program.
   The batch then keeps taking new trainees while it runs: people invited, imported, reactivated or

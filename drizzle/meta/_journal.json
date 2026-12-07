@@ -99,6 +99,13 @@
       "when": 1796639176158,
       "tag": "0013_batch_auto_add",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796644475295,
+      "tag": "0014_day_description",
+      "breakpoints": true
     }
   ]
 }

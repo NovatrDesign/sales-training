@@ -199,6 +199,8 @@ export const days = pgTable(
     versionId: uuid("version_id").notNull().references(() => programVersions.id),
     order: integer("order").notNull(),
     title: text("title").notNull(),
+    /** optional short intro shown to trainees above the unit's items */
+    description: text("description"),
     /** optional Week level */
     weekNumber: integer("week_number"),
     weekTitle: text("week_title"),
