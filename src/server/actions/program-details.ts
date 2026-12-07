@@ -12,8 +12,6 @@ import { actionUser } from "@/server/session";
 
 type Result = { ok: true; href: string } | { ok: false; error: string };
 
-const DAYS_PER_WEEK = 5;
-
 const details = z.object({
   name: z.string().trim().min(3, "Give the program a name.").max(80, "Keep the name under 80 characters."),
   description: z.string().trim().max(500, "Keep the description under 500 characters."),
@@ -22,13 +20,16 @@ const details = z.object({
   departmentIds: z.array(z.string().uuid()).max(20).nullable(),
 });
 
-const createInput = details.extend({
-  lengthDays: z.coerce.number().int().min(1, "A program needs at least one day.").max(60, "Keep programs under 60 days."),
+/** New programs aren't asked for a pass mark or length: they start at 70% with one empty day. */
+const NEW_PASS_MARK = 70;
+const createInput = details.omit({ passMark: true }).extend({
   start: z.union([z.literal("blank"), z.string().uuid()]),
 });
+const importInput = details.omit({ passMark: true });
 
 export type ProgramDetailsInput = z.input<typeof details>;
 export type CreateProgramInput = z.input<typeof createInput>;
+export type ImportProgramInput = z.input<typeof importInput>;
 
 async function checkDepartments(ids: string[] | null) {
   if (!ids) return null;
@@ -63,24 +64,17 @@ export async function createProgram(input: CreateProgramInput): Promise<Result> 
     const programId = await db.transaction(async (tx) => {
       const [program] = await tx
         .insert(s.programs)
-        .values({ name: d.name, description: d.description || null, passMark: d.passMark, audienceDepartmentIds: departmentIds, ownerId: user.id, lengthDays: source?.days ?? d.lengthDays, status: "draft" })
+        .values({ name: d.name, description: d.description || null, passMark: NEW_PASS_MARK, audienceDepartmentIds: departmentIds, ownerId: user.id, lengthDays: source?.days ?? 1, status: "draft" })
         .returning({ id: s.programs.id });
       const id = program!.id;
       await tx.insert(s.programTrainers).values({ programId: id, userId: user.id });
       const [version] = await tx.insert(s.programVersions).values({ programId: id, versionNo: 1, status: "draft" }).returning({ id: s.programVersions.id });
       if (source) await copyVersion(tx, source.versionId, version!.id);
       else
-        await tx.insert(s.days).values(
-          Array.from({ length: d.lengthDays }, (_, i) => ({
-            versionId: version!.id,
-            order: i + 1,
-            title: "Untitled day",
-            weekNumber: d.lengthDays > DAYS_PER_WEEK ? Math.floor(i / DAYS_PER_WEEK) + 1 : null,
-          })),
-        );
+        await tx.insert(s.days).values({ versionId: version!.id, order: 1, title: "Untitled day", weekNumber: null });
       return id;
     });
-    await audit({ actorId: user.id, action: "program.create", targetType: "program", targetId: programId, after: { name: d.name, start: d.start, days: source?.days ?? d.lengthDays } });
+    await audit({ actorId: user.id, action: "program.create", targetType: "program", targetId: programId, after: { name: d.name, start: d.start, days: source?.days ?? 1 } });
     revalidatePath("/train/programs");
     return { ok: true, href: `/train/programs/${programId}` };
   } catch (e) {
@@ -127,11 +121,11 @@ const sheetRows = z
  * the rows again and refuses the import if any row has an error. Gaps (no video link, quizzes with
  * no questions, files to upload) are fine here and get caught by the publish checks.
  */
-export async function importProgram(input: ProgramDetailsInput, rows: string[][]): Promise<Result & { days?: number; items?: number }> {
+export async function importProgram(input: ImportProgramInput, rows: string[][]): Promise<Result & { days?: number; items?: number }> {
   try {
     const user = await actionUser("trainer");
     await requirePermission(user, "programs.create");
-    const d = details.parse(input);
+    const d = importInput.parse(input);
     const departmentIds = await checkDepartments(d.departmentIds);
     const plan = parseProgramSheet(sheetRows.parse(rows));
     if (plan.errors.length) {
@@ -141,7 +135,7 @@ export async function importProgram(input: ProgramDetailsInput, rows: string[][]
     const { programId, versionId } = await db.transaction(async (tx) => {
       const [program] = await tx
         .insert(s.programs)
-        .values({ name: d.name, description: d.description || null, passMark: d.passMark, audienceDepartmentIds: departmentIds, ownerId: user.id, lengthDays: plan.days.length, status: "draft" })
+        .values({ name: d.name, description: d.description || null, passMark: NEW_PASS_MARK, audienceDepartmentIds: departmentIds, ownerId: user.id, lengthDays: plan.days.length, status: "draft" })
         .returning({ id: s.programs.id });
       const id = program!.id;
       await tx.insert(s.programTrainers).values({ programId: id, userId: user.id });

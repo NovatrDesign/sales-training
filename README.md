@@ -147,7 +147,10 @@ Other rules implemented from the PRD:
   An admin publishes it or sends it back with notes, and the trainers on the program are told.
   Running batches keep the version they started with.
 - **Invites**: invite links last 7 days and only the newest one works.
-- **Settings** (admin): the default pass mark for new programs, when unanswered queries also
+- **New programs** aren't asked for a pass mark or length: they start at 70% with one empty day.
+  The pass mark can be changed later on the program's Details page; days are added on the
+  curriculum page. Draft or unpublished programs that no batch has used can be deleted.
+- **Settings** (admin): when unanswered queries also
   show in the admin queue, whether password sign-in is on (it can't be turned off until Google
   sign-in is set up), and how long sessions last (from each person's next sign-in). Every change
   is audited. Data and access downloads every table as CSV in a ZIP, without passwords or

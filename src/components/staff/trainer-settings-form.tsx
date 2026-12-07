@@ -5,18 +5,17 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Field, Select, Toggle } from "@/components/ui/form";
+import { Toggle } from "@/components/ui/form";
 import { useToast } from "@/components/ui/toast";
 import { updateTrainerSettings } from "@/server/actions/trainer-account";
 
 type Pref = { event: string; label: string; body: string; emailOnly: boolean; inApp: boolean; email: boolean };
 
 /** Settings (Figma 1244:7705). */
-export function TrainerSettingsForm({ prefs: initialPrefs, defaultPassMark, companyPassMark, reply }: { prefs: Pref[]; defaultPassMark: number | null; companyPassMark: number; reply: string }) {
+export function TrainerSettingsForm({ prefs: initialPrefs, reply }: { prefs: Pref[]; reply: string }) {
   const router = useRouter();
   const { toast } = useToast();
   const [prefs, setPrefs] = useState(initialPrefs);
-  const [pass, setPass] = useState<number | null>(defaultPassMark);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const setPref = (event: string, k: "inApp" | "email", on: boolean) => setPrefs((ps) => ps.map((p) => (p.event === event ? { ...p, [k]: on } : p)));
@@ -24,7 +23,7 @@ export function TrainerSettingsForm({ prefs: initialPrefs, defaultPassMark, comp
   const save = () => {
     setError(null);
     start(async () => {
-      const res = await updateTrainerSettings({ prefs: prefs.map(({ event, inApp, email }) => ({ event, inApp, email })), defaultPassMark: pass });
+      const res = await updateTrainerSettings({ prefs: prefs.map(({ event, inApp, email }) => ({ event, inApp, email })) });
       if (!res.ok) return setError(res.error);
       toast({ tone: "success", message: "Settings saved." });
       router.refresh();
@@ -83,20 +82,8 @@ export function TrainerSettingsForm({ prefs: initialPrefs, defaultPassMark, comp
             </table>
           </div>
         </Card>
-        <Card title="Defaults" titleId="defaults" className="self-start">
+        <Card title="Queries" titleId="query-replies" className="self-start">
           <div className="flex flex-col gap-5">
-            <Field label="Default pass mark" hint="Suggested when you create a program. Each program keeps its own.">
-              {(f) => (
-                <Select {...f} value={pass ?? ""} onChange={(e) => setPass(e.target.value ? Number(e.target.value) : null)}>
-                  <option value="">Company default ({companyPassMark}%)</option>
-                  {[50, 55, 60, 65, 70, 75, 80, 85, 90].map((n) => (
-                    <option key={n} value={n}>
-                      {n}%
-                    </option>
-                  ))}
-                </Select>
-              )}
-            </Field>
             <div>
               <p className="text-body font-medium text-body">Query reply time</p>
               <p className="mt-1 text-body text-secondary">

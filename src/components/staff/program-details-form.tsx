@@ -13,8 +13,6 @@ import { ProgramSteps } from "./program-steps";
 type Option = { id: string; name: string };
 type Source = Option & { days: number; items: number };
 
-const LENGTHS = [1, 2, 3, 4, 5, 10, 15, 20, 25, 30, 35, 40];
-const lengthLabel = (n: number) => (n % 5 === 0 ? `${n / 5} week${n === 5 ? "" : "s"} · ${n} days` : `${n} day${n === 1 ? "" : "s"}`);
 const PASS_MARKS = [50, 55, 60, 65, 70, 75, 80, 85, 90];
 
 function RadioCard({ name, checked, onChange, title, body, className }: { name: string; checked: boolean; onChange: () => void; title: string; body?: string; className?: string }) {
@@ -35,7 +33,6 @@ export function ProgramDetailsForm({
   departments,
   sources = [],
   initial,
-  defaultPassMark,
 }: {
   mode: { kind: "create" } | { kind: "edit"; programId: string };
   /** departments offered under "Who is it for" */
@@ -43,16 +40,13 @@ export function ProgramDetailsForm({
   /** published programs that can be copied */
   sources?: Source[];
   initial?: { name: string; description: string; passMark: number; departmentIds: string[] | null };
-  /** the trainer's preferred pass mark for new programs */
-  defaultPassMark?: number | null;
 }) {
   const router = useRouter();
   const { toast } = useToast();
   const [pending, start] = useTransition();
   const [name, setName] = useState(initial?.name ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
-  const [lengthDays, setLengthDays] = useState(10);
-  const [passMark, setPassMark] = useState(initial?.passMark ?? defaultPassMark ?? 70);
+  const [passMark, setPassMark] = useState(initial?.passMark ?? 70);
   const firstDept = initial ? (initial.departmentIds?.[0] ?? "all") : (departments[0]?.id ?? "all");
   const [audience, setAudience] = useState<string>(firstDept);
   const [startFrom, setStartFrom] = useState<"blank" | "copy">("blank");
@@ -72,8 +66,8 @@ export function ProgramDetailsForm({
     start(async () => {
       // an admin can add more departments; keep them unless the trainer picks a different audience
       const extra = audience === firstDept && initial?.departmentIds && initial.departmentIds.length > 1;
-      const base = { name, description, passMark, departmentIds: audience === "all" ? null : extra ? initial!.departmentIds : [audience] };
-      const res = creating ? await createProgram({ ...base, lengthDays, start: copying ? copyId : "blank" }) : await updateProgramDetails(mode.programId, base);
+      const base = { name, description, departmentIds: audience === "all" ? null : extra ? initial!.departmentIds : [audience] };
+      const res = creating ? await createProgram({ ...base, start: copying ? copyId : "blank" }) : await updateProgramDetails(mode.programId, { ...base, passMark });
       if (!res.ok) return setError(res.error);
       toast({ tone: "success", message: creating ? (next ? "Program created. Now name the days and add content." : "Saved as a draft.") : "Details saved." });
       router.push(creating && !next ? "/train/programs" : res.href);
@@ -149,23 +143,10 @@ export function ProgramDetailsForm({
               <Field label="Short description" hint="Trainees see this on their dashboard.">
                 {(f) => <Textarea {...f} rows={3} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What trainees will be able to do by the end." maxLength={500} />}
               </Field>
-              <div className={cn("grid gap-4", creating && "sm:grid-cols-2")}>
-                {creating && (
-                  <Field label="Length" hint={copying ? "Copies keep the days of the program they come from." : "Working days. You can add or remove days later."}>
-                    {(f) => (
-                      <Select {...f} value={copying ? (copySource?.days ?? 0) : lengthDays} onChange={(e) => setLengthDays(Number(e.target.value))} disabled={copying}>
-                        {(copying ? [copySource?.days ?? 0] : LENGTHS).map((n) => (
-                          <option key={n} value={n}>
-                            {lengthLabel(n)}
-                          </option>
-                        ))}
-                      </Select>
-                    )}
-                  </Field>
-                )}
-                <Field label="Pass mark" hint="The average quiz and assignment score a trainee needs.">
+              {!creating && (
+                <Field label="Pass mark" hint="The average quiz and assignment score a trainee needs. New programs start at 70%.">
                   {(f) => (
-                    <Select {...f} value={passMark} onChange={(e) => setPassMark(Number(e.target.value))}>
+                    <Select {...f} value={passMark} onChange={(e) => setPassMark(Number(e.target.value))} className="sm:max-w-[240px]">
                       {[...new Set([...PASS_MARKS, passMark])].sort((a, b) => a - b).map((n) => (
                         <option key={n} value={n}>
                           {n}%
@@ -174,7 +155,7 @@ export function ProgramDetailsForm({
                     </Select>
                   )}
                 </Field>
-              </div>
+              )}
             </div>
           </Card>
 

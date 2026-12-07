@@ -30,13 +30,11 @@ function useSave() {
   return { pending, error, save };
 }
 
-const PASS_MARKS = [40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100];
-
 /** Settings (Figma 1244:10147): sign-in and learning rules, saved together. */
 export function SettingsForm({ initial, google, domain }: { initial: OrgSettings; google: boolean; domain: string }) {
   const { pending, error, save } = useSave();
-  const [v, setV] = useState({ defaultPassMark: initial.defaultPassMark, escalateAfterHours: initial.escalateAfterHours, passwordSignIn: initial.passwordSignIn });
-  const dirty = v.defaultPassMark !== initial.defaultPassMark || v.escalateAfterHours !== initial.escalateAfterHours || v.passwordSignIn !== initial.passwordSignIn;
+  const [v, setV] = useState({ escalateAfterHours: initial.escalateAfterHours, passwordSignIn: initial.passwordSignIn });
+  const dirty = v.escalateAfterHours !== initial.escalateAfterHours || v.passwordSignIn !== initial.passwordSignIn;
   const set = <K extends keyof typeof v>(k: K, val: (typeof v)[K]) => setV((x) => ({ ...x, [k]: val }));
 
   return (
@@ -89,18 +87,6 @@ export function SettingsForm({ initial, google, domain }: { initial: OrgSettings
         </Card>
         <Card title="Learning rules" titleId="learning">
           <SettingList>
-            <SettingRow title="Default pass mark" body="For new programs when the trainer hasn’t set their own default. Each program keeps its own.">
-              <label>
-                <span className="sr-only">Default pass mark</span>
-                <Select value={v.defaultPassMark} onChange={(e) => set("defaultPassMark", Number(e.target.value))} className="w-[104px]">
-                  {PASS_MARKS.map((n) => (
-                    <option key={n} value={n}>
-                      {n}%
-                    </option>
-                  ))}
-                </Select>
-              </label>
-            </SettingRow>
             <SettingRow title="Query escalation" body="Unanswered queries also show in the admin queue after this long.">
               <label>
                 <span className="sr-only">Query escalation</span>

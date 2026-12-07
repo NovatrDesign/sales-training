@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { eq } from "drizzle-orm";
 import { TrainerSettingsForm } from "@/components/staff/trainer-settings-form";
 import { db, schema as s } from "@/db";
-import { getOrgSettings } from "@/server/org-settings";
 import { requireUser } from "@/server/session";
 import { TRAINER_EVENTS } from "@/server/trainer-events";
 
@@ -18,5 +17,5 @@ export default async function Page() {
   });
   const h = user.replyWithinHours;
   const reply = !user.takingQueries ? "You're not taking new queries right now" : `Trainees see “usually replies within ${h >= 24 ? `${Math.round(h / 24)} working day${h >= 48 ? "s" : ""}` : `${h} working hours`}”`;
-  return <TrainerSettingsForm prefs={prefs} defaultPassMark={user.defaultPassMark} companyPassMark={(await getOrgSettings()).defaultPassMark} reply={reply} />;
+  return <TrainerSettingsForm prefs={prefs} reply={reply} />;
 }

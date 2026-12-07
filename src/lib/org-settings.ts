@@ -7,8 +7,6 @@ export const ESCALATE_OPTIONS = [24, 48, 72, 0] as const; // hours; 0 = never
 export const SESSION_OPTIONS = [1, 7, 14, 30] as const; // days; Auth.js cookies last 30 days at most
 
 export type OrgSettings = {
-  /** used for a new program when its trainer hasn't set their own default */
-  defaultPassMark: number;
   /** unanswered queries also show in the admin queue after this many hours (0 = never) */
   escalateAfterHours: (typeof ESCALATE_OPTIONS)[number];
   /** work email and password sign-in; Google sign-in is always on when configured */
@@ -17,7 +15,7 @@ export type OrgSettings = {
   sessionDays: (typeof SESSION_OPTIONS)[number];
 };
 
-export const ORG_DEFAULTS: OrgSettings = { defaultPassMark: 70, escalateAfterHours: 48, passwordSignIn: true, sessionDays: 30 };
+export const ORG_DEFAULTS: OrgSettings = { escalateAfterHours: 48, passwordSignIn: true, sessionDays: 30 };
 
 export const escalateLabel = (h: number) => (h ? `${h} hours` : "Never");
 export const sessionLabel = (d: number) => (d === 1 ? "1 day" : `${d} days`);

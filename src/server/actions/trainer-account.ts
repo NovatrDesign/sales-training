@@ -68,11 +68,10 @@ export async function updateTrainerProfile(input: TrainerProfileInput): Promise<
 
 const settingsInput = z.object({
   prefs: z.array(z.object({ event: z.string(), inApp: z.boolean(), email: z.boolean() })).max(20),
-  defaultPassMark: z.number().int().min(40).max(100).nullable(),
 });
 export type TrainerSettingsInput = z.input<typeof settingsInput>;
 
-/** Settings (Figma 1244:7705): notification choices per event and the default pass mark. */
+/** Settings (Figma 1244:7705): notification choices per event. */
 export async function updateTrainerSettings(input: TrainerSettingsInput): Promise<Result> {
   try {
     const user = await actionUser("trainer");
@@ -87,7 +86,6 @@ export async function updateTrainerSettings(input: TrainerSettingsInput): Promis
           .values({ userId: user.id, event: p.event, inApp: emailOnly.has(p.event) ? false : p.inApp, email: p.email })
           .onConflictDoUpdate({ target: [s.notificationPreferences.userId, s.notificationPreferences.event], set: { inApp: emailOnly.has(p.event) ? false : p.inApp, email: p.email } });
       }
-      await tx.update(s.users).set({ defaultPassMark: d.defaultPassMark, updatedAt: new Date() }).where(eq(s.users.id, user.id));
     });
     revalidatePath("/train/settings");
     return { ok: true };

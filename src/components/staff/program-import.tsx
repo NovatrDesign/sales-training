@@ -25,7 +25,7 @@ function label(a: SheetItem) {
 }
 
 /** "New program › Import from a sheet (.xlsx)" (Figma 1268:3015 › Start from). */
-export function ProgramImport({ departments, defaultPassMark }: { departments: Option[]; defaultPassMark?: number | null }) {
+export function ProgramImport({ departments }: { departments: Option[] }) {
   const router = useRouter();
   const { toast } = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -35,7 +35,6 @@ export function ProgramImport({ departments, defaultPassMark }: { departments: O
   const [rows, setRows] = useState<string[][] | null>(null);
   const [plan, setPlan] = useState<SheetPlan | null>(null);
   const [name, setName] = useState("");
-  const [passMark, setPassMark] = useState(defaultPassMark ?? 70);
   const [audience, setAudience] = useState(departments[0]?.id ?? "all");
   const [error, setError] = useState<string | null>(null);
   const [drag, setDrag] = useState(false);
@@ -65,7 +64,7 @@ export function ProgramImport({ departments, defaultPassMark }: { departments: O
     if (!rows || !plan) return;
     setError(null);
     start(async () => {
-      const res = await importProgram({ name, description: "", passMark, departmentIds: audience === "all" ? null : [audience] }, rows);
+      const res = await importProgram({ name, description: "", departmentIds: audience === "all" ? null : [audience] }, rows);
       if (!res.ok) return setError(res.error);
       toast({ tone: "success", message: `Imported ${res.days} day${res.days === 1 ? "" : "s"} and ${res.items} activit${res.items === 1 ? "y" : "ies"}.` });
       router.push(res.href);
@@ -227,17 +226,6 @@ export function ProgramImport({ departments, defaultPassMark }: { departments: O
           <Card title="Program details" titleId="details">
             <div className="flex flex-col gap-4">
               <Field label="Program name">{(f) => <Input {...f} value={name} onChange={(e) => setName(e.target.value)} placeholder="CRM Basics" maxLength={80} required />}</Field>
-              <Field label="Pass mark">
-                {(f) => (
-                  <Select {...f} value={passMark} onChange={(e) => setPassMark(Number(e.target.value))}>
-                    {[50, 55, 60, 65, 70, 75, 80, 85, 90].map((n) => (
-                      <option key={n} value={n}>
-                        {n}%
-                      </option>
-                    ))}
-                  </Select>
-                )}
-              </Field>
               <Field label="Who is it for">
                 {(f) => (
                   <Select {...f} value={audience} onChange={(e) => setAudience(e.target.value)}>

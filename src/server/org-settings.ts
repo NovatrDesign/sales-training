@@ -7,7 +7,6 @@ import { ESCALATE_OPTIONS, ORG_DEFAULTS, SESSION_OPTIONS, type OrgSettings } fro
 const oneOf = <T extends readonly number[]>(xs: T) => z.number().refine((n): n is T[number] => xs.includes(n));
 
 export const orgSettingsSchema = z.object({
-  defaultPassMark: z.number().int().min(40).max(100),
   escalateAfterHours: oneOf(ESCALATE_OPTIONS),
   passwordSignIn: z.boolean(),
   sessionDays: oneOf(SESSION_OPTIONS),
