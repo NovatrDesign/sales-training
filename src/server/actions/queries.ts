@@ -195,6 +195,29 @@ export async function replyToQuery(input: z.input<typeof replyInput>): Promise<{
   }
 }
 
+/**
+ * "Mark answered" without a written reply, e.g. when it was answered in person or in a session.
+ * The trainee is told and can still ask a follow-up, which reopens it.
+ */
+export async function markQueryAnswered(queryId: string): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const { user, q, traineeId } = await trainerQuery(queryId);
+    if (q.status !== "open" && q.status !== "reassigned") return { ok: false, error: "This query is already closed." };
+    await db
+      .update(s.queries)
+      .set({ status: "answered", answeredAt: q.answeredAt ?? new Date(), ownerId: q.ownerId ?? user.id, updatedAt: new Date() })
+      .where(eq(s.queries.id, q.id));
+    await audit({ actorId: user.id, action: "query.mark_answered", targetType: "query", targetId: q.id, before: { status: q.status }, after: { status: "answered" } });
+    await notifyUsers([traineeId], { event: "query_answered", title: `${fullName(user)} marked your query answered`, body: `${q.title}. Ask a follow-up if you still need help.`, href: `/learn/queries/${q.id}` });
+    revalidatePath("/train", "layout");
+    revalidatePath("/admin", "layout");
+    revalidatePath("/learn/queries", "layout");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
 const reassignInput = z.object({
   queryId: z.string().uuid(),
   toUserId: z.string().uuid(),

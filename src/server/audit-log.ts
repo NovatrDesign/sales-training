@@ -167,6 +167,8 @@ function detail(e: Ev, n: Lookup): string {
       return `${b.name} from ${n.name(b.departmentId)}`;
     case "query.reassign":
       return `${target} moved from ${n.name(b.ownerId, "the admin queue")} to ${n.name(a.ownerId)}`;
+    case "query.mark_answered":
+      return `${target} marked answered without a written reply`;
     case "query.routed_to_admins":
       return `${target} sent to the admin queue`;
     case "batch.create":

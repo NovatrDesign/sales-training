@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { Link2, Paperclip, Send, Shuffle, X } from "lucide-react";
+import { CheckCheck, Link2, Paperclip, Send, Shuffle, X } from "lucide-react";
 import type { SubmissionFile } from "@/db/schema";
 import { Button } from "@/components/ui/button";
 import { Field, Select, Textarea } from "@/components/ui/form";
@@ -10,7 +10,7 @@ import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
 import { ACCEPT_ATTR, checkFile } from "@/lib/uploads";
 import { uploadFile } from "@/lib/upload-client";
-import { reassignQuery, replyToQuery } from "@/server/actions/queries";
+import { markQueryAnswered, reassignQuery, replyToQuery } from "@/server/actions/queries";
 
 type Resource = { id: string; label: string };
 
@@ -313,6 +313,53 @@ export function ReassignButton({
             </p>
           )}
         </div>
+      </Modal>
+    </>
+  );
+}
+
+/** "Mark answered" (Figma 1244:6885): closes a query that was answered somewhere else, without a written reply. */
+export function MarkAnsweredButton({ queryId, traineeFirstName }: { queryId: string; traineeFirstName: string }) {
+  const router = useRouter();
+  const { toast } = useToast();
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const confirm = () =>
+    start(async () => {
+      setError(null);
+      const res = await markQueryAnswered(queryId);
+      if (!res.ok) return setError(res.error ?? "Couldn't mark it answered.");
+      setOpen(false);
+      toast({ tone: "success", message: `Marked answered. ${traineeFirstName} has been told.` });
+      router.refresh();
+    });
+  return (
+    <>
+      <Button variant="secondary" icon={<CheckCheck className="size-4" aria-hidden />} onClick={() => setOpen(true)}>
+        Mark answered
+      </Button>
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        title="Mark answered without a reply?"
+        description={`Use this when you answered ${traineeFirstName} somewhere else, like in a session. ${traineeFirstName} is told and can still ask a follow-up.`}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
+            <Button onClick={confirm} loading={pending}>
+              Mark answered
+            </Button>
+          </>
+        }
+      >
+        {error ? (
+          <p role="alert" className="text-body font-medium text-error">
+            {error}
+          </p>
+        ) : null}
       </Modal>
     </>
   );

@@ -127,6 +127,7 @@ up next and the scores, from the batch start date and the trainee's records.
 | D | Password policy | Same as the Google Workspace rule: at least 8 characters, plus one number and one symbol as in the design. Configured in `src/lib/password-rules.ts` |
 | E | Several programs at once | Program switcher in the top bar |
 | F | Query routing | The batch's primary trainer, else an available co-trainer, else the admin queue |
+| F2 | Answered without a reply | "Mark answered" closes an open query that was answered elsewhere (in a session, say). The trainee is told and can ask a follow-up, which reopens it. Audited |
 | G | Attendance | Not weighted into the score; shown beside it |
 | H | Who reviewed work | The trainer's name is shown |
 | I | Sample content | Clearly fake `[Sample]` placeholders, dev only, never shipped |

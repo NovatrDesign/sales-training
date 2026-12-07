@@ -2,10 +2,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, asc, desc, eq, inArray, isNull, lt, ne, or } from "drizzle-orm";
 import { ArrowLeft, MessageSquare, Paperclip } from "lucide-react";
-import { QueryComposer, ReassignButton } from "@/components/staff/query-reply";
+import { MarkAnsweredButton, QueryComposer, ReassignButton } from "@/components/staff/query-reply";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge, CategoryTag, type Tone } from "@/components/ui/badge";
-import { EmptyState, PageHeader } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/card";
 import { Tabs } from "@/components/ui/tabs";
 import { db, schema as s } from "@/db";
 import { categoryOf, TYPE_LABEL } from "@/lib/categories";
@@ -128,15 +128,24 @@ export async function QueriesView({ user, portal, selectedId, filter }: { user: 
     ) : null;
 
     thread = (
-      <div className="flex h-full flex-col gap-5 p-6">
+      <div className="flex h-full flex-col gap-5 p-6 lg:px-8 lg:py-7">
         <header>
           <Link href={`${root}${qs}`} className="mb-3 inline-flex items-center gap-1 text-body font-medium text-muted hover:text-brand-600 lg:hidden">
             <ArrowLeft className="size-4" aria-hidden /> All queries
           </Link>
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <h2 className="text-title-md font-semibold text-primary">{q.title}</h2>
-            <Badge tone={status.tone}>{status.label}</Badge>
+            <h2 className="min-w-0 flex-1 text-title-md font-semibold text-primary">{q.title}</h2>
+            <div className="flex flex-wrap items-center gap-2.5">
+              {isOpen(q) && <MarkAnsweredButton queryId={q.id} traineeFirstName={selected.first} />}
+              {reassign}
+              {!isOpen(q) && <Badge tone={status.tone}>{status.label}</Badge>}
+            </div>
           </div>
+          {isOpen(q) && (
+            <p className="mt-2">
+              <Badge tone={status.tone}>{status.label}</Badge>
+            </p>
+          )}
           {escalatedTo(q) && (
             <p className="mt-2 rounded-md bg-warning-bg px-3 py-2 text-caption font-medium text-warning">
               Escalated: {escalatedTo(q)} hasn’t answered in {age(q.createdAt, now)}. You can reply, or hand it back to them or someone else.
@@ -194,24 +203,27 @@ export async function QueriesView({ user, portal, selectedId, filter }: { user: 
             );
           })}
         </ol>
-        {q.status === "resolved" ? (
-          <p className="rounded-md bg-inset px-4 py-3 text-body text-tertiary">{selected.first} marked this resolved. They can raise a new query if they need more help.</p>
-        ) : (
-          <QueryComposer queryId={q.id} traineeFirstName={selected.first} resources={resources} blobEnabled={!!process.env.BLOB_READ_WRITE_TOKEN} />
-        )}
+        <div className="mt-auto pt-4">
+          {q.status === "resolved" ? (
+            <p className="rounded-md bg-inset px-4 py-3 text-body text-tertiary">{selected.first} marked this resolved. They can raise a new query if they need more help.</p>
+          ) : (
+            <QueryComposer queryId={q.id} traineeFirstName={selected.first} resources={resources} blobEnabled={!!process.env.BLOB_READ_WRITE_TOKEN} />
+          )}
+        </div>
       </div>
     );
   }
 
   return (
-    <>
-      <PageHeader
-        title="Queries"
-        subtitle={portal === "admin" ? "Queries no trainer could take, and ones handed to an admin. Reply yourself or assign a trainer." : "Questions from your trainees. You own every reply."}
-        actions={reassign}
-      />
-      <div className="grid gap-[26px] lg:grid-cols-[360px_minmax(0,1fr)]">
-        <section aria-label="Queries" className={cn("self-start rounded-xl border border-subtle bg-surface p-5", selectedId && "max-lg:hidden")}>
+    <div className="-mx-4 -my-6 grid min-h-[calc(100dvh-4rem)] sm:-mx-6 lg:-mx-10 lg:-my-9 lg:grid-cols-[380px_minmax(0,1fr)]">
+      <section aria-label="Queries" className={cn("flex flex-col gap-4 border-subtle bg-inset px-5 py-7 lg:border-r", selectedId && "max-lg:hidden")}>
+        <header>
+          <h1 className="text-title-md font-bold text-primary">Queries</h1>
+          <p className="mt-1.5 text-body text-muted">
+            {portal === "admin" ? "Queries no trainer could take, and ones handed to an admin. Reply yourself or assign a trainer." : "Questions from your trainees, open and answered. You own every reply."}
+          </p>
+        </header>
+        <div>
           <Tabs
             label="Filter queries"
             active={filter}
@@ -221,8 +233,9 @@ export async function QueriesView({ user, portal, selectedId, filter }: { user: 
               { key: "all", label: "All", href: `${base}?filter=all` },
             ]}
           />
+        </div>
           {list.length ? (
-            <ul className="mt-4 flex flex-col gap-2.5">
+            <ul className="flex flex-col gap-2">
               {list.map((r) => {
                 const on = r.q.id === selected?.q.id;
                 const late = overdue(r.q);
@@ -231,18 +244,24 @@ export async function QueriesView({ user, portal, selectedId, filter }: { user: 
                     <Link
                       href={`${root}/${r.q.id}${qs}`}
                       aria-current={on ? "page" : undefined}
-                      className={cn("block rounded-lg border px-4 py-3", on ? "border-brand-50 bg-brand-50" : "border-subtle hover:bg-inset")}
+                      className={cn("flex gap-3 rounded-lg border px-4 py-3.5", on ? "border-brand-500 bg-surface" : "border-transparent hover:bg-surface")}
                     >
-                      <span className="flex items-center justify-between gap-2">
-                        <span className={cn("text-body font-semibold", on ? "text-brand-600" : "text-strong")}>{`${r.first} ${r.last.slice(0, 1)}.`.trim()}</span>
-                        {isOpen(r.q) ? (
-                          <Badge tone={late ? "error" : "neutral"}>{late ? `Overdue · ${age(r.q.createdAt, now)}` : age(r.q.createdAt, now)}</Badge>
-                        ) : (
-                          <Badge tone="success">{r.q.status === "resolved" ? "Resolved" : "Answered"}</Badge>
-                        )}
+                      <Avatar name={`${r.first} ${r.last}`} size={32} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-caption text-tertiary">{`${r.first} ${r.last.slice(0, 1)}.`.trim()}</span>
+                        <span className="mt-0.5 line-clamp-2 block text-body font-semibold text-primary">{r.q.title}</span>
+                        <span className="mt-1.5 flex items-center justify-between gap-2">
+                          <span className="truncate text-caption text-muted">
+                            {r.batchName} · {age(r.q.createdAt, now)}
+                          </span>
+                          {isOpen(r.q) ? (
+                            <Badge tone={late ? "error" : "warning"}>{late ? "Overdue" : "Open"}</Badge>
+                          ) : (
+                            <Badge tone="success">{r.q.status === "resolved" ? "Resolved" : "Answered"}</Badge>
+                          )}
+                        </span>
+                        {escalatedTo(r.q) && <span className="mt-1 block text-caption font-medium text-warning">Escalated · with {escalatedTo(r.q)}</span>}
                       </span>
-                      <span className="mt-1.5 line-clamp-2 block text-body text-secondary">{r.q.title}</span>
-                      {escalatedTo(r.q) && <span className="mt-1 block text-caption font-medium text-warning">Escalated · with {escalatedTo(r.q)}</span>}
                     </Link>
                   </li>
                 );
@@ -251,11 +270,10 @@ export async function QueriesView({ user, portal, selectedId, filter }: { user: 
           ) : (
             <EmptyState icon={MessageSquare} title={filter === "open" ? "No open queries" : "Nothing here yet"} body={filter === "open" ? "You're all caught up." : undefined} className="py-8" />
           )}
-        </section>
-        <section aria-label="Conversation" className={cn("min-w-0 self-start rounded-xl border border-subtle bg-surface", !selectedId && "max-lg:hidden")}>
-          {thread}
-        </section>
-      </div>
-    </>
+      </section>
+      <section aria-label="Conversation" className={cn("min-w-0 bg-surface", !selectedId && "max-lg:hidden")}>
+        {thread}
+      </section>
+    </div>
   );
 }
