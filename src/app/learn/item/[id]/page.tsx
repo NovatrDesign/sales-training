@@ -5,7 +5,7 @@ import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { CalendarDays, Check, CircleX, Clock, Lock, MapPin, Timer, Trophy } from "lucide-react";
 import { db, schema as s } from "@/db";
 import { Badge, CategoryTag } from "@/components/ui/badge";
-import { LinkButton } from "@/components/ui/button";
+import { Button, LinkButton } from "@/components/ui/button";
 import { ItemStatusBadge, ItemStatusIcon } from "@/components/learn/status";
 import { AskQueryButton } from "@/components/learn/ask-query";
 import { VideoPlayer } from "@/components/learn/items/video-player";
@@ -19,7 +19,7 @@ import { fullName, requireUser } from "@/server/session";
 import { formatDateTime, formatDay, formatDuration, formatTime } from "@/lib/time";
 import { cn } from "@/lib/cn";
 import { ASSIGNMENT_PASS_PERCENT } from "@/lib/scoring";
-import { extraAttempts } from "@/server/retraining";
+import { extraAttempts, retakeLock } from "@/server/retraining";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -261,7 +261,8 @@ async function AssessmentPanel({ item, state }: { item: ItemState; state: Progra
     db.query.assessmentAttempts.findMany({ where: and(eq(s.assessmentAttempts.enrolmentId, state.enrolment.id), eq(s.assessmentAttempts.activityId, a.id)), orderBy: desc(s.assessmentAttempts.attempt) }),
   ]);
   const passMark = state.batch.passMarkOverride ?? state.program.passMark;
-  const allowed = (a.config.attempts ?? 1) + (await extraAttempts(state.enrolment.id, a.id));
+  const [extra, lock] = await Promise.all([extraAttempts(state.enrolment.id, a.id), retakeLock(state.enrolment.id, a.id)]);
+  const allowed = (a.config.attempts ?? 1) + extra;
   const submitted = attempts.filter((x) => x.submittedAt);
   const open = attempts.find((x) => !x.submittedAt);
   const left = allowed - attempts.length + (open ? 1 : 0);
@@ -287,12 +288,24 @@ async function AssessmentPanel({ item, state }: { item: ItemState; state: Progra
         <div className="mt-5 flex flex-wrap items-center gap-3">
           {open ? (
             <StartAttemptButton activityId={a.id} label="Resume attempt" />
+          ) : left > 0 && lock ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <Button size="lg" disabled icon={<Lock className="size-4" aria-hidden />}>
+                Retake locked
+              </Button>
+              <p className="text-body text-secondary">
+                {lock.message}{" "}
+                <Link href="/learn/performance/retraining" className="font-semibold text-brand-600 hover:underline">
+                  Open your plan
+                </Link>
+              </p>
+            </div>
           ) : left > 0 ? (
             <StartAttemptButton activityId={a.id} label={submitted.length ? "Retake" : "Start assessment"} />
           ) : (
             <p className="text-body text-secondary">You&apos;ve used all your attempts.</p>
           )}
-          {!open && left > 0 && a.config.timeLimitMinutes && (
+          {!open && !lock && left > 0 && a.config.timeLimitMinutes && (
             <span className="inline-flex items-center gap-1.5 text-caption text-muted">
               <Timer className="size-3.5" aria-hidden /> The timer starts when you begin and submits automatically at 0:00.
             </span>

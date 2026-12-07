@@ -26,6 +26,17 @@ export async function extraAttempts(enrolmentId: string, activityId: string) {
   return plans.length;
 }
 
+/**
+ * While an active retraining plan covers this assessment, the retake stays locked until the
+ * plan's other steps are done (PRD 6.5). Returns why, or null when the trainee may start.
+ */
+export async function retakeLock(enrolmentId: string, activityId: string): Promise<{ stepsLeft: number; message: string } | null> {
+  const active = await loadPlans(enrolmentId, { activeOnly: true });
+  const left = active.filter((v) => v.assessment?.id === activityId).reduce((n, v) => n + v.items.filter((i) => !i.done).length, 0);
+  if (!left) return null;
+  return { stepsLeft: left, message: `Finish the ${left === 1 ? "step" : `${left} steps`} in your retraining plan first. The retake unlocks after ${left === 1 ? "it" : "them"}.` };
+}
+
 /** Plans for an enrolment, newest first, with what's done. */
 export async function loadPlans(enrolmentId: string, opts: { activeOnly?: boolean } = {}): Promise<PlanView[]> {
   const plans = await db.query.retrainingPlans.findMany({

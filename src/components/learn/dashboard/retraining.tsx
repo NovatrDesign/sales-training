@@ -47,13 +47,13 @@ export function RetrainingPlans({ plans, trainers }: { plans: PlanView[]; traine
                   {v.retake.passed ? <CheckCircle2 className="size-5 shrink-0 text-success" aria-label="Passed" /> : <RefreshCw className="size-5 shrink-0 text-brand-600" aria-hidden />}
                   <span className="min-w-0 flex-1 truncate text-body font-semibold text-strong">Retake: {v.assessment.title}</span>
                   <span className="text-caption font-semibold text-brand-600">
-                    {v.retake.pending ? "Waiting for marking" : v.retake.score != null ? `${v.retake.score}% · needs ${v.plan.retakePassMark}%` : `Pass mark ${v.plan.retakePassMark}%`}
+                    {v.retake.pending ? "Waiting for marking" : v.items.some((i) => !i.done) ? "Locked" : v.retake.score != null ? `${v.retake.score}% · needs ${v.plan.retakePassMark}%` : `Pass mark ${v.plan.retakePassMark}%`}
                   </span>
                 </Link>
               </li>
             )}
           </ol>
-          {v.assessment && v.items.length > 0 && !v.retake.attempted && <p className="mt-3 text-caption text-tertiary">Revisit the items first, then take the retake.</p>}
+          {v.assessment && v.items.length > 0 && !v.retake.attempted && <p className="mt-3 text-caption text-tertiary">The retake unlocks once you&apos;ve revisited the items above.</p>}
           <Link href="/learn/performance/retraining" className="mt-3 inline-block text-body font-semibold text-brand-600 hover:underline">
             See the full plan
           </Link>

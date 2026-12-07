@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { and, desc, eq, inArray, isNotNull } from "drizzle-orm";
-import { CheckCircle2, FileText, PlayCircle, RefreshCw, Target } from "lucide-react";
+import { CheckCircle2, FileText, Lock, PlayCircle, RefreshCw, Target } from "lucide-react";
 import { AskQueryButton } from "@/components/learn/ask-query";
 import { Badge } from "@/components/ui/badge";
 import { LinkButton } from "@/components/ui/button";
@@ -118,15 +118,19 @@ export default async function RetrainingPage() {
                       ? "Submitted. Waiting for your trainer to mark it."
                       : v.retake.score != null
                         ? `Best retake ${v.retake.score}% · needs ${v.plan.retakePassMark ?? passMark}%`
-                        : `Pass mark ${v.plan.retakePassMark ?? passMark}%${stepsLeft ? ` · best taken after step${stepsLeft > 1 ? "s" : ""} above` : ""}`}
+                        : `Pass mark ${v.plan.retakePassMark ?? passMark}%${stepsLeft ? ` · unlocks after the step${stepsLeft > 1 ? "s" : ""} above` : ""}`}
                   </span>
                 </span>
                 {v.retake.passed ? (
                   <Badge tone="success">Passed</Badge>
                 ) : v.retake.pending ? (
                   <Badge tone="warning">Being marked</Badge>
+                ) : stepsLeft && v.plan.status === "active" ? (
+                  <Badge tone="neutral">
+                    <Lock className="size-3.5" aria-hidden /> Locked
+                  </Badge>
                 ) : (
-                  <LinkButton href={`/learn/item/${v.assessment.id}`} variant={stepsLeft ? "secondary" : "primary"}>
+                  <LinkButton href={`/learn/item/${v.assessment.id}`} variant="primary">
                     {v.retake.attempted ? "Retake again" : "Retake"}
                   </LinkButton>
                 )}

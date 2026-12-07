@@ -184,8 +184,9 @@ Other rules implemented from the PRD:
 - **Scheduled reminders** run once a day by default (see Environment), so "due in 2 hours"
   reminders only go out if the job runs more often, and "due within a day" reminders reach an item
   at the first run inside its last 24 hours. Emails held for quiet hours go out at the next run, or
-  sooner when the app sends any other notification. Trainers' "trainee below pass mark" alert
-  from the PRD isn't built.
+  sooner when the app sends any other notification. Trainers hear right away when a trainee scores below the
+  pass mark; a second assessment below it within 7 days suggests a retraining plan in that alert
+  (no plan is created automatically).
 - **Ratings**: there is no ratings table, so the Figma "ratings" cards on trainer reports and
   the trainee profile are not built.
 - **Progress history** isn't stored, so dashboards show "on pace / N points under expected"
@@ -194,5 +195,5 @@ Other rules implemented from the PRD:
 - **Late joiners**: a trainee added to a batch that has already started gets the days already
   unlocked straight away, but due dates and "expected progress" count from their own first
   working day (the day they were added, or the next working day if added after unlock time).
-- **Retraining retakes** are not locked until the plan's other steps are done; the plan page
-  recommends doing them first.
+- **Retraining retakes** unlock once the plan's other steps are done. Revisiting an item counts
+  when the trainee opens or finishes it after the plan was assigned.

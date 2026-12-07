@@ -1,6 +1,7 @@
 "use server";
 
 import { settleRetraining } from "@/server/retraining";
+import { alertIfBelowPass } from "@/server/score-alerts";
 
 import { revalidatePath } from "next/cache";
 import { and, eq, inArray } from "drizzle-orm";
@@ -72,6 +73,7 @@ export async function submitScore(input: z.input<typeof scoreInput>): Promise<Re
     body: `Score ${score} / ${max}`,
     href: `/learn/item/${r.activity.id}`,
   });
+  await alertIfBelowPass({ kind: "assignment", enrolmentId: r.sub.enrolmentId, activityId: r.activity.id, score, max });
   refresh();
   return { ok: true, nextHref: await nextHref(user.id, submissionId) };
 }
@@ -139,6 +141,7 @@ export async function markShortAnswers(input: z.input<typeof marksInput>): Promi
     .returning({ id: s.assessmentAttempts.id });
   if (!updated) return { ok: false, error: "These answers were already marked." };
   await settleRetraining(r.attempt.enrolmentId);
+  await alertIfBelowPass({ kind: "attempt", enrolmentId: r.attempt.enrolmentId, activityId: r.activity.id, score });
   await notifyUsers([r.user.id], { event: "assignment_reviewed", title: `${r.activity.title} was marked`, body: `Score ${score}%`, href: `/learn/item/${r.activity.id}` });
   refresh();
   return { ok: true, nextHref: await nextHref(user.id, attemptId) };

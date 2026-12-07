@@ -17,6 +17,7 @@ const EMAIL_DEFAULT: Record<string, boolean> = {
   query_handed: true,
   nudge: true,
   retraining_completed: true,
+  below_pass_mark: true,
   program_submitted: true,
   program_reviewed: true,
   program_trainer: false,

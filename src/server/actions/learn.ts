@@ -8,7 +8,8 @@ import { actionUser } from "@/server/session";
 import { findItemForUser } from "@/server/learning";
 import { notifyBatchTrainers } from "@/server/notify";
 import { fileUrlOwner } from "@/lib/uploads";
-import { extraAttempts, settleRetraining } from "@/server/retraining";
+import { extraAttempts, retakeLock, settleRetraining } from "@/server/retraining";
+import { alertIfBelowPass } from "@/server/score-alerts";
 
 type Result = { ok: true } | { ok: false; error: string };
 
@@ -146,6 +147,8 @@ export async function startAttempt(activityId: string): Promise<{ ok: true; atte
       where: and(eq(s.assessmentAttempts.enrolmentId, state.enrolment.id), eq(s.assessmentAttempts.activityId, a.id), isNull(s.assessmentAttempts.submittedAt)),
     });
     if (open) return { ok: true, attemptId: open.id };
+    const lock = await retakeLock(state.enrolment.id, a.id);
+    if (lock) return { ok: false, error: lock.message };
     const prior = await db.query.assessmentAttempts.findMany({ where: and(eq(s.assessmentAttempts.enrolmentId, state.enrolment.id), eq(s.assessmentAttempts.activityId, a.id)) });
     const allowed = (a.config.attempts ?? 1) + (await extraAttempts(state.enrolment.id, a.id));
     if (prior.length >= allowed) return { ok: false, error: "You've used all your attempts." };
@@ -212,7 +215,10 @@ export async function submitAttempt(attemptId: string, answers: Record<string, n
       .update(s.assessmentAttempts)
       .set({ answers: final, marks, score, needsReview, submittedAt: new Date(), autoSubmitted: auto || late })
       .where(eq(s.assessmentAttempts.id, attempt.id));
-    if (!needsReview) await settleRetraining(enrolment.id);
+    if (!needsReview) {
+      await settleRetraining(enrolment.id);
+      await alertIfBelowPass({ kind: "attempt", enrolmentId: enrolment.id, activityId: activity.id, score: score! });
+    }
     if (needsReview) {
       await notifyBatchTrainers(enrolment.batchId, { event: "submission_waiting", title: `Short answers to mark: ${activity.title}`, body: `${user.firstName} ${user.lastName}`.trim(), href: "/train/reviews" }, { inApp: true, email: false });
     }
