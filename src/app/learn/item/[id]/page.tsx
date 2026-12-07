@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
-import { CalendarDays, Check, CircleX, Clock, Lock, MapPin, Timer, Trophy } from "lucide-react";
+import { BookOpen, CalendarDays, Check, CircleX, Clock, Lock, MapPin, Target, Timer, Trophy } from "lucide-react";
 import { db, schema as s } from "@/db";
 import { Badge, CategoryTag } from "@/components/ui/badge";
 import { Button, LinkButton } from "@/components/ui/button";
@@ -25,6 +25,33 @@ import { rateable } from "@/lib/ratings";
 import { RateItem } from "@/components/learn/items/rating";
 
 type Params = { params: Promise<{ id: string }> };
+
+/** Tasks show what they cover before the steps; lectures and readings after the content (Figma 1244:5203, 1244:5020). */
+const coverFirst = (type: string) => type === "assignment" || type === "activity";
+
+/** "Key coverage" and "Outcome" cards. Ones the trainer hasn't written are left out. */
+function AboutCards({ coverage, outcome }: { coverage: string | null; outcome: string | null }) {
+  const cards = [
+    { title: "Key coverage", text: coverage, icon: BookOpen, tone: "bg-brand-50 text-brand-600" },
+    { title: "Outcome", text: outcome, icon: Target, tone: "bg-success-bg text-success" },
+  ].filter((c) => c.text?.trim());
+  if (!cards.length) return null;
+  return (
+    <div className={cn("grid gap-6", cards.length > 1 && "sm:grid-cols-2")}>
+      {cards.map((c) => (
+        <section key={c.title} className="rounded-xl border border-subtle bg-surface p-5">
+          <h2 className="flex items-center gap-2.5 text-body-strong font-semibold text-primary">
+            <span className={cn("inline-flex size-7 items-center justify-center rounded-md", c.tone)}>
+              <c.icon className="size-4" aria-hidden />
+            </span>
+            {c.title}
+          </h2>
+          <p className="mt-3 text-body text-secondary">{c.text}</p>
+        </section>
+      ))}
+    </div>
+  );
+}
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { id } = await params;
@@ -87,26 +114,15 @@ export default async function ItemPage({ params }: Params) {
               </LinkButton>
             </section>
           ) : (
-            <ItemBody item={item} state={state} userId={user.id} blobEnabled={blobEnabled} />
+            <>
+              {coverFirst(a.type) && <AboutCards coverage={a.coverage} outcome={a.outcome} />}
+              <ItemBody item={item} state={state} userId={user.id} blobEnabled={blobEnabled} />
+              {!coverFirst(a.type) && <AboutCards coverage={a.coverage} outcome={a.outcome} />}
+            </>
           )}
         </div>
 
         <aside className="flex flex-col gap-6">
-          <section className="rounded-xl border border-subtle bg-surface p-5" aria-labelledby="about-title">
-            <h2 id="about-title" className="text-title-sm font-bold text-primary">
-              About this item
-            </h2>
-            <dl className="mt-3 flex flex-col gap-3 text-body">
-              <div>
-                <dt className="text-caption font-medium text-muted">Covers</dt>
-                <dd className={a.coverage ? "text-body" : "text-warning"}>{a.coverage || "Not added yet"}</dd>
-              </div>
-              <div>
-                <dt className="text-caption font-medium text-muted">Outcome</dt>
-                <dd className={a.outcome ? "text-body" : "text-warning"}>{a.outcome || "Not added yet"}</dd>
-              </div>
-            </dl>
-          </section>
           <section className="rounded-xl border border-subtle bg-surface p-5" aria-labelledby="next-title">
             <h2 id="next-title" className="text-title-sm font-bold text-primary">
               Up next in {dayLabel(item.dayOrder)}
