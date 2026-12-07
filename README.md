@@ -172,8 +172,6 @@ Other rules implemented from the PRD:
 - **Uploads are private**: files are stored in a private Blob store under the uploader's folder and only served through `/api/files`, which checks the viewer (uploader, admins, the trainee's batch trainers, and people in the query conversation).
 - **"Keep me signed in" unticked** gives a 12-hour session, not one that ends when the browser
   closes (Auth.js JWT sessions can't do browser-session cookies cleanly).
-- **Mascot** (`public/brand/mascot-cat-laptop.png`) is a 440 px Figma export; replace it with an
-  @2x export for sharper high-DPI screens.
 - **Admin dashboard period**: "This month" shows who is training today. An earlier month shows
   everyone whose batch ran in it and that month's audit activity. Completion is taken from the
   saved history at the month's end when every one of them has it, otherwise as of today (the

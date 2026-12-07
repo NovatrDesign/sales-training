@@ -33,7 +33,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
             ))}
           </ul>
         </div>
-        <Image src="/brand/mascot-cat-laptop.png" alt="" width={440} height={211} className="pointer-events-none relative -mr-10 mb-6 self-end" priority />
+        <Image src="/brand/mascot-cat-laptop.svg" alt="" width={440} height={210} unoptimized className="pointer-events-none relative -mr-10 mb-6 self-end" priority />
         <p className="relative text-caption text-white/50">Internal use only · Novatr Learning team</p>
       </aside>
       <main className="relative flex flex-1 items-center justify-center overflow-hidden bg-page px-4 py-12">
