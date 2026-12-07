@@ -8,13 +8,20 @@ import { Card } from "@/components/ui/card";
 import { Field, Input, Select } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
+import { canJoin, listNames } from "@/lib/audience";
 import { cn } from "@/lib/cn";
 import { formatDay, istInstant, nthWorkingDay } from "@/lib/time";
 import { addToBatch, createBatch } from "@/server/actions/batches";
 
-export type Person = { id: string; name: string; email: string; jobTitle: string | null };
+export type Person = { id: string; name: string; email: string; jobTitle: string | null; departmentId: string | null; department: string | null };
+/** Who a batch can take: its program's audience (null = all employees) and the batch's department. */
+export type Audience = { ids: string[] | null; batchDept: string | null; label: string };
 export type ProgramOption = { id: string; name: string; days: number; items: number; departmentIds: string[] | null };
 type Option = { id: string; name: string };
+export type BatchOption = Option & { audience: Audience };
+
+/** Why a person can't join, or null. */
+const blockedReason = (p: Person, a?: Audience) => (!a || canJoin(a.ids, p.departmentId, a.batchDept) ? null : `${p.department ? `In ${p.department}` : "No department"} · this program is for ${a.label}`);
 
 const short = (name: string) => {
   const [first, ...rest] = name.split(" ");
@@ -25,7 +32,21 @@ const day = (ymd: string) => formatDay(istInstant(ymd, 12));
 const EMAIL = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
 
 /** Search-and-chip picker with CSV import (Figma 1299:6037 › Trainees). */
-export function PeoplePicker({ pool, value, onChange, exclude = [], csv = true }: { pool: Person[]; value: string[]; onChange: (ids: string[]) => void; exclude?: string[]; csv?: boolean }) {
+export function PeoplePicker({
+  pool,
+  value,
+  onChange,
+  exclude = [],
+  csv = true,
+  audience,
+}: {
+  pool: Person[];
+  value: string[];
+  onChange: (ids: string[]) => void;
+  exclude?: string[];
+  csv?: boolean;
+  audience?: Audience;
+}) {
   const { toast } = useToast();
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
@@ -39,6 +60,7 @@ export function PeoplePicker({ pool, value, onChange, exclude = [], csv = true }
   }, [q, pool, value, exclude]);
 
   const add = (p: Person) => {
+    if (blockedReason(p, audience)) return;
     onChange([...value, p.id]);
     setQ("");
     setActive(0);
@@ -47,12 +69,13 @@ export function PeoplePicker({ pool, value, onChange, exclude = [], csv = true }
   const importCsv = async (f: File) => {
     const emails = [...new Set(((await f.text()).match(EMAIL) ?? []).map((e) => e.toLowerCase()))];
     const found = pool.filter((p) => emails.includes(p.email.toLowerCase()));
-    const fresh = found.filter((p) => !value.includes(p.id) && !exclude.includes(p.id)).map((p) => p.id);
+    const blocked = found.filter((p) => blockedReason(p, audience));
+    const fresh = found.filter((p) => !value.includes(p.id) && !exclude.includes(p.id) && !blockedReason(p, audience)).map((p) => p.id);
     onChange([...value, ...fresh]);
     const missing = emails.length - found.length;
     toast({
-      tone: missing ? "info" : "success",
-      message: `${fresh.length} added from the file.${missing ? ` ${missing} email${missing === 1 ? " isn't" : "s aren't"} set up as trainees yet. Ask an admin to add ${missing === 1 ? "it" : "them"}.` : ""}`,
+      tone: missing || blocked.length ? "info" : "success",
+      message: `${fresh.length} added from the file.${missing ? ` ${missing} email${missing === 1 ? " isn't" : "s aren't"} set up as trainees yet. Ask an admin to add ${missing === 1 ? "it" : "them"}.` : ""}${blocked.length ? ` ${blocked.length} skipped: not in ${audience!.label}.` : ""}`,
     });
   };
 
@@ -109,19 +132,23 @@ export function PeoplePicker({ pool, value, onChange, exclude = [], csv = true }
             {open && q.trim() && (
               <ul id={`${f.id}-list`} role="listbox" className="absolute inset-x-0 top-full z-20 mt-1 max-h-72 overflow-auto rounded-md border border-subtle bg-surface py-1 shadow-lg">
                 {results.length ? (
-                  results.map((p, i) => (
-                    <li
-                      key={p.id}
-                      role="option"
-                      aria-selected={i === active}
-                      onMouseDown={(e) => (e.preventDefault(), add(p))}
-                      onMouseEnter={() => setActive(i)}
-                      className={cn("cursor-pointer px-3 py-2", i === active && "bg-inset")}
-                    >
-                      <span className="block text-body font-semibold text-primary">{p.name}</span>
-                      <span className="block text-caption text-tertiary">{[p.jobTitle, p.email].filter(Boolean).join(" · ")}</span>
-                    </li>
-                  ))
+                  results.map((p, i) => {
+                    const why = blockedReason(p, audience);
+                    return (
+                      <li
+                        key={p.id}
+                        role="option"
+                        aria-selected={i === active}
+                        aria-disabled={!!why || undefined}
+                        onMouseDown={(e) => (e.preventDefault(), add(p))}
+                        onMouseEnter={() => setActive(i)}
+                        className={cn("px-3 py-2", why ? "cursor-not-allowed" : "cursor-pointer", i === active && "bg-inset")}
+                      >
+                        <span className={cn("block text-body font-semibold", why ? "text-muted" : "text-primary")}>{p.name}</span>
+                        <span className="block text-caption text-tertiary">{why ?? [p.jobTitle, p.department, p.email].filter(Boolean).join(" · ")}</span>
+                      </li>
+                    );
+                  })
                 ) : (
                   <li className="px-3 py-2 text-body text-tertiary">No trainee matches “{q.trim()}”.</li>
                 )}
@@ -132,16 +159,34 @@ export function PeoplePicker({ pool, value, onChange, exclude = [], csv = true }
       </Field>
       {chosen.length > 0 && (
         <ul className="flex flex-wrap gap-2" aria-label="People to add">
-          {chosen.map((p) => (
-            <li key={p.id} className="inline-flex items-center gap-1.5 rounded-full border border-brand-500 bg-brand-25 py-1 pl-3 pr-2 text-body font-semibold text-brand-600" title={p.email}>
-              {short(p.name)}
-              <button type="button" onClick={() => onChange(value.filter((id) => id !== p.id))} aria-label={`Remove ${p.name}`} className="rounded-full p-0.5 hover:bg-brand-50">
-                <X className="size-3.5" aria-hidden />
-              </button>
-            </li>
-          ))}
+          {chosen.map((p) => {
+            const why = blockedReason(p, audience);
+            return (
+              <li
+                key={p.id}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full border py-1 pl-3 pr-2 text-body font-semibold",
+                  why ? "border-[#fda29b] bg-error-bg text-error" : "border-brand-500 bg-brand-25 text-brand-600",
+                )}
+                title={why ?? p.email}
+              >
+                {short(p.name)}
+                <button type="button" onClick={() => onChange(value.filter((id) => id !== p.id))} aria-label={`Remove ${p.name}`} className="rounded-full p-0.5 hover:bg-brand-50">
+                  <X className="size-3.5" aria-hidden />
+                </button>
+              </li>
+            );
+          })}
         </ul>
       )}
+      {(() => {
+        const n = chosen.filter((p) => blockedReason(p, audience)).length;
+        return n ? (
+          <p role="alert" className="text-caption font-medium text-error">
+            {n === 1 ? "1 person" : `${n} people`} in red can't join: this program is for {audience!.label}. Remove them to continue.
+          </p>
+        ) : null;
+      })()}
     </div>
   );
 }
@@ -175,11 +220,22 @@ export function CreateBatchForm({
   const [unlock, setUnlock] = useState("day_by_day:9");
   const [people, setPeople] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const deptName = departments.find((d) => d.id === departmentId)?.name;
   const [sy, sm] = (startDate || firstStart).split("-").map(Number) as [number, number];
-  const suggested = `${deptName ?? "Batch"} · ${MONTHS[sm - 1]} ${sy}`;
   const [name, setName] = useState("");
   const program = programs.find((p) => p.id === programId);
+  const allowedDepts = program?.departmentIds == null ? departments : departments.filter((d) => program.departmentIds!.includes(d.id));
+  const deptValue = !departmentId || allowedDepts.some((d) => d.id === departmentId) ? departmentId : "";
+  const audience: Audience = {
+    ids: program?.departmentIds ?? null,
+    batchDept: deptValue || null,
+    label: program?.departmentIds == null ? "all employees" : listNames(allowedDepts.map((d) => d.name)) || "no department yet",
+  };
+  const blockedPicked = people.some((id) => {
+    const p = pool.find((x) => x.id === id);
+    return p && blockedReason(p, audience);
+  });
+  const deptName = departments.find((d) => d.id === deptValue)?.name;
+  const suggested = `${deptName ?? "Batch"} · ${MONTHS[sm - 1]} ${sy}`;
   const begins = startDate ? nthWorkingDay(startDate, 0) : null;
   const ends = begins && program ? nthWorkingDay(begins, Math.max(1, program.days) - 1) : null;
   const [rule, hour] = unlock.split(":") as ["day_by_day" | "all_at_once", string];
@@ -188,7 +244,7 @@ export function CreateBatchForm({
   const submit = () => {
     setError(null);
     start(async () => {
-      const res = await createBatch({ name: name.trim() || suggested, programId, startDate, unlock: rule, unlockHour: Number(hour), departmentId: departmentId || null, traineeIds: people });
+      const res = await createBatch({ name: name.trim() || suggested, programId, startDate, unlock: rule, unlockHour: Number(hour), departmentId: deptValue || null, traineeIds: people });
       if (!res.ok) return setError(res.error);
       toast({ tone: "success", message: `Batch created${res.added ? ` with ${res.added} trainee${res.added === 1 ? "" : "s"}` : ""}.` });
       router.push(res.href);
@@ -219,7 +275,7 @@ export function CreateBatchForm({
           <Button type="button" variant="secondary" onClick={() => (!dirty || window.confirm("Discard this batch?")) && router.push("/train/batches")}>
             Cancel
           </Button>
-          <Button type="submit" loading={pending} disabled={!program}>
+          <Button type="submit" loading={pending} disabled={!program || blockedPicked}>
             Create batch
           </Button>
         </div>
@@ -269,11 +325,14 @@ export function CreateBatchForm({
                   )}
                 </Field>
               </div>
-              <Field label="Department" hint="Trainees with no department join this one.">
+              <Field
+                label="Department"
+                hint={program?.departmentIds == null ? "Trainees with no department join this one." : `${program.name} is for ${audience.label}. Trainees with no department join the one picked here.`}
+              >
                 {(f) => (
-                  <Select {...f} value={departmentId} onChange={(e) => setDepartmentId(e.target.value)}>
+                  <Select {...f} value={deptValue} onChange={(e) => setDepartmentId(e.target.value)}>
                     <option value="">No department</option>
-                    {departments.map((d) => (
+                    {allowedDepts.map((d) => (
                       <option key={d.id} value={d.id}>
                         {d.name}
                       </option>
@@ -284,7 +343,7 @@ export function CreateBatchForm({
             </div>
           </Card>
           <Card title="Trainees" titleId="trainees">
-            <PeoplePicker pool={pool} value={people} onChange={setPeople} />
+            <PeoplePicker pool={pool} value={people} onChange={setPeople} audience={audience} />
             <p className="mt-3 text-body text-tertiary">
               {people.length
                 ? `${people.length} trainee${people.length === 1 ? "" : "s"} added. They get an email and see the batch on their dashboard when it starts.`
@@ -322,7 +381,7 @@ export function AddPeopleButton({
   enrolled = {},
 }: {
   pool: Person[];
-  batches: Option[];
+  batches: BatchOption[];
   batchId?: string;
   label?: string;
   /** user ids already in each batch */
@@ -367,7 +426,14 @@ export function AddPeopleButton({
             <Button variant="secondary" onClick={close}>
               Cancel
             </Button>
-            <Button onClick={submit} loading={pending} disabled={!people.length || !target}>
+            <Button
+              onClick={submit}
+              loading={pending}
+              disabled={!people.length || !target || people.some((id) => {
+                const p = pool.find((x) => x.id === id);
+                return p && blockedReason(p, batches.find((b) => b.id === target)?.audience);
+              })}
+            >
               {people.length ? `Add ${people.length}` : "Add"}
             </Button>
           </>
@@ -387,7 +453,7 @@ export function AddPeopleButton({
               )}
             </Field>
           )}
-          <PeoplePicker pool={pool} value={people} onChange={setPeople} exclude={enrolled[target] ?? []} />
+          <PeoplePicker pool={pool} value={people} onChange={setPeople} exclude={enrolled[target] ?? []} audience={batches.find((b) => b.id === target)?.audience} />
           {error && (
             <p role="alert" className="text-caption font-medium text-error">
               {error}

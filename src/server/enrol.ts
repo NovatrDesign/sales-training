@@ -1,17 +1,54 @@
 import "server-only";
 import { and, eq, inArray, isNull, ne } from "drizzle-orm";
 import { db, schema as s } from "@/db";
+import { canJoin, listNames } from "@/lib/audience";
 import { formatDay, istInstant, istYmd } from "@/lib/time";
 import { audit } from "@/server/audit";
 import { notifyUsers } from "@/server/notify";
 
+/** The program a batch runs. */
+export async function batchProgram(batch: typeof s.batches.$inferSelect) {
+  const [row] = await db
+    .select({ p: s.programs })
+    .from(s.programVersions)
+    .innerJoin(s.programs, eq(s.programs.id, s.programVersions.programId))
+    .where(eq(s.programVersions.id, batch.programVersionId));
+  return row!.p;
+}
+
+/**
+ * Why these people can't join a batch of this program (its audience), or null if they all can.
+ * `fixHint` says who can fix it: admins change departments, trainers have to ask.
+ */
+export async function audienceProblem(
+  program: { name: string; audienceDepartmentIds: string[] | null },
+  batchDept: string | null,
+  people: { name: string; departmentId: string | null }[],
+  fixHint: string,
+) {
+  const audience = program.audienceDepartmentIds;
+  const out = people.filter((p) => !canJoin(audience, p.departmentId, batchDept));
+  if (!out.length || audience == null) return null;
+  const depts = audience.length ? await db.query.departments.findMany({ where: inArray(s.departments.id, audience) }) : [];
+  const who = out.length > 3 ? `${out.slice(0, 3).map((p) => p.name).join(", ")} and ${out.length - 3} more` : listNames(out.map((p) => p.name));
+  const forWhom = depts.length ? `${listNames(depts.map((d) => d.name))} only` : "no department yet";
+  return `${who} can't join: ${program.name} is for ${forWhom}. ${fixHint}`;
+}
+
+export const TRAINER_FIX = "Ask an admin to change their department or the program's audience.";
+export const ADMIN_FIX = "Change their department in Users and roles, or the program's audience.";
+
 /** Enrol people who are not in the batch yet; returns the user ids actually added. */
-export async function enrol(batch: typeof s.batches.$inferSelect, programName: string, traineeIds: string[], actorId: string) {
+export async function enrol(batch: typeof s.batches.$inferSelect, traineeIds: string[], actorId: string, fixHint = TRAINER_FIX) {
   if (!traineeIds.length) return [];
   const people = await db.query.users.findMany({
     where: and(inArray(s.users.id, traineeIds), eq(s.users.role, "trainee"), ne(s.users.status, "deactivated")),
   });
   if (people.length !== new Set(traineeIds).size) throw new Error("Some of these people can't be added. Refresh and try again.");
+  const program = await batchProgram(batch);
+  const programName = program.name;
+  const problem = await audienceProblem(program, batch.departmentId, people.map((p) => ({ name: `${p.firstName} ${p.lastName}`.trim(), departmentId: p.departmentId })), fixHint);
+  if (problem) throw new Error(problem);
   const existing = await db.query.enrolments.findMany({ where: and(eq(s.enrolments.batchId, batch.id), inArray(s.enrolments.userId, traineeIds)) });
   const fresh = people.filter((p) => !existing.some((e) => e.userId === p.id)).map((p) => p.id);
   if (!fresh.length) return [];

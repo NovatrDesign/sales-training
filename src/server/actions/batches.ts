@@ -46,6 +46,10 @@ export async function createBatch(input: z.input<typeof createInput>): Promise<R
   if (d.departmentId && !(await db.query.departments.findFirst({ where: eq(s.departments.id, d.departmentId) }))) {
     return { ok: false, error: "That department no longer exists." };
   }
+  const audience = live.program.audienceDepartmentIds;
+  if (d.departmentId && audience && !audience.includes(d.departmentId)) {
+    return { ok: false, error: `${live.program.name} isn't for that department. Pick one of its departments, or no department.` };
+  }
   // batches start on a working day
   const startDate = nthWorkingDay(d.startDate, 0);
   if (startDate < istYmd(new Date())) return { ok: false, error: "The start date can't be in the past." };
@@ -58,7 +62,7 @@ export async function createBatch(input: z.input<typeof createInput>): Promise<R
   await audit({ actorId: user.id, action: "batch.create", targetType: "batch", targetId: batch!.id, after: { name: d.name, programId: d.programId, startDate } });
   let added: string[] = [];
   try {
-    added = await enrol(batch!, live.program.name, d.traineeIds, user.id);
+    added = await enrol(batch!, d.traineeIds, user.id);
   } catch (e) {
     revalidatePath("/train/batches");
     return { ok: false, error: `The batch was created, but no one was added. ${(e as Error).message}` };
@@ -86,7 +90,7 @@ export async function addToBatch(input: z.input<typeof addInput>): Promise<Resul
     return { ok: false, error: "This batch has finished. Add people to a running or upcoming batch." };
   }
   try {
-    const added = await enrol(row.batch, row.program, parsed.data.traineeIds, user.id);
+    const added = await enrol(row.batch, parsed.data.traineeIds, user.id);
     revalidatePath("/train", "layout");
     return { ok: true, href: `/train/batches/${row.batch.id}`, added: added.length };
   } catch (e) {

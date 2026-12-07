@@ -3,7 +3,7 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import { and, asc, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import { db, schema as s } from "@/db";
-import { dayUnlockAt, formatDateTime, istYmd } from "@/lib/time";
+import { dayUnlockAt, formatDateTime, istYmd, planStart } from "@/lib/time";
 import { categoryOf, TYPE_LABEL, type Category } from "@/lib/categories";
 import { average, overallScore } from "@/lib/scoring";
 
@@ -124,8 +124,12 @@ export async function computeProgramState(enrolmentId: string, userId: string, n
   const days: DayState[] = [];
   let blocker: { label: string } | null = null; // first unfinished required item so far
 
+  // late joiners keep the batch's access but get their own due dates (src/lib/time.ts planStart)
+  const ownStart = planStart(batch, enrolment.joinedAt);
   for (const day of dayRows) {
-    const unlockAt = dayUnlockAt({ startDate: batch.startDate, unlockHour: batch.unlockHour, unlockRule: free ? "all_at_once" : batch.unlockRule }, day.order);
+    const rule = free ? "all_at_once" : batch.unlockRule;
+    const unlockAt = dayUnlockAt({ startDate: batch.startDate, unlockHour: batch.unlockHour, unlockRule: rule }, day.order);
+    const planAt = ownStart === batch.startDate ? unlockAt : dayUnlockAt({ startDate: ownStart, unlockHour: batch.unlockHour, unlockRule: rule }, day.order);
     const timeLocked = now < unlockAt;
     const prereqReason = !free && blocker ? `Finish ${blocker.label} to unlock Day ${String(day.order).padStart(2, "0")}` : null;
     const dayActs = acts.filter((a) => a.dayId === day.id);
@@ -137,7 +141,7 @@ export async function computeProgramState(enrolmentId: string, userId: string, n
       const p = progressBy.get(a.id);
       const sub = subBy.get(a.id) ?? null;
       const completed = isComplete(a);
-      const dueAt = a.dueOffsetMinutes != null ? new Date(unlockAt.getTime() + a.dueOffsetMinutes * 60_000) : null;
+      const dueAt = a.dueOffsetMinutes != null ? new Date(planAt.getTime() + a.dueOffsetMinutes * 60_000) : null;
 
       let lockReason: string | null = null;
       if (timeLocked) lockReason = `Unlocks ${formatDateTime(unlockAt).replace(", ", " at ")}`;

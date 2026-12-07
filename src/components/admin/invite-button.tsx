@@ -1,5 +1,6 @@
 "use client";
 
+import { canJoin } from "@/lib/audience";
 import Link from "next/link";
 import { UserPlus } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -11,7 +12,7 @@ import { useToast } from "@/components/ui/toast";
 import { inviteUsers } from "@/server/actions/users";
 
 type Option = { id: string; name: string };
-type BatchOption = { id: string; label: string; departmentId: string | null };
+type BatchOption = { id: string; label: string; departmentId: string | null; audience: string[] | null };
 type Role = "trainee" | "trainer" | "admin";
 
 const MAX = 20;
@@ -31,7 +32,8 @@ export function InviteButton({ departments, batches, domain }: { departments: Op
 
   const list = split(emails);
   const outside = list.filter((e) => !e.endsWith("@" + domain));
-  const shown = role === "trainee" ? batches.filter((b) => !dept || !b.departmentId || b.departmentId === dept) : [];
+  // only batches whose program is for the picked department (or for everyone)
+  const shown = role === "trainee" ? batches.filter((b) => (!dept || !b.departmentId || b.departmentId === dept) && (!dept || canJoin(b.audience, dept, b.departmentId))) : [];
 
   const openIt = () => {
     setEmails("");

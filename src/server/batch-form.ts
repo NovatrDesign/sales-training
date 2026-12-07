@@ -1,17 +1,26 @@
 import "server-only";
 import { and, asc, count, desc, eq, inArray, ne } from "drizzle-orm";
 import { db, schema as s } from "@/db";
-import type { Person, ProgramOption } from "@/components/staff/batch-forms";
+import type { Audience, BatchOption, Person, ProgramOption } from "@/components/staff/batch-forms";
+import { listNames } from "@/lib/audience";
 import { istYmd, nthWorkingDay } from "@/lib/time";
 
 /** Everyone who can be added to a batch: trainees who aren't deactivated. */
 export async function traineePool(): Promise<Person[]> {
-  const rows = await db.query.users.findMany({
-    where: and(eq(s.users.role, "trainee"), ne(s.users.status, "deactivated")),
-    orderBy: [asc(s.users.firstName), asc(s.users.lastName)],
-    columns: { id: true, firstName: true, lastName: true, email: true, jobTitle: true },
-  });
-  return rows.map((u) => ({ id: u.id, name: `${u.firstName} ${u.lastName}`.trim(), email: u.email, jobTitle: u.jobTitle }));
+  const rows = await db
+    .select({ id: s.users.id, firstName: s.users.firstName, lastName: s.users.lastName, email: s.users.email, jobTitle: s.users.jobTitle, departmentId: s.users.departmentId, department: s.departments.name })
+    .from(s.users)
+    .leftJoin(s.departments, eq(s.departments.id, s.users.departmentId))
+    .where(and(eq(s.users.role, "trainee"), ne(s.users.status, "deactivated")))
+    .orderBy(asc(s.users.firstName), asc(s.users.lastName));
+  return rows.map((u) => ({ id: u.id, name: `${u.firstName} ${u.lastName}`.trim(), email: u.email, jobTitle: u.jobTitle, departmentId: u.departmentId, department: u.department }));
+}
+
+/** Who a batch can take, for the people picker (src/lib/audience.ts). */
+export async function batchAudience(audienceIds: string[] | null, batchDept: string | null): Promise<Audience> {
+  if (audienceIds == null) return { ids: null, batchDept, label: "all employees" };
+  const depts = audienceIds.length ? await db.query.departments.findMany({ where: inArray(s.departments.id, audienceIds) }) : [];
+  return { ids: audienceIds, batchDept, label: listNames(depts.map((d) => d.name)) || "no department yet" };
 }
 
 /** Live programs with their latest live version's day and item counts. */
@@ -41,7 +50,7 @@ export async function livePrograms(): Promise<ProgramOption[]> {
 /** The trainer's batches that can still take people (not finished), with who's already in each. */
 export async function openBatchesFor(trainerId: string) {
   const rows = await db
-    .select({ id: s.batches.id, name: s.batches.name, start: s.batches.startDate, days: s.programs.lengthDays })
+    .select({ id: s.batches.id, name: s.batches.name, start: s.batches.startDate, days: s.programs.lengthDays, audience: s.programs.audienceDepartmentIds, dept: s.batches.departmentId })
     .from(s.batches)
     .innerJoin(s.batchTrainers, and(eq(s.batchTrainers.batchId, s.batches.id), eq(s.batchTrainers.userId, trainerId)))
     .innerJoin(s.programVersions, eq(s.programVersions.id, s.batches.programVersionId))
@@ -54,5 +63,6 @@ export async function openBatchesFor(trainerId: string) {
     const e = await db.query.enrolments.findMany({ where: inArray(s.enrolments.batchId, open.map((b) => b.id)), columns: { batchId: true, userId: true } });
     for (const b of open) enrolled[b.id] = e.filter((x) => x.batchId === b.id).map((x) => x.userId);
   }
-  return { batches: open.map((b) => ({ id: b.id, name: b.name })), enrolled };
+  const batches: BatchOption[] = await Promise.all(open.map(async (b) => ({ id: b.id, name: b.name, audience: await batchAudience(b.audience, b.dept) })));
+  return { batches, enrolled };
 }

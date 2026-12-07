@@ -65,12 +65,13 @@ export async function departmentOptions() {
   return db.select({ id: s.departments.id, name: s.departments.name }).from(s.departments).orderBy(asc(s.departments.name));
 }
 
-export type BatchOption = { id: string; name: string; departmentId: string | null; label: string };
+/** `audience`: the program's departments, null when it's for all employees (src/lib/audience.ts). */
+export type BatchOption = { id: string; name: string; departmentId: string | null; audience: string[] | null; label: string };
 
 /** Batches that are running or haven't started, which people can still be added to. */
 export async function openBatches(now = new Date()): Promise<BatchOption[]> {
   const rows = await db
-    .select({ b: s.batches, program: s.programs.name, length: s.programs.lengthDays, dept: s.departments.name })
+    .select({ b: s.batches, program: s.programs.name, length: s.programs.lengthDays, audience: s.programs.audienceDepartmentIds, dept: s.departments.name })
     .from(s.batches)
     .innerJoin(s.programVersions, eq(s.programVersions.id, s.batches.programVersionId))
     .innerJoin(s.programs, eq(s.programs.id, s.programVersions.programId))
@@ -79,7 +80,7 @@ export async function openBatches(now = new Date()): Promise<BatchOption[]> {
   const today = istYmd(now);
   return rows
     .filter((r) => nthWorkingDay(r.b.startDate, Math.max(1, r.length) - 1) >= today)
-    .map((r) => ({ id: r.b.id, name: r.b.name, departmentId: r.b.departmentId, label: [r.b.name, r.program, r.dept].filter(Boolean).join(" · ") }));
+    .map((r) => ({ id: r.b.id, name: r.b.name, departmentId: r.b.departmentId, audience: r.audience, label: [r.b.name, r.program, r.dept].filter(Boolean).join(" · ") }));
 }
 
 /** One user with what changing their role or access would affect. */

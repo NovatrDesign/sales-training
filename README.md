@@ -175,9 +175,10 @@ Other rules implemented from the PRD:
   no completion target setting, so department completion is compared with where trainees should
   be by now. Reports work out every trainee's score when the page loads, which is fine for
   hundreds of trainees but will want caching beyond a few thousand.
-- **Program audience is a label**: a program's departments show on the program and in department
-  counts, but trainers can add any trainee to a batch of any program. Departments can't be deleted
-  yet, and "Copy programs from another department" from the design isn't built.
+- **Program audience**: only trainees in a program's departments can be added to its batches
+  (trainees with no department count as the batch's department). Changing a program's audience or
+  a trainee's department later doesn't remove anyone already enrolled. Departments can't be
+  deleted yet, and "Copy programs from another department" from the design isn't built.
 - **Role permissions are fixed**: each role page lists what that role can do, but the
   permissions can't be edited. The `role_permissions` table is not used yet.
 - **Scheduled reminders** run once a day by default (see Environment), so "due in 2 hours"
@@ -190,7 +191,8 @@ Other rules implemented from the PRD:
 - **Progress history** isn't stored, so dashboards show "on pace / N points under expected"
   instead of Figma's "+8% this week", and a past month in Reports shows who was training then
   with their scores as of today.
-- **Late joiners**: a trainee added to a batch that has already started is measured from the
-  batch start date, so they show as "behind" straight away.
+- **Late joiners**: a trainee added to a batch that has already started gets the days already
+  unlocked straight away, but due dates and "expected progress" count from their own first
+  working day (the day they were added, or the next working day if added after unlock time).
 - **Retraining retakes** are not locked until the plan's other steps are done; the plan page
   recommends doing them first.

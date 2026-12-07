@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import { db, schema as s } from "@/db";
-import { elapsedWorkingDays, istYmd, nthWorkingDay } from "@/lib/time";
+import { elapsedWorkingDays, istYmd, nthWorkingDay, planStart } from "@/lib/time";
 import { getOrgSettings } from "@/server/org-settings";
 
 /* PRD 8.4: who needs attention */
@@ -102,7 +102,9 @@ export async function enrolmentRows(where: { batchIds?: string[]; all?: boolean 
     const { dayActs, basis } = byVersion.get(v.id)!;
     const plannedDays = Math.max(1, dayActs.length || p.lengthDays);
     const started = b.startDate <= today;
-    const elapsedDays = p.freeAccess ? plannedDays : elapsedWorkingDays(b.startDate, plannedDays, now);
+    // late joiners are measured from their own start (src/lib/time.ts planStart)
+    const ownStart = planStart(b, e.joinedAt);
+    const elapsedDays = p.freeAccess ? plannedDays : elapsedWorkingDays(ownStart, plannedDays, now);
     const doneCount = basis.filter((a) => isDone(e.id, a)).length;
     const percent = basis.length ? Math.round((doneCount / basis.length) * 100) : 0;
     const expected = Math.round((elapsedDays / plannedDays) * 100);
@@ -210,7 +212,8 @@ export async function trainerDashboard(userId: string, batchFilter: string | nul
     .filter((b) => activeBatchIds.has(b.id))
     .map((b) => {
       const rs = active.filter((r) => r.batchId === b.id);
-      const first = rs[0];
+      // the batch's own pace: late joiners run behind it on purpose (planStart), so take the furthest
+      const first = [...rs].sort((x, y) => y.elapsedDays - x.elapsedDays)[0];
       return {
         id: b.id,
         name: b.name,
@@ -409,7 +412,8 @@ export async function trainerBatchSummaries(userId: string, now = new Date()) {
       end,
       plannedDays: planned,
       percent: avg(rs.filter((r) => r.status !== "completed").map((r) => r.percent)) ?? (allDone ? 100 : 0),
-      expected: rs[0]?.expected ?? 0,
+      // the batch's own schedule; late joiners' individual figures are lower
+      expected: p.freeAccess ? 100 : Math.round((elapsedWorkingDays(b.startDate, planned, now) / planned) * 100),
       state,
       rows: rs,
     };

@@ -56,6 +56,20 @@ export function dayUnlockAt(
   return istInstant(nthWorkingDay(batch.startDate, n), batch.unlockHour);
 }
 
+/**
+ * Where a trainee's own plan starts (late joiners). Anyone enrolled by the batch's start day follows
+ * the batch. Someone added later starts the day they joined, or the next working day if they joined
+ * after that day's unlock hour. Due dates and expected progress run from here; content still opens
+ * on the batch's schedule, so a late joiner can catch up.
+ */
+export function planStart(batch: { startDate: string; unlockHour: number }, joinedAt: Date): string {
+  const joined = istYmd(joinedAt);
+  if (joined <= batch.startDate) return batch.startDate;
+  const first = nthWorkingDay(joined, 0);
+  if (first !== joined) return first; // joined on a weekend: the next working day
+  return joinedAt < istInstant(joined, batch.unlockHour) ? joined : nthWorkingDay(addDaysYmd(joined, 1), 0);
+}
+
 /** Working days elapsed since the batch started (0 before start), capped at `plannedDays`. */
 export function elapsedWorkingDays(startYmd: string, plannedDays: number, now = new Date()): number {
   let count = 0;

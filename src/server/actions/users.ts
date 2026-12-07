@@ -7,7 +7,8 @@ import { allowedDomain, isAllowedEmail } from "@/auth";
 import { db, schema as s } from "@/db";
 import { openBatches, type Role } from "@/server/admin-users";
 import { audit } from "@/server/audit";
-import { enrol } from "@/server/enrol";
+import { canJoin } from "@/lib/audience";
+import { ADMIN_FIX, audienceProblem, batchProgram, enrol } from "@/server/enrol";
 import { actionUser, fullName } from "@/server/session";
 import { sendInvite } from "@/server/tokens";
 
@@ -45,12 +46,7 @@ async function pickBatch(batchId: string | null) {
   const open = await openBatches();
   if (!open.some((b) => b.id === batchId)) throw new Error("That batch has finished or no longer exists. Pick another.");
   const batch = await db.query.batches.findFirst({ where: eq(s.batches.id, batchId) });
-  const [p] = await db
-    .select({ name: s.programs.name })
-    .from(s.programVersions)
-    .innerJoin(s.programs, eq(s.programs.id, s.programVersions.programId))
-    .where(eq(s.programVersions.id, batch!.programVersionId));
-  return { batch: batch!, programName: p!.name };
+  return { batch: batch!, program: await batchProgram(batch!) };
 }
 
 type NewPerson = { email: string; firstName: string; lastName: string; role: Role; departmentId: string | null };
@@ -58,6 +54,16 @@ type NewPerson = { email: string; firstName: string; lastName: string; role: Rol
 /** Create accounts, add trainees to the batch, send invite emails. Callers have validated the rows. */
 async function createPeople(admin: typeof s.users.$inferSelect, people: NewPerson[], batchId: string | null, sendEmails: boolean, via: "invite" | "import") {
   const picked = await pickBatch(batchId);
+  if (picked) {
+    // check the program's audience before creating anyone, so nobody is half-added
+    const problem = await audienceProblem(
+      picked.program,
+      picked.batch.departmentId,
+      people.filter((p) => p.role === "trainee").map((p) => ({ name: `${p.firstName} ${p.lastName}`.trim() || p.email, departmentId: p.departmentId })),
+      "Pick a department the program is for, or a batch of another program.",
+    );
+    if (problem) throw new Error(problem);
+  }
   const created = await db
     .insert(s.users)
     .values(people.map((p) => ({ ...p, departmentId: p.departmentId ?? (p.role === "trainee" ? (picked?.batch.departmentId ?? null) : null), status: "invited" as const })))
@@ -67,7 +73,7 @@ async function createPeople(admin: typeof s.users.$inferSelect, people: NewPerso
     await audit({ actorId: admin.id, action: "user.invite", targetType: "user", targetId: u.id, after: { email: u.email, role: u.role, departmentId: u.departmentId, via } });
   }
   const trainees = created.filter((u) => u.role === "trainee").map((u) => u.id);
-  if (picked && trainees.length) await enrol(picked.batch, picked.programName, trainees, admin.id);
+  if (picked && trainees.length) await enrol(picked.batch, trainees, admin.id, ADMIN_FIX);
   if (sendEmails) for (const u of created) await sendInvite(u, fullName(admin));
   return created;
 }
@@ -116,7 +122,7 @@ const importRow = z.object({ name: z.string().max(120), email: z.string().max(20
 export type ImportRow = z.infer<typeof importRow>;
 export type CheckedRow = ImportRow & { problem: string | null };
 
-async function checkRows(rows: ImportRow[], batchDepartmentId: string | null) {
+async function checkRows(rows: ImportRow[], batch: { departmentId: string | null; audience: string[] | null } | null) {
   const depts = await db.query.departments.findMany();
   const byName = new Map(depts.map((dep) => [dep.name.trim().toLowerCase(), dep.id]));
   const emails = rows.map((r) => r.email.trim().toLowerCase()).filter(Boolean);
@@ -136,7 +142,8 @@ async function checkRows(rows: ImportRow[], batchDepartmentId: string | null) {
     else if (taken.has(email)) problem = "Already has an account";
     else if (!role.safeParse(roleKey).success) problem = "Role must be Trainee, Trainer or Admin";
     else if (deptKey && !departmentId) problem = "Unknown department";
-    else if (roleKey === "trainee" && !departmentId && !batchDepartmentId) problem = "Trainees need a department";
+    else if (roleKey === "trainee" && !departmentId && !batch?.departmentId) problem = "Trainees need a department";
+    else if (roleKey === "trainee" && batch && !canJoin(batch.audience, departmentId, batch.departmentId)) problem = "Batch's program isn't for this department";
     seen.add(email);
     return { row: { ...r, email, role: roleKey, problem } as CheckedRow, person: problem ? null : { email, ...splitName(r.name), role: roleKey, departmentId } };
   });
@@ -150,7 +157,7 @@ export async function checkImport(input: z.input<typeof checkInput>): Promise<{ 
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]!.message };
   try {
     const picked = await pickBatch(parsed.data.batchId);
-    return { ok: true, rows: (await checkRows(parsed.data.rows, picked?.batch.departmentId ?? null)).map((c) => c.row) };
+    return { ok: true, rows: (await checkRows(parsed.data.rows, picked && { departmentId: picked.batch.departmentId, audience: picked.program.audienceDepartmentIds })).map((c) => c.row) };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }
@@ -164,7 +171,7 @@ export async function importUsers(input: z.input<typeof runInput>): Promise<{ ok
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]!.message };
   try {
     const picked = await pickBatch(parsed.data.batchId);
-    const checked = await checkRows(parsed.data.rows, picked?.batch.departmentId ?? null);
+    const checked = await checkRows(parsed.data.rows, picked && { departmentId: picked.batch.departmentId, audience: picked.program.audienceDepartmentIds });
     const people = checked.map((c) => c.person).filter((p): p is NewPerson => !!p);
     if (!people.length) return { ok: false, error: "None of the rows are ready to import." };
     const created = await createPeople(admin, people, parsed.data.batchId, parsed.data.sendInvites, "import");

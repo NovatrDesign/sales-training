@@ -40,3 +40,21 @@ describe("previousMonth", () => {
     expect(previousMonth("2026-12-01")).toBe("2026-11");
   });
 });
+
+describe("planStart (late joiners)", () => {
+  it("follows the batch for anyone added by its start day", async () => {
+    const { planStart, istInstant } = await import("./time");
+    const b = { startDate: "2026-12-03", unlockHour: 9 };
+    expect(planStart(b, istInstant("2026-11-20", 15))).toBe("2026-12-03");
+    expect(planStart(b, istInstant("2026-12-03", 16))).toBe("2026-12-03");
+  });
+  it("starts a late joiner on the day they join, or the next working day", async () => {
+    const { planStart, istInstant } = await import("./time");
+    const b = { startDate: "2026-12-03", unlockHour: 9 };
+    expect(planStart(b, istInstant("2026-12-07", 8, 30))).toBe("2026-12-07"); // Mon before 9
+    expect(planStart(b, istInstant("2026-12-07", 11))).toBe("2026-12-08"); // Mon after 9
+    expect(planStart(b, istInstant("2026-12-11", 14))).toBe("2026-12-14"); // Fri afternoon → Mon
+    expect(planStart(b, istInstant("2026-12-12", 10))).toBe("2026-12-14"); // Sat → Mon
+  });
+});
+

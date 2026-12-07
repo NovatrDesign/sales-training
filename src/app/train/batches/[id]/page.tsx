@@ -14,7 +14,7 @@ import { Card, CardLink, EmptyState, PageHeader, StatCard } from "@/components/u
 import { ProgressBar } from "@/components/ui/progress";
 import { db, schema as s } from "@/db";
 import { dayUnlockAt, formatDay, formatRelative, formatTime, istInstant, istYmd } from "@/lib/time";
-import { traineePool } from "@/server/batch-form";
+import { batchAudience, traineePool } from "@/server/batch-form";
 import { loadProgramState } from "@/server/learning";
 import { requireUser } from "@/server/session";
 import { trainerBatchSummaries } from "@/server/staff";
@@ -37,7 +37,7 @@ export default async function BatchDetail({ params }: { params: Promise<{ id: st
   const batch = (await db.query.batches.findFirst({ where: eq(s.batches.id, id) }))!;
   const version = (await db.query.programVersions.findFirst({ where: eq(s.programVersions.id, batch.programVersionId) }))!;
   const program = (await db.query.programs.findFirst({ where: eq(s.programs.id, version.programId) }))!;
-  const [dayRows, trainers, openQ, scores, pool, nudges] = await Promise.all([
+  const [dayRows, trainers, openQ, scores, pool, audience, nudges] = await Promise.all([
     db.query.days.findMany({ where: eq(s.days.versionId, version.id), orderBy: asc(s.days.order) }),
     db
       .select({ first: s.users.firstName, last: s.users.lastName, primary: s.batchTrainers.isPrimary })
@@ -53,6 +53,7 @@ export default async function BatchDetail({ params }: { params: Promise<{ id: st
       : [],
     Promise.all(b.rows.map((r) => loadProgramState(r.enrolmentId, r.userId).then((st) => st?.scores.overall ?? null))),
     b.state !== "completed" ? traineePool() : [],
+    db.query.programs.findFirst({ where: eq(s.programs.id, b.programId), columns: { audienceDepartmentIds: true } }).then((p) => batchAudience(p?.audienceDepartmentIds ?? null, b.departmentId)),
     db.query.auditEvents.findMany({
       where: and(eq(s.auditEvents.action, "batch.nudge"), eq(s.auditEvents.targetId, id), gte(s.auditEvents.createdAt, new Date(Date.now() - 24 * 3600_000))),
       orderBy: desc(s.auditEvents.createdAt),
@@ -120,7 +121,7 @@ export default async function BatchDetail({ params }: { params: Promise<{ id: st
               Report
             </LinkButton>
             {nudgeable.length > 0 && <NudgeButton batchId={b.id} batchName={b.name} programName={b.programName} candidates={nudgeable} />}
-            {b.state !== "completed" && <AddPeopleButton pool={pool} batches={[{ id: b.id, name: b.name }]} batchId={b.id} enrolled={{ [b.id]: b.rows.map((r) => r.userId) }} label="Add trainees" />}
+            {b.state !== "completed" && <AddPeopleButton pool={pool} batches={[{ id: b.id, name: b.name, audience }]} batchId={b.id} enrolled={{ [b.id]: b.rows.map((r) => r.userId) }} label="Add trainees" />}
           </>
         }
       />
