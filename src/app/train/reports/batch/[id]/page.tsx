@@ -12,6 +12,7 @@ import { batchRatingCard } from "@/server/ratings";
 import { starsLabel } from "@/lib/ratings";
 import { Stars } from "@/components/learn/items/rating";
 import { requireUser } from "@/server/session";
+import { trainerCan } from "@/server/permissions";
 import { trainerBatches } from "@/server/staff";
 import { STATUS_LABEL } from "@/server/trainees";
 
@@ -22,6 +23,7 @@ const pc = (v: number | null | undefined) => (v == null ? "–" : `${v}%`);
 /** Batch report (Figma 1268:4089). */
 export default async function BatchReportPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ sort?: string; print?: string; remarks?: string }> }) {
   const user = await requireUser("trainer");
+  const may = await trainerCan(user);
   const { id } = await params;
   const sp = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
@@ -44,7 +46,7 @@ export default async function BatchReportPage({ params, searchParams }: { params
         title="Batch report"
         subtitle={subtitle}
         breadcrumb={printing ? undefined : [{ label: "Reports", href: "/train/reports" }]}
-        actions={printing ? undefined : <ExportButton targets={targets} initial={`batch:${id}`} />}
+        actions={printing || !may["reports.export"] ? undefined : <ExportButton targets={targets} initial={`batch:${id}`} />}
       />
       {!printing && <ReportPicker people={people.map((p) => ({ value: p.enrolmentId, label: p.label }))} batches={batches.map((b) => ({ value: b.id, label: `${b.name} · batch report` }))} batchId={id} />}
 

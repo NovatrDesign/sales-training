@@ -11,6 +11,7 @@ import { Card, EmptyState, PageHeader } from "@/components/ui/card";
 import { ProgressBar } from "@/components/ui/progress";
 import { openBatchesFor, traineePool } from "@/server/batch-form";
 import { requireUser } from "@/server/session";
+import { trainerCan } from "@/server/permissions";
 import { trainerBatches } from "@/server/staff";
 import { STATUS_LABEL, trainerTrainees, type TraineeStatus } from "@/server/trainees";
 
@@ -21,7 +22,8 @@ const BAR: Record<TraineeStatus, "brand" | "warning" | "success"> = { on_track: 
 export default async function TraineesPage({ searchParams }: { searchParams: Promise<{ q?: string; batch?: string; status?: string }> }) {
   const user = await requireUser("trainer");
   const sp = await searchParams;
-  const [all, batches, pool, open] = await Promise.all([trainerTrainees(user.id), trainerBatches(user.id), traineePool(), openBatchesFor(user.id)]);
+  const [all, batches, pool, open] = await Promise.all([trainerTrainees(user.id), trainerBatches(user.id), traineePool(user), openBatchesFor(user.id)]);
+  const may = await trainerCan(user);
   const q = (sp.q ?? "").trim().toLowerCase();
   const rows = all
     .filter((r) => !q || r.name.toLowerCase().includes(q) || r.email.toLowerCase().includes(q))
@@ -40,7 +42,7 @@ export default async function TraineesPage({ searchParams }: { searchParams: Pro
               <Download className="size-4" aria-hidden />
               Export
             </a>
-            <AddPeopleButton pool={pool} batches={open.batches} enrolled={open.enrolled} />
+            {may["batches.add_trainees"] && <AddPeopleButton pool={pool} batches={open.batches} enrolled={open.enrolled} />}
           </>
         }
       />

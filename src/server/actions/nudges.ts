@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { and, eq, inArray, ne } from "drizzle-orm";
 import { z } from "zod";
+import { requirePermission } from "@/server/permissions";
 import { db, schema as s } from "@/db";
 import { audit } from "@/server/audit";
 import { notifyUsers } from "@/server/notify";
@@ -21,6 +22,7 @@ export type NudgeInput = z.input<typeof input>;
 export async function sendNudge(raw: NudgeInput): Promise<{ ok: true; sent: number } | { ok: false; error: string }> {
   try {
     const user = await actionUser("trainer");
+    await requirePermission(user, "nudges.send");
     const d = input.parse(raw);
     if (!d.inApp && !d.email) throw new Error("Choose in-app, email or both.");
     const onBatch = await db.query.batchTrainers.findFirst({ where: and(eq(s.batchTrainers.batchId, d.batchId), eq(s.batchTrainers.userId, user.id)) });

@@ -6,6 +6,8 @@ import { Avatar } from "@/components/ui/avatar";
 import { Card, PageHeader } from "@/components/ui/card";
 import { adminUsers, ROLE_LABEL, ROLES, type Role } from "@/server/admin-users";
 import { requireUser } from "@/server/session";
+import { trainerPermissions } from "@/server/permissions";
+import { TrainerPermissionsForm } from "@/components/admin/trainer-permissions";
 
 export const metadata: Metadata = { title: "Roles" };
 
@@ -35,39 +37,31 @@ const CAPABILITIES: Record<Role, { intro: string; groups: [string, Line[]][] }> 
       ],
     ],
   },
+  // Most trainer permissions are switches (src/lib/permissions.ts); these lines never change.
   trainer: {
-    intro: "What trainers can see and do.",
+    intro: "What trainers can see and do. Switch permissions on or off for every trainer at once.",
     groups: [
       [
         "Batches and trainees",
         [
           ["See trainees in their batches", true],
-          ["Create batches", true, "They become the batch's trainer"],
-          ["Add trainees to their batches", true, "Only people who already have an account"],
           ["Invite new people", false, "Admins only"],
-          ["See trainees in other batches", false],
+          ["See trainees in other trainers' batches", false],
         ],
       ],
       [
         "Content",
         [
-          ["Create programs", true],
-          ["Edit programs they own and submit them for approval", true],
           ["Publish programs", false, "An admin approves and publishes"],
-          ["Edit programs other trainers own", false],
-          ["Delete programs", false],
+          ["Edit programs other trainers own", false, "Unless an admin adds them to the program"],
+          ["Delete programs", false, "Admins archive programs"],
         ],
       ],
       [
         "Reviews and reports",
         [
-          ["Review assignments and assessments", true],
-          ["Assign retraining", true],
-          ["Mark Q&A attendance", true],
-          ["Answer and hand over queries", true],
-          ["Export reports for their batches", true],
+          ["Answer queries from their batches", true],
           ["See ratings on their batches", true, "Averages, tags and comments"],
-          ["See who left a rating", false, "Locked off for every role"],
         ],
       ],
     ],
@@ -114,6 +108,7 @@ export default async function RolePage({ params }: { params: Promise<{ role: str
   const r = role as Role;
   const people = (await adminUsers()).filter((u) => u.role === r && u.status !== "deactivated");
   const cap = CAPABILITIES[r];
+  const perms = r === "trainer" ? await trainerPermissions() : null;
 
   return (
     <>
@@ -124,7 +119,14 @@ export default async function RolePage({ params }: { params: Promise<{ role: str
       />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <Card title="Permissions">
-          <p className="-mt-2 mb-5 text-body text-tertiary">Permissions are fixed in this version. Change what someone can do by changing their role.</p>
+          {perms ? (
+            <>
+              <p className="-mt-2 mb-5 text-body text-tertiary">Changes apply to every trainer straight away and go to the audit log. Admins can always do what trainers can.</p>
+              <TrainerPermissionsForm values={perms} fixed={cap.groups.flatMap(([group, lines]) => lines.map(([label, allowed, note]) => ({ group, label, allowed, note })))} />
+            </>
+          ) : (
+          <>
+          <p className="-mt-2 mb-5 text-body text-tertiary">{ROLE_LABEL[r]} permissions are fixed. Change what someone can do by changing their role.</p>
           <div className="flex flex-col gap-6">
             {cap.groups.map(([group, lines]) => (
               <section key={group}>
@@ -153,6 +155,8 @@ export default async function RolePage({ params }: { params: Promise<{ role: str
               </section>
             ))}
           </div>
+          </>
+          )}
         </Card>
         <Card title="People with this role">
           {people.length ? (

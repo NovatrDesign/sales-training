@@ -10,6 +10,7 @@ import { ProgressBar } from "@/components/ui/progress";
 import { formatDay } from "@/lib/time";
 import { reportPeople, traineeReport } from "@/server/reports";
 import { requireUser } from "@/server/session";
+import { trainerCan } from "@/server/permissions";
 import { trainerBatches } from "@/server/staff";
 import { STATUS_LABEL } from "@/server/trainees";
 
@@ -21,6 +22,7 @@ const pc = (v: number | null | undefined) => (v == null ? "–" : `${v}%`);
 /** Reports › trainee report (Figma 1268:4456, behind the Export dialog). */
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ e?: string; print?: string; remarks?: string }> }) {
   const user = await requireUser("trainer");
+  const may = await trainerCan(user);
   const sp = await searchParams;
   const [people, batches] = await Promise.all([reportPeople(user.id), trainerBatches(user.id)]);
   const chosen = isUuid(sp.e) && people.some((p) => p.enrolmentId === sp.e) ? sp.e! : people[0]?.enrolmentId;
@@ -56,7 +58,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       <PageHeader
         title={printing ? `${r.user.name} · report` : "Reports"}
         subtitle={printing ? `${r.row.batchName} · ${r.row.programName} · ${formatDay(new Date())}` : "Report of each trainee. Pick a trainee to see their report."}
-        actions={!printing && targets.length ? <ExportButton targets={targets} initial={targets[0]!.value} label="Download PDF" /> : undefined}
+        actions={!printing && may["reports.export"] && targets.length ? <ExportButton targets={targets} initial={targets[0]!.value} label="Download PDF" /> : undefined}
       />
       {!printing && (
         <ReportPicker

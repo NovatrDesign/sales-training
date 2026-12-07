@@ -8,6 +8,7 @@ import { Card, EmptyState, PageHeader } from "@/components/ui/card";
 import { ASSIGNMENT_PASS_PERCENT } from "@/lib/scoring";
 import { formatDateTime } from "@/lib/time";
 import { loadAttemptForReview, loadSubmissionForReview, nextInQueue } from "@/server/reviews";
+import { PermissionNotice } from "@/components/staff/permission-notice";
 import { requireUser } from "@/server/session";
 
 export const metadata: Metadata = { title: "Review submission" };
@@ -119,6 +120,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
       return (
         <>
           <PageHeader title={activity.title} subtitle={subtitle} breadcrumb={crumbs} />
+          <PermissionNotice user={user} permission="reviews.score" />
           <Card>
             <EmptyState
               icon={FileText}
@@ -167,6 +169,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
         subtitle={`${name} · ${att.batch.name}${att.attempt.submittedAt ? ` · submitted ${formatDateTime(att.attempt.submittedAt)}` : ""}`}
         breadcrumb={crumbs}
       />
+      <PermissionNotice user={user} permission="reviews.score" />
       <div className="grid gap-[26px] lg:grid-cols-[minmax(0,1fr)_320px]">
         <Card title="Mark each answer" titleId="answers">
           {att.attempt.needsReview ? (

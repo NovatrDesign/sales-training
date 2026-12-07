@@ -3,10 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
+import { denied, outsideTrainerDepartment } from "@/server/permissions";
 import { db, schema as s } from "@/db";
 import { istYmd, nthWorkingDay } from "@/lib/time";
 import { audit } from "@/server/audit";
 import { enrol } from "@/server/enrol";
+import { listNames } from "@/lib/audience";
 import { actionUser } from "@/server/session";
 
 type Result = { ok: true; href: string; added: number } | { ok: false; error: string };
@@ -38,9 +40,13 @@ async function liveVersion(programId: string) {
 /** "Create batch" (Figma 1299:6037). The creating trainer becomes the primary trainer. */
 export async function createBatch(input: z.input<typeof createInput>): Promise<Result> {
   const user = await actionUser("trainer");
+  const no = (await denied(user, "batches.create")) ?? (input.traineeIds?.length ? await denied(user, "batches.add_trainees") : null);
+  if (no) return { ok: false, error: no };
   const parsed = createInput.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]!.message };
   const d = parsed.data;
+  const outside = await outsideTrainerDepartment(user, d.traineeIds);
+  if (outside.length) return { ok: false, error: `${listNames(outside)} ${outside.length === 1 ? "is" : "are"} in another department. Trainers can only add people from their own department.` };
   const live = await liveVersion(d.programId);
   if (!live) return { ok: false, error: "That program isn't live. Pick another one." };
   if (d.departmentId && !(await db.query.departments.findFirst({ where: eq(s.departments.id, d.departmentId) }))) {
@@ -76,8 +82,12 @@ const addInput = z.object({ batchId: z.string().uuid("Pick a batch."), traineeId
 /** "Add to batch" / "Add trainees". Only a trainer on that batch, and not once it has finished. */
 export async function addToBatch(input: z.input<typeof addInput>): Promise<Result> {
   const user = await actionUser("trainer");
+  const no = await denied(user, "batches.add_trainees");
+  if (no) return { ok: false, error: no };
   const parsed = addInput.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]!.message };
+  const outside = await outsideTrainerDepartment(user, parsed.data.traineeIds);
+  if (outside.length) return { ok: false, error: `${listNames(outside)} ${outside.length === 1 ? "is" : "are"} in another department. Trainers can only add people from their own department.` };
   const [row] = await db
     .select({ batch: s.batches, program: s.programs.name, length: s.programs.lengthDays })
     .from(s.batches)

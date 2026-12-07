@@ -12,7 +12,7 @@ export default async function NewBatch() {
   const [programs, departments, pool] = await Promise.all([
     livePrograms(),
     db.query.departments.findMany({ orderBy: s.departments.name, columns: { id: true, name: true } }),
-    traineePool(),
+    traineePool(user),
   ]);
   return (
     <CreateBatchForm

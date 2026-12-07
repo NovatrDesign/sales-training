@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
+import { requirePermission } from "@/server/permissions";
 import { db, schema as s } from "@/db";
 import { audit } from "@/server/audit";
 import { actionUser } from "@/server/session";
@@ -18,6 +19,7 @@ const input = z.object({
 export async function markAttendance(raw: z.input<typeof input>): Promise<{ ok: true; added: number; removed: number } | { ok: false; error: string }> {
   try {
     const user = await actionUser("trainer");
+    await requirePermission(user, "attendance.mark");
     const d = input.parse(raw);
     const onBatch = await db.query.batchTrainers.findFirst({ where: and(eq(s.batchTrainers.batchId, d.batchId), eq(s.batchTrainers.userId, user.id)) });
     if (!onBatch) throw new Error("You can only mark attendance for your own batches.");

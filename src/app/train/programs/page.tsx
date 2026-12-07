@@ -5,6 +5,7 @@ import { LinkButton } from "@/components/ui/button";
 import { EmptyState, PageHeader } from "@/components/ui/card";
 import { trainerPrograms } from "@/server/programs";
 import { requireUser } from "@/server/session";
+import { trainerCan } from "@/server/permissions";
 
 export const metadata: Metadata = { title: "Programs" };
 
@@ -16,7 +17,7 @@ const STATUS: Record<string, { label: string; tone: Tone }> = {
 
 export default async function ProgramsPage() {
   const user = await requireUser("trainer");
-  const cards = await trainerPrograms(user.id);
+  const [cards, may] = await Promise.all([trainerPrograms(user.id), trainerCan(user)]);
   const n = (v: number, one: string) => `${v} ${one}${v === 1 ? "" : "s"}`;
   return (
     <>
@@ -24,9 +25,11 @@ export default async function ProgramsPage() {
         title="Programs"
         subtitle="Add, edit and modify the programs you train."
         actions={
-          <LinkButton href="/train/programs/new" icon={<Plus className="size-4" aria-hidden />}>
-            New program
-          </LinkButton>
+          may["programs.create"] ? (
+            <LinkButton href="/train/programs/new" icon={<Plus className="size-4" aria-hidden />}>
+              New program
+            </LinkButton>
+          ) : undefined
         }
       />
       {cards.length ? (
@@ -69,7 +72,7 @@ export default async function ProgramsPage() {
         </ul>
       ) : (
         <div className="rounded-xl border border-subtle bg-surface">
-          <EmptyState icon={FolderKanban} title="No programs yet" body="Programs you're listed on, or that your batches follow, show here." action={<LinkButton href="/train/programs/new">New program</LinkButton>} />
+          <EmptyState icon={FolderKanban} title="No programs yet" body="Programs you're listed on, or that your batches follow, show here." action={may["programs.create"] ? <LinkButton href="/train/programs/new">New program</LinkButton> : undefined} />
         </div>
       )}
     </>

@@ -10,6 +10,7 @@ import { ProgressBar } from "@/components/ui/progress";
 import { cn } from "@/lib/cn";
 import { formatDay, istInstant } from "@/lib/time";
 import { requireUser } from "@/server/session";
+import { trainerCan } from "@/server/permissions";
 import { trainerBatchSummaries, type BatchState } from "@/server/staff";
 
 export const metadata: Metadata = { title: "Batches" };
@@ -31,7 +32,7 @@ export default async function BatchesPage({ searchParams }: { searchParams: Prom
   const user = await requireUser("trainer");
   const sp = await searchParams;
   const tab = (TABS.find((t) => t.key === sp.tab)?.key ?? "ongoing") as BatchState;
-  const all = await trainerBatchSummaries(user.id);
+  const [all, may] = await Promise.all([trainerBatchSummaries(user.id), trainerCan(user)]);
   const filtered = all.filter((b) => (!sp.program || b.programId === sp.program) && (!sp.department || b.departmentId === sp.department));
   const rows = filtered.filter((b) => b.state === tab);
   const programs = [...new Map(all.map((b) => [b.programId, b.programName])).entries()];
@@ -54,9 +55,11 @@ export default async function BatchesPage({ searchParams }: { searchParams: Prom
         title="Batches"
         subtitle="Every batch you train, across programs and departments."
         actions={
-          <LinkButton href="/train/batches/new" icon={<Plus className="size-4" aria-hidden />}>
-            Create batch
-          </LinkButton>
+          may["batches.create"] ? (
+            <LinkButton href="/train/batches/new" icon={<Plus className="size-4" aria-hidden />}>
+              Create batch
+            </LinkButton>
+          ) : undefined
         }
       />
       <div className="flex flex-wrap items-center justify-between gap-3">

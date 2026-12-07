@@ -223,7 +223,7 @@ async function DataAndAccess() {
           <Card title="Who sees what" titleId="privacy">
             <SettingList>
               <SettingRow title="Trainees" body="Only their own progress, scores, submissions and queries." />
-              <SettingRow title="Trainers" body="Progress and scores for the trainees in their batches, and the programs they own or are added to. When adding people to a batch they can pick any trainee by name." />
+              <SettingRow title="Trainers" body="Progress and scores for the trainees in their batches, and the programs they own or are added to. When adding people to a batch they pick from their own department, or from any department if the Trainer role allows it." />
               <SettingRow title="Admins" body="Everyone and everything, including the audit log." />
               <SettingRow title="Uploaded files" body="The person who uploaded them, the trainers of their batch, people in the same query thread, and admins." />
               <SettingRow title="Lecture and session ratings" body="Trainers and admins see averages, tags and comments, never who gave them. The data download leaves the author out too.">
@@ -231,9 +231,9 @@ async function DataAndAccess() {
               </SettingRow>
             </SettingList>
             <p className="mt-5 text-caption text-tertiary">
-              Fixed for each role.{" "}
+              Trainer permissions can be switched on and off.{" "}
               <Link href="/admin/roles/trainer" className="font-semibold text-brand-600 hover:underline">
-                See what each role can do
+                Edit the Trainer role
               </Link>
               .
             </p>

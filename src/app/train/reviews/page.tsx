@@ -10,6 +10,7 @@ import { Card, EmptyState, PageHeader } from "@/components/ui/card";
 import { cn } from "@/lib/cn";
 import { formatRelative } from "@/lib/time";
 import { reviewQueue, type QueueFilter } from "@/server/reviews";
+import { PermissionNotice } from "@/components/staff/permission-notice";
 import { requireUser } from "@/server/session";
 import { trainerBatches } from "@/server/staff";
 
@@ -58,6 +59,7 @@ export default async function ReviewQueue({ searchParams }: { searchParams: Prom
           </>
         }
       />
+      <PermissionNotice user={user} permission="reviews.score" />
       {sp.done && !all.length && (
         <div role="status" className="flex items-center gap-2 rounded-md bg-success-bg px-4 py-3 text-body font-semibold text-success">
           <CheckCircle2 className="size-4" aria-hidden /> Queue cleared. Nice work.

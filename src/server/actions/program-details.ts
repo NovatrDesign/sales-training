@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
+import { requirePermission } from "@/server/permissions";
 import { db, schema as s } from "@/db";
 import { audit } from "@/server/audit";
 import { parseProgramSheet, SHEET_LIMITS } from "@/lib/program-sheet";
@@ -46,6 +47,7 @@ const fail = (e: unknown): Result => ({ ok: false, error: e instanceof z.ZodErro
 export async function createProgram(input: CreateProgramInput): Promise<Result> {
   try {
     const user = await actionUser("trainer");
+    await requirePermission(user, "programs.create");
     const d = createInput.parse(input);
     const departmentIds = await checkDepartments(d.departmentIds);
     let source: { versionId: string; days: number } | null = null;
@@ -90,6 +92,7 @@ export async function createProgram(input: CreateProgramInput): Promise<Result> 
 export async function updateProgramDetails(programId: string, input: ProgramDetailsInput): Promise<Result> {
   try {
     const user = await actionUser("trainer");
+    await requirePermission(user, "programs.edit");
     if (!z.string().uuid().safeParse(programId).success || !(await trainerProgramIds(user.id)).includes(programId)) throw new Error("You can't edit this program.");
     await assertNotArchived(programId);
     const d = details.parse(input);
@@ -127,6 +130,7 @@ const sheetRows = z
 export async function importProgram(input: ProgramDetailsInput, rows: string[][]): Promise<Result & { days?: number; items?: number }> {
   try {
     const user = await actionUser("trainer");
+    await requirePermission(user, "programs.create");
     const d = details.parse(input);
     const departmentIds = await checkDepartments(d.departmentIds);
     const plan = parseProgramSheet(sheetRows.parse(rows));

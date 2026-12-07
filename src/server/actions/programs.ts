@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { and, asc, eq, inArray, ne } from "drizzle-orm";
 import { z } from "zod";
+import { requirePermission } from "@/server/permissions";
 import { db, schema as s } from "@/db";
 import { youtubeId } from "@/lib/program-sheet";
 import { audit } from "@/server/audit";
@@ -15,6 +16,7 @@ const uuid = z.string().uuid();
 
 async function access(programId: string, { locked = false } = {}) {
   const user = await actionUser("trainer");
+  await requirePermission(user, "programs.edit");
   if (!uuid.safeParse(programId).success || !(await trainerProgramIds(user.id)).includes(programId)) throw new Error("You can't edit this program.");
   await assertNotArchived(programId);
   if (!locked) await assertNotSubmitted(programId);

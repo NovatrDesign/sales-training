@@ -1,4 +1,5 @@
 import "server-only";
+import { TRAINER_PERMISSIONS } from "@/lib/permissions";
 import { and, count, desc, eq, gte, inArray, like, or, type SQL } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { escalateLabel, sessionLabel } from "@/lib/org-settings";
@@ -10,7 +11,7 @@ import { describeAudit } from "@/server/staff";
 type Tone = "brand" | "info" | "warning" | "success" | "neutral" | "error";
 export const AUDIT_KINDS = {
   programs: { label: "Programs", tone: "brand", prefixes: ["program."] },
-  people: { label: "People and roles", tone: "info", prefixes: ["user.", "department.", "team.", "trainer."] },
+  people: { label: "People and roles", tone: "info", prefixes: ["user.", "department.", "team.", "trainer.", "role."] },
   queries: { label: "Queries", tone: "warning", prefixes: ["query."] },
   training: { label: "Training", tone: "success", prefixes: ["batch.", "attendance.", "retraining.", "enrolment."] },
   signins: { label: "Sign-ins", tone: "neutral", prefixes: ["auth."] },
@@ -191,6 +192,11 @@ function detail(e: Ev, n: Lookup): string {
       return Object.keys(a)
         .map((k) => `${SETTING_LABEL[k] ?? k} ${settingValue(k, b[k])} → ${settingValue(k, a[k])}`)
         .join(", ");
+    case "role.update":
+      // In the order the Trainer role page lists them (jsonb doesn't keep key order).
+      return `Trainer role: ${TRAINER_PERMISSIONS.filter((p) => p.key in a)
+        .map((p) => `${p.label} ${a[p.key] ? "on" : "off"}`)
+        .join(", ")}`;
     case "data.export":
       return `${plural(Number(a.tables ?? 0), "table")} downloaded as CSV`;
     default:

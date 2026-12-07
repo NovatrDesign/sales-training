@@ -184,8 +184,15 @@ Other rules implemented from the PRD:
   deleted only when it's empty: nobody in it (deactivated people included) and no batches ever
   run in it. Its teams go with it, programs stop targeting it, and its monthly report emails
   stop. "Copy programs from another department" from the design isn't built.
-- **Role permissions are fixed**: each role page lists what that role can do, but the
-  permissions can't be edited. The `role_permissions` table is not used yet.
+- **Role permissions**: only the Trainer role can be edited (Users and roles › Trainer). Admins
+  can switch on or off: creating batches, adding trainees, adding trainees from other
+  departments, nudges, attendance, creating and editing programs, reviewing, retraining plans,
+  reassigning queries and exporting reports. Changes apply straight away, are audited, and are
+  checked on the server as well as hidden in the pages. "See who left a rating" is locked off,
+  since ratings are always anonymous. Admin and Trainee permissions are fixed. Adding trainees
+  from other departments is **off by default** (per the PRD); before, trainers could add anyone
+  the program's audience allowed, so switch it on to keep that. Reassigning a query isn't hidden
+  when it's switched off, but the server refuses it with a message saying why.
 - **Scheduled reminders** run once a day by default (see Environment), so "due in 2 hours"
   reminders only go out if the job runs more often, and "due within a day" reminders reach an item
   at the first run inside its last 24 hours. Emails held for quiet hours go out at the next run, or

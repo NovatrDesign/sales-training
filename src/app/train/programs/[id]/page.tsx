@@ -13,6 +13,7 @@ import { categoryOf, TYPE_LABEL } from "@/lib/categories";
 import { cn } from "@/lib/cn";
 import { formatDateTime, formatDay } from "@/lib/time";
 import { checkCurriculum, loadCurriculum, trainerProgramIds } from "@/server/programs";
+import { PermissionNotice } from "@/components/staff/permission-notice";
 import { requireUser } from "@/server/session";
 
 export const metadata: Metadata = { title: "Curriculum" };
@@ -70,6 +71,7 @@ export default async function CurriculumPage({ params, searchParams }: { params:
           </>
         }
       />
+      <PermissionNotice user={user} permission="programs.edit" />
 
       {neverPublished && <ProgramSteps current={!items.length ? 2 : issues.some((i) => i.level === "error") ? 3 : 4} />}
       {archived && (

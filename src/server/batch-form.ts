@@ -1,17 +1,29 @@
 import "server-only";
-import { and, asc, count, desc, eq, inArray, ne } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNull, ne, or } from "drizzle-orm";
 import { db, schema as s } from "@/db";
+import { can } from "@/server/permissions";
 import type { Audience, BatchOption, Person, ProgramOption } from "@/components/staff/batch-forms";
 import { listNames } from "@/lib/audience";
 import { istYmd, nthWorkingDay } from "@/lib/time";
 
 /** Everyone who can be added to a batch: trainees who aren't deactivated. */
-export async function traineePool(): Promise<Person[]> {
+/**
+ * Trainees a trainer can add to a batch. With "Add trainees from other departments" off, only
+ * people in their own department or with none.
+ */
+export async function traineePool(user: { role: string; departmentId: string | null }): Promise<Person[]> {
+  const anyDept = await can(user, "trainees.other_departments");
   const rows = await db
     .select({ id: s.users.id, firstName: s.users.firstName, lastName: s.users.lastName, email: s.users.email, jobTitle: s.users.jobTitle, departmentId: s.users.departmentId, department: s.departments.name })
     .from(s.users)
     .leftJoin(s.departments, eq(s.departments.id, s.users.departmentId))
-    .where(and(eq(s.users.role, "trainee"), ne(s.users.status, "deactivated")))
+    .where(
+      and(
+        eq(s.users.role, "trainee"),
+        ne(s.users.status, "deactivated"),
+        anyDept ? undefined : user.departmentId ? or(isNull(s.users.departmentId), eq(s.users.departmentId, user.departmentId)) : isNull(s.users.departmentId),
+      ),
+    )
     .orderBy(asc(s.users.firstName), asc(s.users.lastName));
   return rows.map((u) => ({ id: u.id, name: `${u.firstName} ${u.lastName}`.trim(), email: u.email, jobTitle: u.jobTitle, departmentId: u.departmentId, department: u.department }));
 }

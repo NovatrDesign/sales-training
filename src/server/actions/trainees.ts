@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
+import { denied } from "@/server/permissions";
 import { db, schema as s } from "@/db";
 import { formatDay, istInstant, istYmd } from "@/lib/time";
 import { audit } from "@/server/audit";
@@ -43,6 +44,8 @@ const planInput = z.object({
 /** Trainer on the trainee's batch assigns items to revisit and, optionally, one retake. */
 export async function assignRetraining(input: z.input<typeof planInput>): Promise<{ ok: boolean; error?: string }> {
   const user = await actionUser("trainer");
+  const no = await denied(user, "retraining.assign");
+  if (no) return { ok: false, error: no };
   const parsed = planInput.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]!.message };
   const d = parsed.data;
@@ -90,6 +93,8 @@ export async function assignRetraining(input: z.input<typeof planInput>): Promis
 /** Cancel an active plan. The trainee goes back to their normal status when no plan is left. */
 export async function cancelRetraining(planId: string): Promise<{ ok: boolean; error?: string }> {
   const user = await actionUser("trainer");
+  const no = await denied(user, "retraining.assign");
+  if (no) return { ok: false, error: no };
   const id = z.string().uuid().safeParse(planId);
   if (!id.success) return { ok: false, error: "Plan not found." };
   const [row] = await db

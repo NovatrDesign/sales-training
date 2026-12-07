@@ -6,6 +6,7 @@ import { alertIfBelowPass } from "@/server/score-alerts";
 import { revalidatePath } from "next/cache";
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
+import { denied } from "@/server/permissions";
 import { db, schema as s } from "@/db";
 import { notifyUsers } from "@/server/notify";
 import { loadAttemptForReview, loadSubmissionForReview, nextInQueue } from "@/server/reviews";
@@ -36,6 +37,8 @@ async function nextHref(trainerId: string, afterId: string) {
 /** Score an assignment against its rubric (PRD 6.1). Sets Reviewed and tells the trainee. */
 export async function submitScore(input: z.input<typeof scoreInput>): Promise<ReviewResult> {
   const user = await actionUser("trainer");
+  const no = await denied(user, "reviews.score");
+  if (no) return { ok: false, error: no };
   const parsed = scoreInput.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Some scores aren't valid. Check each rubric line." };
   const { submissionId, rubricScores, total, feedback } = parsed.data;
@@ -86,6 +89,8 @@ const resubmitInput = z.object({
 /** Send an assignment back (PRD 6.1). Sets Needs resubmission; the feedback says what to fix. */
 export async function askForResubmission(input: z.input<typeof resubmitInput>): Promise<ReviewResult> {
   const user = await actionUser("trainer");
+  const no = await denied(user, "reviews.score");
+  if (no) return { ok: false, error: no };
   const parsed = resubmitInput.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]!.message };
   const { submissionId, feedback } = parsed.data;
@@ -112,6 +117,8 @@ const marksInput = z.object({ attemptId: z.string().uuid(), marks: z.record(z.st
 /** Mark the short answers in an assessment attempt; the score is final once every question has marks. */
 export async function markShortAnswers(input: z.input<typeof marksInput>): Promise<ReviewResult> {
   const user = await actionUser("trainer");
+  const no = await denied(user, "reviews.score");
+  if (no) return { ok: false, error: no };
   const parsed = marksInput.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Some marks aren't valid." };
   const { attemptId, marks } = parsed.data;

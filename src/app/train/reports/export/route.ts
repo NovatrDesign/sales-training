@@ -3,6 +3,7 @@ import { formatDay, istYmd } from "@/lib/time";
 import { writeXlsx, type Cell } from "@/lib/xlsx-write";
 import { batchReport, remarksFor, traineeReport } from "@/server/reports";
 import { routeUser } from "@/server/route-user";
+import { can } from "@/server/permissions";
 import { STATUS_LABEL } from "@/server/trainees";
 
 export const runtime = "nodejs";
@@ -18,6 +19,7 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(
 export async function GET(req: Request) {
   const user = await routeUser("trainer");
   if (!user) return new Response("Not found", { status: 404 });
+  if (!(await can(user, "reports.export"))) return new Response("An admin has turned off exporting reports for trainers.", { status: 403 });
   const q = new URL(req.url).searchParams;
   const format = q.get("format") === "xlsx" ? "xlsx" : "csv";
   const wantScores = q.get("scores") !== "0";

@@ -16,6 +16,7 @@ import { formatDay, formatDuration, istInstant, istYmd, nthWorkingDay } from "@/
 import { loadProgramState } from "@/server/learning";
 import { loadPlans } from "@/server/retraining";
 import { fullName, requireUser } from "@/server/session";
+import { trainerCan } from "@/server/permissions";
 import { STATUS_LABEL, statusOf, traineeForTrainer } from "@/server/trainees";
 
 export const metadata: Metadata = { title: "Trainee" };
@@ -37,6 +38,7 @@ export default async function TraineeProfile({ params }: { params: Promise<{ id:
   const status = STATUS_LABEL[statusOf(row)];
   const enrolmentIds = rows.map((r) => r.enrolmentId);
 
+  const may = await trainerCan(trainer);
   const [dept, allEnrolments, remarks, queries, pendingAttempts, plans] = await Promise.all([
     user.departmentId ? db.query.departments.findFirst({ where: eq(s.departments.id, user.departmentId) }) : null,
     db
@@ -127,7 +129,7 @@ export default async function TraineeProfile({ params }: { params: Promise<{ id:
         <Badge tone={status.tone} dot>
           {status.label}
         </Badge>
-        {row.status !== "completed" && (
+        {row.status !== "completed" && may["retraining.assign"] && (
           <AssignRetrainingButton
             enrolmentId={row.enrolmentId}
             firstName={user.firstName}
@@ -236,7 +238,7 @@ export default async function TraineeProfile({ params }: { params: Promise<{ id:
                       <span className="text-caption text-tertiary">
                         {v.doneCount} of {v.total} done · set {formatDay(v.plan.createdAt)}
                       </span>
-                      <CancelPlanButton planId={v.plan.id} />
+                      {may["retraining.assign"] && <CancelPlanButton planId={v.plan.id} />}
                     </div>
                   </li>
                 ))}

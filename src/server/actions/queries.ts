@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { and, eq, ilike, inArray, or } from "drizzle-orm";
 import { z } from "zod";
+import { requirePermission } from "@/server/permissions";
 import { db, schema as s } from "@/db";
 import { actionUser, fullName } from "@/server/session";
 import { getTraineeEnrolments, findItemForUser } from "@/server/learning";
@@ -206,6 +207,7 @@ export async function reassignQuery(input: z.input<typeof reassignInput>): Promi
   try {
     const { queryId, toUserId, reason, note } = reassignInput.parse(input);
     const { user, q, traineeId } = await trainerQuery(queryId);
+    await requirePermission(user, "queries.reassign");
     if (toUserId === user.id) return { ok: false, error: "Pick someone other than yourself." };
     const target = await db.query.users.findFirst({ where: eq(s.users.id, toUserId) });
     if (!target || target.status === "deactivated" || (target.role !== "trainer" && target.role !== "admin")) return { ok: false, error: "Pick an active trainer or admin." };
