@@ -216,7 +216,7 @@ export async function copyVersion(tx: Tx, fromId: string, toId: string) {
   if (acts.length) {
     const inserted = await tx
       .insert(s.activities)
-      .values(acts.map(({ id, dayId, ...rest }) => { void id; return { ...rest, dayId: map.get(dayId)! }; }))
+      .values(acts.map(({ id, dayId, ...rest }) => ({ ...rest, originId: rest.originId ?? id, dayId: map.get(dayId)! })))
       .returning({ id: s.activities.id });
     acts.forEach((a, i) => map.set(a.id, inserted[i]!.id));
     const [qs, rubric] = await Promise.all([

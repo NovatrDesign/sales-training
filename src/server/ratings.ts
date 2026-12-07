@@ -89,3 +89,68 @@ export async function batchRatingCard(batchId: string) {
     .slice(0, 4);
   return { ...totals, items };
 }
+
+/**
+ * Ratings of one item across every version of its program (the editor's "Ratings" panel). Items
+ * are copied to new rows each version; origin_id ties the copies together. No names.
+ */
+export async function itemRatingsAllVersions(programId: string, activityId: string) {
+  const a = await db.query.activities.findFirst({ where: eq(s.activities.id, activityId), columns: { id: true, originId: true } });
+  if (!a) return null;
+  const root = a.originId ?? a.id;
+  const ids = (
+    await db
+      .select({ id: s.activities.id })
+      .from(s.activities)
+      .innerJoin(s.days, eq(s.days.id, s.activities.dayId))
+      .innerJoin(s.programVersions, eq(s.programVersions.id, s.days.versionId))
+      .where(and(eq(s.programVersions.programId, programId), sql`coalesce(${s.activities.originId}, ${s.activities.id}) = ${root}`))
+  ).map((r) => r.id);
+  if (!ids.length) return null;
+  const rows = await db.select({ stars: s.ratings.stars, tags: s.ratings.tags, comment: s.ratings.comment, at: s.ratings.updatedAt }).from(s.ratings).where(inArray(s.ratings.activityId, ids)).orderBy(desc(s.ratings.updatedAt));
+  if (!rows.length) return { average: null, count: 0, tags: [] as [string, number][], comments: [] as { text: string; stars: number; at: string }[] };
+  const tags: Record<string, number> = {};
+  for (const r of rows) for (const t of r.tags) tags[t] = (tags[t] ?? 0) + 1;
+  return {
+    average: Math.round((rows.reduce((n, r) => n + r.stars, 0) / rows.length) * 10) / 10,
+    count: rows.length,
+    tags: Object.entries(tags).sort((x, y) => y[1] - x[1]),
+    comments: rows.filter((r) => r.comment).slice(0, 5).map((r) => ({ text: r.comment!, stars: r.stars, at: r.at.toISOString() })),
+  };
+}
+
+/**
+ * Ratings for report exports: one row per rated item per batch, with the average, count, tag counts
+ * and every comment. Anonymous like everywhere else for staff. Empty when nothing was rated.
+ */
+export async function ratingExportRows(batchIds: string[]): Promise<(string | number | null)[][]> {
+  if (!batchIds.length) return [];
+  const rs = await db
+    .select({ batchId: s.ratings.batchId, batch: s.batches.name, activityId: s.ratings.activityId, title: s.activities.title, type: s.activities.type, stars: s.ratings.stars, tags: s.ratings.tags, comment: s.ratings.comment })
+    .from(s.ratings)
+    .innerJoin(s.activities, eq(s.activities.id, s.ratings.activityId))
+    .innerJoin(s.batches, eq(s.batches.id, s.ratings.batchId))
+    .where(inArray(s.ratings.batchId, batchIds))
+    .orderBy(s.batches.name, s.activities.title, desc(s.ratings.updatedAt));
+  if (!rs.length) return [];
+  const groups = new Map<string, typeof rs>();
+  for (const r of rs) {
+    const k = `${r.batchId}:${r.activityId}`;
+    groups.set(k, [...(groups.get(k) ?? []), r]);
+  }
+  const rows: (string | number | null)[][] = [["Batch", "Item", "Type", "Average stars", "Ratings", "Tags", "Comments"]];
+  for (const g of groups.values()) {
+    const tags: Record<string, number> = {};
+    for (const r of g) for (const tag of r.tags) tags[tag] = (tags[tag] ?? 0) + 1;
+    rows.push([
+      g[0]!.batch,
+      g[0]!.title,
+      g[0]!.type === "qa" ? "Live session" : "Lecture",
+      Math.round((g.reduce((n, r) => n + r.stars, 0) / g.length) * 10) / 10,
+      g.length,
+      Object.entries(tags).sort((x, y) => y[1] - x[1]).map(([tag, n]) => `${tag} (${n})`).join(", ") || null,
+      g.filter((r) => r.comment).map((r) => `${r.stars}★ ${r.comment}`).join(" | ") || null,
+    ]);
+  }
+  return rows;
+}

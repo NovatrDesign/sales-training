@@ -121,7 +121,7 @@ export function ExportButton({ targets, initial, label = "Export" }: { targets: 
           </div>
           <fieldset className="flex flex-col gap-2.5">
             <legend className="mb-2 text-body font-medium text-body">Include</legend>
-            <Checkbox label="Scores and progress per trainee" checked={format === "pdf" || scores} disabled={format === "pdf"} onChange={(e) => setScores(e.target.checked)} />
+            <Checkbox label={t?.value.startsWith("batch:") ? "Scores, progress and anonymous ratings" : "Scores and progress per trainee"} checked={format === "pdf" || scores} disabled={format === "pdf"} onChange={(e) => setScores(e.target.checked)} />
             <Checkbox label="Trainer remarks" checked={remarks} onChange={(e) => setRemarks(e.target.checked)} />
           </fieldset>
           {format === "pdf" && <p className="text-caption text-tertiary">The report opens in a new tab with the print dialog. Choose “Save as PDF”.</p>}

@@ -1,4 +1,5 @@
 import "server-only";
+import { ratingExportRows } from "@/server/ratings";
 import { csvText } from "@/lib/csv";
 import { formatDay, istYmd } from "@/lib/time";
 import { writeXlsx, type Cell, type Sheet } from "@/lib/xlsx-write";
@@ -91,6 +92,9 @@ export async function buildReportFile(params: ReportParams, format: ReportFormat
         widths: [24, 30, 26, 24, 11, 8, 12],
       },
     ];
+    // anonymous lecture and session ratings, when there are any
+    const ratings = await ratingExportRows(d.batches.map((b) => b.id));
+    if (ratings.length) sheets.push({ name: "Ratings", rows: ratings, widths: [24, 32, 13, 13, 9, 30, 70] });
   } else return null;
 
   const file = `${slug(title)}-${today}`;

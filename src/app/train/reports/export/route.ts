@@ -5,6 +5,7 @@ import { batchReport, remarksFor, traineeReport } from "@/server/reports";
 import { routeUser } from "@/server/route-user";
 import { can } from "@/server/permissions";
 import { STATUS_LABEL } from "@/server/trainees";
+import { ratingExportRows } from "@/server/ratings";
 
 export const runtime = "nodejs";
 
@@ -30,6 +31,7 @@ export async function GET(req: Request) {
   let title: string;
   let main: Cell[][] = [];
   let remarks: Cell[][] = [];
+  let ratings: Cell[][] = [];
 
   const batchId = q.get("batch");
   const enrolmentId = q.get("enrolment");
@@ -37,6 +39,8 @@ export async function GET(req: Request) {
     const r = await batchReport(user.id, batchId);
     if (!r) return new Response("Not found", { status: 404 });
     title = `${r.batch.name} batch report`;
+    // anonymous lecture and session ratings go with the scores
+    if (wantScores) ratings = await ratingExportRows([batchId]);
     if (wantScores)
       main = [
         ["Trainee", "Email", "Progress %", "Expected %", "Quiz avg %", "Assignments reviewed", "Assignments", "Assignment avg %", "Attendance %", "Overall score", "Status"],
@@ -67,7 +71,7 @@ export async function GET(req: Request) {
   if (!main.length && !remarks.length) return new Response("Choose at least one thing to include.", { status: 400 });
   const file = `${slug(title)}-${today}`;
   if (format === "xlsx") {
-    const sheets = [...(main.length ? [{ name: "Scores", rows: main, widths: main[0]!.map((_, i) => (i < 2 ? 28 : 14)) }] : []), ...(remarks.length ? [{ name: "Remarks", rows: remarks, widths: remarks[0]!.map((_, i) => (i === remarks[0]!.length - 1 ? 70 : 18)) }] : [])];
+    const sheets = [...(main.length ? [{ name: "Scores", rows: main, widths: main[0]!.map((_, i) => (i < 2 ? 28 : 14)) }] : []), ...(remarks.length ? [{ name: "Remarks", rows: remarks, widths: remarks[0]!.map((_, i) => (i === remarks[0]!.length - 1 ? 70 : 18)) }] : []), ...(ratings.length ? [{ name: "Ratings", rows: ratings, widths: [24, 32, 13, 13, 9, 30, 70] }] : [])];
     return new Response(writeXlsx(sheets) as BodyInit, {
       headers: {
         "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -77,5 +81,5 @@ export async function GET(req: Request) {
     });
   }
   // CSV is one table: remarks follow the scores after a blank row
-  return csvResponse([...main, ...(main.length && remarks.length ? [[], ["Remarks"]] : []), ...remarks], `${file}.csv`);
+  return csvResponse([...main, ...(main.length && remarks.length ? [[], ["Remarks"]] : []), ...remarks, ...(ratings.length ? [[], ["Ratings"], ...ratings] : [])], `${file}.csv`);
 }

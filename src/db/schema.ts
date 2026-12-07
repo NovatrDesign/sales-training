@@ -255,6 +255,11 @@ export const activities = pgTable(
     /** video: watch percent to complete (default 90) */
     completionPercent: integer("completion_percent").notNull().default(90),
     allowRatings: boolean("allow_ratings").notNull().default(true),
+    /**
+     * The first version of this item. Every version copies items to new rows, so this ties the
+     * copies together (e.g. to show an item's ratings from every version in the editor).
+     */
+    originId: uuid("origin_id"),
     /** minutes after the day unlocks that the item is due */
     dueOffsetMinutes: integer("due_offset_minutes"),
     /** assessment opens only after the day's lectures */

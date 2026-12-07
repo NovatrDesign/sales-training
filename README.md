@@ -172,7 +172,6 @@ Other rules implemented from the PRD:
 - **Uploads are private**: files are stored in a private Blob store under the uploader's folder and only served through `/api/files`, which checks the viewer (uploader, admins, the trainee's batch trainers, and people in the query conversation).
 - **"Keep me signed in" unticked** gives a 12-hour session, not one that ends when the browser
   closes (Auth.js JWT sessions can't do browser-session cookies cleanly).
-- **Google "G" icon** is a placeholder; swap in the official asset.
 - **Mascot** (`public/brand/mascot-cat-laptop.png`) is a 440 px Figma export; replace it with an
   @2x export for sharper high-DPI screens.
 - **Admin dashboard period**: "This month" shows who is training today. An earlier month shows
@@ -218,8 +217,9 @@ Other rules implemented from the PRD:
   (no plan is created automatically).
 - **Ratings**: trainees rate a lecture once it's complete and a live session once they've
   checked in (stars, quick tags, comment). They show on the trainer profile, the batch report
-  and the trainee's own profile. Ratings aren't in report exports, and the item editor doesn't
-  show an item's ratings yet. With very few ratings in a batch, a comment may still be
+  and the trainee's own profile, in batch and department report exports (Excel/CSV, a Ratings
+  sheet), and in the item editor (average, tags and comments across every version of the item;
+  items are linked across versions by `activities.origin_id`). With very few ratings in a batch, a comment may still be
   recognisable even though no name is shown.
 - **Progress history** is saved once a day by the scheduled job (`progress_snapshots`), starting
   from when it first runs. The trainer dashboard shows "+N% this week" and the admin dashboard

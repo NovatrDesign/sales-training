@@ -177,7 +177,7 @@ export function ReportExportButton({
             {format === "pdf"
               ? "The report opens in a new tab with the print dialog. Choose “Save as PDF”."
               : r.value.startsWith("dept:")
-                ? "One sheet each for the summary, batches, trainer load and trainees."
+                ? "One sheet each for the summary, batches, trainer load, trainees and anonymous ratings (if any)."
                 : "One row per trainee per program, with progress, score and status."}
           </p>
           <div className="flex items-start justify-between gap-4 border-t border-divider pt-4">
