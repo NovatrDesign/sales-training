@@ -8,6 +8,9 @@ import { Card, PageHeader, StatCard } from "@/components/ui/card";
 import { ProgressBar } from "@/components/ui/progress";
 import { formatDay } from "@/lib/time";
 import { batchReport, remarksFor, reportPeople } from "@/server/reports";
+import { batchRatingCard } from "@/server/ratings";
+import { starsLabel } from "@/lib/ratings";
+import { Stars } from "@/components/learn/items/rating";
 import { requireUser } from "@/server/session";
 import { trainerBatches } from "@/server/staff";
 import { STATUS_LABEL } from "@/server/trainees";
@@ -26,7 +29,7 @@ export default async function BatchReportPage({ params, searchParams }: { params
   if (!r) notFound();
   const printing = sp.print === "1";
   const byName = sp.sort === "name";
-  const [people, batches, remarks] = await Promise.all([reportPeople(user.id), trainerBatches(user.id), sp.remarks !== "0" ? remarksFor(r.rows.map((x) => x.enrolmentId)) : []]);
+  const [people, batches, remarks, ratings] = await Promise.all([reportPeople(user.id), trainerBatches(user.id), sp.remarks !== "0" ? remarksFor(r.rows.map((x) => x.enrolmentId)) : [], batchRatingCard(id)]);
   const rows = [...r.rows].sort((a, b) => (byName ? a.name.localeCompare(b.name) : (a.score ?? 101) - (b.score ?? 101) || a.percent - b.percent));
   const s = r.stats;
   const targets: ExportTarget[] = batches.map((b) => ({ value: `batch:${b.id}`, label: `Batch report · ${b.name}`, page: `/train/reports/batch/${b.id}` }));
@@ -129,6 +132,61 @@ export default async function BatchReportPage({ params, searchParams }: { params
               </ul>
             ) : (
               <p className="text-body text-tertiary">Shows once the first day opens.</p>
+            )}
+          </Card>
+          <Card title="Ratings" titleId="ratings" action={<span className="text-caption text-tertiary">Anonymous</span>}>
+            {ratings.videos.count || ratings.sessions.count ? (
+              <div className="flex flex-col gap-4">
+                <dl className="grid grid-cols-2 gap-3">
+                  {[
+                    ["Videos", ratings.videos],
+                    ["Live sessions", ratings.sessions],
+                  ].map(([label, v]) => {
+                    const x = v as { average: number | null; count: number };
+                    return (
+                      <div key={label as string} className="rounded-lg bg-inset px-3.5 py-3">
+                        <dt className="text-caption text-muted">{label as string}</dt>
+                        <dd className="mt-0.5 flex items-center gap-1.5 text-title-md font-semibold text-primary">
+                          {x.average != null ? (
+                            <>
+                              {starsLabel(x.average)} <Stars value={x.average} size={14} />
+                            </>
+                          ) : (
+                            "–"
+                          )}
+                        </dd>
+                        <dd className="text-caption text-tertiary">{x.count ? `${x.count} rating${x.count === 1 ? "" : "s"}` : "none yet"}</dd>
+                      </div>
+                    );
+                  })}
+                </dl>
+                <ul className="flex flex-col gap-3.5" aria-label="Lowest rated first">
+                  {ratings.items.map((it) => (
+                    <li key={it.id} className="flex flex-col gap-1 text-body">
+                      <span className="flex items-center justify-between gap-3">
+                        <span className="min-w-0 font-medium text-strong">{it.title}</span>
+                        <span className="shrink-0 font-semibold text-secondary">
+                          {starsLabel(it.average!)} · {it.count}
+                        </span>
+                      </span>
+                      {Object.keys(it.tags).length > 0 && (
+                        <span className="flex flex-wrap gap-1">
+                          {Object.entries(it.tags)
+                            .sort((a, b) => b[1] - a[1])
+                            .map(([t, n]) => (
+                              <Badge key={t} tone="neutral">
+                                {t} · {n}
+                              </Badge>
+                            ))}
+                        </span>
+                      )}
+                      {it.comments[0] && <span className="text-caption italic text-tertiary">“{it.comments[0].text}”</span>}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : (
+              <p className="text-body text-tertiary">Trainees can rate each lecture and live session once they finish it. Ratings never show who gave them.</p>
             )}
           </Card>
           {sp.remarks !== "0" && remarks.length > 0 && (

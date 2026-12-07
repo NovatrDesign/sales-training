@@ -600,6 +600,30 @@ export const progressSnapshots = pgTable(
   (t) => [primaryKey({ columns: [t.enrolmentId, t.date] })],
 );
 
+/**
+ * Lecture and session ratings (PRD 8.7): one per trainee per item, editable. Anonymous to trainers:
+ * user_id is only read to show a trainee their own ratings, never sent to staff screens or exports.
+ */
+export const ratings = pgTable(
+  "ratings",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    activityId: uuid("activity_id")
+      .notNull()
+      .references(() => activities.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** the batch it was given in, so batch reports can average their own ratings */
+    batchId: uuid("batch_id").references(() => batches.id, { onDelete: "set null" }),
+    stars: integer("stars").notNull(),
+    tags: text("tags").array().notNull().default([]),
+    comment: text("comment"),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("ratings_activity_user_idx").on(t.activityId, t.userId), index("ratings_batch_idx").on(t.batchId)],
+);
+
 /** Monthly report emails (PRD 8.9: 1st of the month, 9:00 AM, to named recipients). */
 export const reportSchedules = pgTable("report_schedules", {
   id: uuid("id").primaryKey().defaultRandom(),

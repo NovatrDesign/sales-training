@@ -20,6 +20,9 @@ import { formatDateTime, formatDay, formatDuration, formatTime } from "@/lib/tim
 import { cn } from "@/lib/cn";
 import { ASSIGNMENT_PASS_PERCENT } from "@/lib/scoring";
 import { extraAttempts, retakeLock } from "@/server/retraining";
+import { myRating } from "@/server/ratings";
+import { rateable } from "@/lib/ratings";
+import { RateItem } from "@/components/learn/items/rating";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -176,7 +179,12 @@ async function ItemBody({ item, state, userId, blobEnabled }: { item: ItemState;
                 <>Watch {a.completionPercent}% of the video to complete it. You&apos;ve watched {item.percent}%.</>
               )}
             </p>
-            {a.config.allowMarkComplete && !item.completed && <MarkComplete activityId={a.id} completed={item.completed} />}
+            <div className="flex flex-wrap items-center gap-3">
+              {a.config.allowMarkComplete && !item.completed && <MarkComplete activityId={a.id} completed={item.completed} />}
+              {rateable(a) && (
+                <RateItem activityId={a.id} title={a.title} context={`${dayLabel(item.dayOrder)} · ${state.program.name}`} kind="lecture" canRate={item.completed} given={await myRating(userId, a.id)} />
+              )}
+            </div>
           </div>
         </>
       );
@@ -420,7 +428,10 @@ async function QaPanel({ item, state, userId }: { item: ItemState; state: Progra
             </div>
           </div>
         </dl>
-        <CheckInButton activityId={a.id} state={checkState} attended={item.attended} />
+        <div className="flex flex-wrap items-center gap-3">
+          {rateable(a) && <RateItem activityId={a.id} title={a.title} context={`${dayLabel(item.dayOrder)} · ${state.program.name}`} kind="session" canRate={item.attended} given={await myRating(userId, a.id)} />}
+          <CheckInButton activityId={a.id} state={checkState} attended={item.attended} />
+        </div>
       </section>
       <QuestionBoard activityId={a.id} questions={board} />
     </>

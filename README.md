@@ -168,8 +168,9 @@ Other rules implemented from the PRD:
 - **Settings** only offers what the app can act on. Not built from the design: removing leavers
   automatically when they leave Google Workspace (deactivate them in Users and roles), a default
   role for first-time Google sign-ins (only people added by an admin can sign in), Google Drive,
-  a JW Player API sync, checking video links against YouTube, and the ratings, department-head
-  and leaderboard privacy switches (none of those features exist). Service keys are set in the
+  a JW Player API sync, checking video links against YouTube, and the department-head and
+  leaderboard privacy switches (neither feature exists). Ratings are always anonymous, so
+  there's no switch for them. Service keys are set in the
   hosting environment; Integrations shows which are set.
 - **Reports**: exports are PDF (the page printed from the browser), Excel or CSV. "Send every
   month" emails Excel or CSV only, since PDFs are printed in the browser, and only to addresses at
@@ -189,8 +190,11 @@ Other rules implemented from the PRD:
   sooner when the app sends any other notification. Trainers hear right away when a trainee scores below the
   pass mark; a second assessment below it within 7 days suggests a retraining plan in that alert
   (no plan is created automatically).
-- **Ratings**: there is no ratings table, so the Figma "ratings" cards on trainer reports and
-  the trainee profile are not built.
+- **Ratings**: trainees rate a lecture once it's complete and a live session once they've
+  checked in (stars, quick tags, comment). They show on the trainer profile, the batch report
+  and the trainee's own profile. Ratings aren't in report exports, and the item editor doesn't
+  show an item's ratings yet. With very few ratings in a batch, a comment may still be
+  recognisable even though no name is shown.
 - **Progress history** is saved once a day by the scheduled job (`progress_snapshots`), starting
   from when it first runs. The trainer dashboard shows "+N% this week" and the admin dashboard
   "+N% since <last month>" once there's history to compare with; a batch that started inside the

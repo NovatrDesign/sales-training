@@ -49,7 +49,7 @@ export async function integrationStatus(now = new Date()) {
 
 /**
  * Everything the LMS holds, one CSV per table, zipped (Settings → Data and access → Your data).
- * Left out: password hashes, sign-in lockout counters and sign-in/reset tokens.
+ * Left out: password hashes, sign-in lockout counters, sign-in/reset tokens and who gave each rating.
  */
 const TABLES = [
   "departments",
@@ -75,6 +75,7 @@ const TABLES = [
   "session_questions",
   "session_question_votes",
   "remarks",
+  "ratings",
   "retraining_plans",
   "retraining_items",
   "notifications",
@@ -83,7 +84,8 @@ const TABLES = [
   "org_settings",
   "audit_events",
 ] as const;
-const HIDDEN: Record<string, string[]> = { users: ["password_hash", "failed_sign_ins", "locked_until"] };
+// rating authors stay anonymous everywhere, exports included (PRD 8.7)
+const HIDDEN: Record<string, string[]> = { users: ["password_hash", "failed_sign_ins", "locked_until"], ratings: ["user_id"] };
 
 const cell = (v: unknown) => csvCell(v == null ? null : v instanceof Date ? v.toISOString() : typeof v === "object" ? JSON.stringify(v) : (v as string | number));
 

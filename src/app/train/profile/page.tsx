@@ -10,6 +10,9 @@ import { Card, PageHeader, StatCard } from "@/components/ui/card";
 import { db, schema as s } from "@/db";
 import { formatDay, istYmd } from "@/lib/time";
 import { trainerPrograms } from "@/server/programs";
+import { trainerRating } from "@/server/ratings";
+import { starsLabel } from "@/lib/ratings";
+import { Stars } from "@/components/learn/items/rating";
 import { fullName, requireUser } from "@/server/session";
 
 export const metadata: Metadata = { title: "Trainer profile" };
@@ -17,7 +20,7 @@ export const metadata: Metadata = { title: "Trainer profile" };
 /** Trainer profile (Figma 1244:7525). */
 export default async function TrainerProfile() {
   const user = await requireUser("trainer");
-  const [dept, programs, trained, answered] = await Promise.all([
+  const [dept, programs, trained, answered, rating] = await Promise.all([
     user.departmentId ? db.query.departments.findFirst({ where: eq(s.departments.id, user.departmentId) }) : null,
     trainerPrograms(user.id),
     db
@@ -27,6 +30,7 @@ export default async function TrainerProfile() {
       .leftJoin(s.enrolments, eq(s.enrolments.batchId, s.batches.id))
       .where(eq(s.batchTrainers.userId, user.id)),
     db.$count(s.queries, and(eq(s.queries.ownerId, user.id), isNotNull(s.queries.answeredAt))),
+    trainerRating(user.id),
   ]);
   const published = programs.filter((p) => p.program.status === "live").length;
   const today = istYmd(new Date());
@@ -87,10 +91,16 @@ export default async function TrainerProfile() {
         </Card>
 
         <div className="flex min-w-0 flex-col gap-[26px]">
-          <div className="grid gap-[26px] sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-[26px] xl:grid-cols-4">
             <StatCard label="Programs" value={programs.length} sub={`${published} published`} href="/train/programs" />
             <StatCard label="Trainees trained" value={trained[0]?.n ?? 0} sub={trained[0]?.since ? `since ${trained[0].since.slice(0, 4)}` : "no batches yet"} href="/train/trainees" />
             <StatCard label="Queries answered" value={answered} sub={`aim: within ${reply}`} href="/train/queries" />
+            <StatCard
+              label="Average rating"
+              value={rating.average != null ? <span className="inline-flex items-center gap-2">{starsLabel(rating.average)} <Stars value={rating.average} size={18} /></span> : "–"}
+              sub={rating.count ? `from ${rating.count} rating${rating.count === 1 ? "" : "s"} · anonymous` : "no ratings yet"}
+              href="/train/reports"
+            />
           </div>
 
           <Card title="Programs you train" titleId="programs">

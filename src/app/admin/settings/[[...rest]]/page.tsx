@@ -226,6 +226,9 @@ async function DataAndAccess() {
               <SettingRow title="Trainers" body="Progress and scores for the trainees in their batches, and the programs they own or are added to. When adding people to a batch they can pick any trainee by name." />
               <SettingRow title="Admins" body="Everyone and everything, including the audit log." />
               <SettingRow title="Uploaded files" body="The person who uploaded them, the trainers of their batch, people in the same query thread, and admins." />
+              <SettingRow title="Lecture and session ratings" body="Trainers and admins see averages, tags and comments, never who gave them. The data download leaves the author out too.">
+                <Badge tone="success">Always anonymous</Badge>
+              </SettingRow>
             </SettingList>
             <p className="mt-5 text-caption text-tertiary">
               Fixed for each role.{" "}
@@ -239,7 +242,7 @@ async function DataAndAccess() {
         <div className="flex flex-col gap-6">
           <SessionForm sessionDays={settings.sessionDays} />
           <Card title="Your data" titleId="export">
-            <p className="text-body text-secondary">Download everything the LMS holds as a ZIP of CSV files, one per table. Passwords and sign-in links are left out.</p>
+            <p className="text-body text-secondary">Download everything the LMS holds as a ZIP of CSV files, one per table. Passwords, sign-in links and who gave each rating are left out.</p>
             <a href="/admin/settings/export" className="mt-4 inline-flex h-10 items-center gap-2 rounded-md border border-input bg-surface px-4 text-body font-semibold text-strong hover:bg-inset" download>
               <Download className="size-4" aria-hidden /> Download ZIP
             </a>

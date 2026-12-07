@@ -87,6 +87,7 @@ export function VideoPlayer({ activityId, provider, mediaId, startAt, initialPer
         done.current = true;
         toast({ tone: "success", message: "Lecture complete. Your progress is updated." });
         onCompleted?.();
+        window.dispatchEvent(new CustomEvent("novatr:item-complete", { detail: activityId }));
       }
     } catch {
       queue(p);

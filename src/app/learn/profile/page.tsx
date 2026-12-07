@@ -12,6 +12,8 @@ import { average } from "@/lib/scoring";
 import { formatDay, istYmd } from "@/lib/time";
 import { getTraineeEnrolments, loadProgramState } from "@/server/learning";
 import { fullName, requireUser } from "@/server/session";
+import { ratingsGiven } from "@/server/ratings";
+import { Stars } from "@/components/learn/items/rating";
 import { STATUS_LABEL, type TraineeStatus } from "@/server/trainees";
 
 export const metadata: Metadata = { title: "Profile" };
@@ -21,12 +23,13 @@ export default async function TraineeProfile() {
   const user = await requireUser("trainee");
   const { enrolments, active } = await getTraineeEnrolments(user.id);
   const ids = enrolments.map((e) => e.enrolmentId);
-  const [dept, manager, rows, states, asked] = await Promise.all([
+  const [dept, manager, rows, states, asked, given] = await Promise.all([
     user.departmentId ? db.query.departments.findFirst({ where: eq(s.departments.id, user.departmentId) }) : null,
     user.managerId ? db.query.users.findFirst({ where: eq(s.users.id, user.managerId) }) : null,
     ids.length ? db.query.enrolments.findMany({ where: and(eq(s.enrolments.userId, user.id), inArray(s.enrolments.id, ids)) }) : [],
     Promise.all(enrolments.map((e) => loadProgramState(e.enrolmentId, user.id))),
     ids.length ? db.$count(s.queries, inArray(s.queries.enrolmentId, ids)) : 0,
+    ratingsGiven(user.id),
   ]);
   const today = istYmd(new Date());
   const taken = enrolments.map((e, i) => {
@@ -85,10 +88,11 @@ export default async function TraineeProfile() {
         </Card>
 
         <div className="flex min-w-0 flex-col gap-[26px]">
-          <div className="grid gap-[26px] sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-[26px] xl:grid-cols-4">
             <StatCard label="Programs" value={taken.length} sub={`${done} completed`} />
             <StatCard label="Average score" value={avg == null ? "–" : `${avg}%`} sub="across your programs" href="/learn/performance" />
             <StatCard label="Queries asked" value={asked} sub="to your trainers" href="/learn/queries" />
+            <StatCard label="Ratings given" value={given.length} sub="anonymous to trainers" />
           </div>
           <Card title="Training taken" titleId="training">
             {taken.length ? (
@@ -110,6 +114,28 @@ export default async function TraineeProfile() {
               </Table>
             ) : (
               <p className="text-body text-tertiary">You haven&apos;t been added to a program yet.</p>
+            )}
+          </Card>
+          <Card title="Your ratings" titleId="ratings" action={<span className="text-caption text-tertiary">Trainers never see who gave them</span>}>
+            {given.length ? (
+              <ul className="flex flex-col divide-y divide-divider">
+                {given.map((g) => (
+                  <li key={g.id} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 py-3 first:pt-0 last:pb-0">
+                    <span className="min-w-0">
+                      <Link href={`/learn/item/${g.activityId}`} className="text-body font-semibold text-primary hover:text-brand-600 hover:underline">
+                        {g.title}
+                      </Link>
+                      <span className="block text-caption text-tertiary">
+                        {[g.type === "qa" ? "Live session" : "Lecture", g.tags.join(", "), formatDay(g.updatedAt)].filter(Boolean).join(" · ")}
+                      </span>
+                      {g.comment && <span className="mt-1 block text-body text-secondary">“{g.comment}”</span>}
+                    </span>
+                    <Stars value={g.stars} />
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-body text-tertiary">Rate a lecture or live session from its page once you&apos;ve finished it.</p>
             )}
           </Card>
           <Card title="Password" titleId="password">

@@ -1,0 +1,91 @@
+import "server-only";
+import { and, avg, count, desc, eq, inArray, sql } from "drizzle-orm";
+import { db, schema as s } from "@/db";
+
+
+export type Summary = { average: number | null; count: number };
+const summary = (r: { avg: string | null; n: number } | undefined): Summary => ({ average: r?.avg != null ? Math.round(Number(r.avg) * 10) / 10 : null, count: r?.n ?? 0 });
+
+/** The trainee's own rating of an item (shown back to them only). */
+export async function myRating(userId: string, activityId: string) {
+  const r = await db.query.ratings.findFirst({ where: and(eq(s.ratings.userId, userId), eq(s.ratings.activityId, activityId)) });
+  return r ? { stars: r.stars, tags: r.tags, comment: r.comment ?? "" } : null;
+}
+
+/** Every rating the trainee has given, newest first, for their profile. */
+export async function ratingsGiven(userId: string) {
+  return db
+    .select({ id: s.ratings.id, stars: s.ratings.stars, tags: s.ratings.tags, comment: s.ratings.comment, updatedAt: s.ratings.updatedAt, activityId: s.activities.id, title: s.activities.title, type: s.activities.type })
+    .from(s.ratings)
+    .innerJoin(s.activities, eq(s.activities.id, s.ratings.activityId))
+    .where(eq(s.ratings.userId, userId))
+    .orderBy(desc(s.ratings.updatedAt));
+}
+
+/* ───────────── Staff views: averages and anonymous comments, never who gave them ───────────── */
+
+/**
+ * A trainer's average (PRD 8.7): ratings on the lectures and sessions of programs they train,
+ * given in batches they run.
+ */
+export async function trainerRating(trainerId: string): Promise<Summary> {
+  const [r] = await db
+    .select({ avg: avg(s.ratings.stars), n: count() })
+    .from(s.ratings)
+    .innerJoin(s.batchTrainers, and(eq(s.batchTrainers.batchId, s.ratings.batchId), eq(s.batchTrainers.userId, trainerId)));
+  return summary(r);
+}
+
+/** Average rating of a batch's videos, and of its live sessions. */
+export async function batchRatings(batchId: string) {
+  const rows = await db
+    .select({ type: s.activities.type, avg: avg(s.ratings.stars), n: count() })
+    .from(s.ratings)
+    .innerJoin(s.activities, eq(s.activities.id, s.ratings.activityId))
+    .where(eq(s.ratings.batchId, batchId))
+    .groupBy(s.activities.type);
+  return { videos: summary(rows.find((r) => r.type === "lecture")), sessions: summary(rows.find((r) => r.type === "qa")) };
+}
+
+/** Per-item averages, tag counts and the latest comments (no names) for a set of items. */
+export async function itemRatings(activityIds: string[], batchIds?: string[]) {
+  if (!activityIds.length) return new Map<string, Summary & { tags: Record<string, number>; comments: { text: string; stars: number; at: Date }[] }>();
+  const where = and(inArray(s.ratings.activityId, activityIds), batchIds ? (batchIds.length ? inArray(s.ratings.batchId, batchIds) : sql`false`) : undefined);
+  const rows = await db
+    .select({ activityId: s.ratings.activityId, stars: s.ratings.stars, tags: s.ratings.tags, comment: s.ratings.comment, at: s.ratings.updatedAt })
+    .from(s.ratings)
+    .where(where)
+    .orderBy(desc(s.ratings.updatedAt));
+  const out = new Map<string, Summary & { tags: Record<string, number>; comments: { text: string; stars: number; at: Date }[] }>();
+  for (const id of activityIds) {
+    const rs = rows.filter((r) => r.activityId === id);
+    if (!rs.length) continue;
+    const tags: Record<string, number> = {};
+    for (const r of rs) for (const t of r.tags) tags[t] = (tags[t] ?? 0) + 1;
+    out.set(id, {
+      average: Math.round((rs.reduce((n, r) => n + r.stars, 0) / rs.length) * 10) / 10,
+      count: rs.length,
+      tags,
+      comments: rs.filter((r) => r.comment).slice(0, 5).map((r) => ({ text: r.comment!, stars: r.stars, at: r.at })),
+    });
+  }
+  return out;
+}
+
+/** Batch report card: averages, then the lowest-rated items with their tags and anonymous comments. */
+export async function batchRatingCard(batchId: string) {
+  const [totals, rated] = await Promise.all([
+    batchRatings(batchId),
+    db.selectDistinct({ id: s.ratings.activityId, title: s.activities.title, type: s.activities.type }).from(s.ratings).innerJoin(s.activities, eq(s.activities.id, s.ratings.activityId)).where(eq(s.ratings.batchId, batchId)),
+  ]);
+  const per = await itemRatings(
+    rated.map((r) => r.id),
+    [batchId],
+  );
+  const items = rated
+    .map((r) => ({ ...r, ...per.get(r.id)! }))
+    .filter((r) => r.count)
+    .sort((a, b) => a.average! - b.average! || b.count - a.count)
+    .slice(0, 4);
+  return { ...totals, items };
+}

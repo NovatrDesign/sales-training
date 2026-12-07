@@ -22,6 +22,7 @@ const CAPABILITIES: Record<Role, { intro: string; groups: [string, Line[]][] }> 
           ["Take the programs of the batches they're in", true],
           ["Check in to Q&A sessions while they run", true],
           ["Raise queries and follow up on them", true],
+          ["Rate lectures and live sessions", true, "Anonymously"],
         ],
       ],
       [
@@ -65,6 +66,8 @@ const CAPABILITIES: Record<Role, { intro: string; groups: [string, Line[]][] }> 
           ["Mark Q&A attendance", true],
           ["Answer and hand over queries", true],
           ["Export reports for their batches", true],
+          ["See ratings on their batches", true, "Averages, tags and comments"],
+          ["See who left a rating", false, "Locked off for every role"],
         ],
       ],
     ],
@@ -86,6 +89,7 @@ const CAPABILITIES: Record<Role, { intro: string; groups: [string, Line[]][] }> 
         [
           ["Answer and hand over any query", true, "Queries no trainer can take land in the admin queue"],
           ["Read the audit log", true],
+          ["See who left a rating", false, "Locked off for every role"],
         ],
       ],
       [

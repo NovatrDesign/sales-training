@@ -10,6 +10,7 @@ import { notifyBatchTrainers } from "@/server/notify";
 import { fileUrlOwner } from "@/lib/uploads";
 import { extraAttempts, retakeLock, settleRetraining } from "@/server/retraining";
 import { alertIfBelowPass } from "@/server/score-alerts";
+import { RATING_TAGS, rateable } from "@/lib/ratings";
 
 type Result = { ok: true } | { ok: false; error: string };
 
@@ -275,6 +276,37 @@ export async function toggleVote(questionId: string): Promise<Result> {
     if (existing) await db.delete(s.sessionQuestionVotes).where(and(eq(s.sessionQuestionVotes.questionId, q.id), eq(s.sessionQuestionVotes.userId, user.id)));
     else await db.insert(s.sessionQuestionVotes).values({ questionId: q.id, userId: user.id });
     revalidatePath(`/learn/item/${q.activityId}`);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/* ───────────── Ratings (PRD 8.7) ───────────── */
+
+const ratingSchema = z.object({
+  stars: z.number().int().min(1).max(5),
+  tags: z.array(z.enum(RATING_TAGS)).max(RATING_TAGS.length),
+  comment: z.string().trim().max(1000),
+});
+
+/** Rate a finished lecture or an attended session. Rating again replaces the earlier one. */
+export async function rateItem(activityId: string, input: z.input<typeof ratingSchema>): Promise<Result> {
+  try {
+    const { user, state, item } = await openItem(activityId);
+    const a = item.activity;
+    if (!rateable(a)) return { ok: false, error: "This item can't be rated." };
+    if (a.type === "lecture" ? !item.completed : !item.attended) return { ok: false, error: a.type === "lecture" ? "Finish the lecture to rate it." : "Rate a session after you've attended it." };
+    const parsed = ratingSchema.safeParse(input);
+    if (!parsed.success) return { ok: false, error: "Pick 1 to 5 stars." };
+    const { stars, tags, comment } = parsed.data;
+    const row = { stars, tags: [...new Set(tags)], comment: comment || null, batchId: state.batch.id, updatedAt: new Date() };
+    await db
+      .insert(s.ratings)
+      .values({ activityId: a.id, userId: user.id, ...row })
+      .onConflictDoUpdate({ target: [s.ratings.activityId, s.ratings.userId], set: row });
+    refresh(a.id);
+    revalidatePath("/learn/profile");
     return { ok: true };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
