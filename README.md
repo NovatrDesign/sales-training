@@ -3,8 +3,8 @@
 The internal training platform for Novatr sales hires: trainees, trainers and the L&D team.
 This repository holds **Phase 1**: the app shell, the design system, sign-in, and the full
 trainee loop (dashboard, Training Studio, every item type, assessments and queries). The
-trainer and admin portals have their full menus, a live dashboard each and a read-only audit
-log; the other menu pages are placeholders until Phase 2.
+trainer and admin portals are built page by page from the Figma file; the remaining gaps are
+listed under Known gaps.
 
 Built from `Developer_Design_Handoff.md` and `PRD_v2_Final_Screens.md`. The Figma file is the
 visual source of truth.
@@ -132,7 +132,9 @@ Other rules implemented from the PRD:
   left out and the weights rescaled. Assignment pass mark is 60%.
 - **Sign-in**: 5 failed password attempts lock sign-in for 15 minutes. Reset links last 30 minutes
   and are single use.
-- **Audit log**: append-only, enforced by a database trigger.
+- **Audit log**: append-only, enforced by a database trigger. Admins filter it by kind of change
+  and period, open any entry (its link can be shared with other admins) and export the list as CSV
+  or one entry as JSON. The design's Overrides tab isn't there because scores can't be overridden.
 - **Program approval**: trainers submit a version for approval and it's locked while it waits.
   An admin publishes it or sends it back with notes, and the trainers on the program are told.
   Running batches keep the version they started with.
