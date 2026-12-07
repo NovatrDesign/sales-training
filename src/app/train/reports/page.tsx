@@ -73,7 +73,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         <StatCard label="Attendance" value={pc(att.percent)} sub={att.total ? `${att.attended} of ${att.total} sessions` : "no sessions yet"} />
       </div>
 
-      <div className="grid gap-[26px] lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-[26px] lg:grid-cols-[minmax(0,1fr)_340px]">
         <Card
           title="Week by week"
           titleId="weeks"

@@ -65,7 +65,7 @@ export default async function AdminDashboard() {
         />
       </div>
 
-      <div className="grid gap-[26px] lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-[26px] lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="flex min-w-0 flex-col gap-[26px]">
           <Card title="Departments" titleId="departments" action={<CardLink href="/admin/departments">Manage</CardLink>}>
             {d.departments.length ? (

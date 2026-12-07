@@ -52,7 +52,7 @@ export default async function BatchReportPage({ params, searchParams }: { params
         <StatCard label="Attendance" value={pc(s.attendance)} sub="live Q&A sessions" />
       </div>
 
-      <div className="grid gap-[26px] lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-[26px] lg:grid-cols-[minmax(0,1fr)_340px]">
         <Card
           title="Scores by trainee"
           titleId="scores"

@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Building2, ChevronRight, Globe2 } from "lucide-react";
+import { BarChart3, Building2, ChevronRight, Globe2 } from "lucide-react";
+import { LinkButton } from "@/components/ui/button";
 import { AddDepartmentButton, AssignProgramButton, EditDepartmentButton, TeamList, UnassignProgram } from "@/components/admin/department-forms";
 import { Table, Td } from "@/components/staff/table";
 import { Avatar } from "@/components/ui/avatar";
@@ -83,6 +84,9 @@ async function DepartmentView({ id }: { id: string }) {
         subtitle={sub}
         actions={
           <>
+            <LinkButton href={`/admin/reports/${d.dept.id}`} variant="secondary" icon={<BarChart3 className="size-4" aria-hidden />}>
+              Report
+            </LinkButton>
             <EditDepartmentButton id={d.dept.id} name={d.dept.name} headUserId={d.dept.headUserId} heads={heads} />
             <AssignProgramButton departmentId={d.dept.id} options={d.assignable} />
           </>

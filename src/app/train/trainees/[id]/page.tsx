@@ -160,7 +160,7 @@ export default async function TraineeProfile({ params }: { params: Promise<{ id:
         <StatCard label="Attendance" value={att.percent != null ? `${att.percent}%` : "–"} sub={att.total ? `${att.attended} of ${att.total} sessions` : "no sessions yet"} />
       </div>
 
-      <div className="grid gap-[26px] lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-[26px] lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="flex min-w-0 flex-col gap-[26px]">
           <Card title="Assessment results" titleId="results">
             {results.length ? (

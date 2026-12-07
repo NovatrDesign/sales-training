@@ -147,9 +147,14 @@ Other rules implemented from the PRD:
 - **Google "G" icon** is a placeholder; swap in the official asset.
 - **Mascot** (`public/brand/mascot-cat-laptop.png`) is a 440 px Figma export; replace it with an
   @2x export for sharper high-DPI screens.
-- **Admin portal**: the dashboard, audit log, query queue, Users and roles, Departments and
-  Programs work. Reports and settings are still placeholder pages, as are the quick tour and the
+- **Admin portal**: the dashboard, audit log, query queue, Users and roles, Departments,
+  Programs and Reports work. Settings is still a placeholder page, as are the quick tour and the
   admin period switcher.
+- **Reports**: exports are PDF (the page printed from the browser), Excel or CSV, downloaded on
+  demand. The design's "Send every month" schedule isn't built (see scheduled reminders). There's
+  no completion target setting, so department completion is compared with where trainees should
+  be by now. Reports work out every trainee's score when the page loads, which is fine for
+  hundreds of trainees but will want caching beyond a few thousand.
 - **Program audience is a label**: a program's departments show on the program and in department
   counts, but trainers can add any trainee to a batch of any program. Departments can't be deleted
   yet, and "Copy programs from another department" from the design isn't built.
@@ -161,7 +166,8 @@ Other rules implemented from the PRD:
 - **Ratings**: there is no ratings table, so the Figma "ratings" cards on trainer reports and
   the trainee profile are not built.
 - **Progress history** isn't stored, so dashboards show "on pace / N points under expected"
-  instead of Figma's "+8% this week".
+  instead of Figma's "+8% this week", and a past month in Reports shows who was training then
+  with their scores as of today.
 - **Late joiners**: a trainee added to a batch that has already started is measured from the
   batch start date, so they show as "behind" straight away.
 - **Retraining retakes** are not locked until the plan's other steps are done; the plan page
