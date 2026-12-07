@@ -10,7 +10,7 @@ import { GoogleG } from "@/components/brand";
 import { supportMailto } from "@/lib/config";
 import { signInWithGoogle, signInWithPassword } from "@/server/actions/auth";
 
-export function LoginForm({ notice }: { notice?: string }) {
+export function LoginForm({ notice, passwordSignIn = true, sessionDays = 30 }: { notice?: string; passwordSignIn?: boolean; sessionDays?: number }) {
   const [state, action, pending] = useActionState(signInWithPassword, null);
   return (
     <>
@@ -19,6 +19,8 @@ export function LoginForm({ notice }: { notice?: string }) {
           <ErrorBanner message={state?.error ?? notice!} />
         </div>
       )}
+      {passwordSignIn && (
+      <>
       <form action={action} className="flex flex-col gap-4" noValidate>
         <Field label="Work email" error={state?.fieldErrors?.email}>
           {(p) => (
@@ -36,7 +38,7 @@ export function LoginForm({ notice }: { notice?: string }) {
         >
           {(p) => <PasswordInput {...p} name="password" autoComplete="current-password" className="h-[46px]" required />}
         </Field>
-        <Checkbox name="remember" label="Keep me signed in for 30 days" defaultChecked />
+        <Checkbox name="remember" label={`Keep me signed in for ${sessionDays === 1 ? "a day" : `${sessionDays} days`}`} defaultChecked />
         <Button type="submit" size="lg" loading={pending} iconRight={!pending && <ArrowRight className="size-4" aria-hidden />}>
           Sign in
         </Button>
@@ -46,12 +48,14 @@ export function LoginForm({ notice }: { notice?: string }) {
         or
         <span className="h-px flex-1 bg-divider" />
       </div>
+      </>
+      )}
       <form action={signInWithGoogle}>
         <Button type="submit" variant="secondary" size="lg" className="h-12 w-full" icon={<GoogleG />}>
           Sign in with Google
         </Button>
       </form>
-      <p className="mt-5 text-body text-secondary">Use your Novatr Google account, or your work email and password.</p>
+      <p className="mt-5 text-body text-secondary">{passwordSignIn ? "Use your Novatr Google account, or your work email and password." : "Use your Novatr Google account."}</p>
       {supportMailto("Trouble signing in") && (
         <a href={supportMailto("Trouble signing in")!} className="mt-4 inline-block text-caption font-semibold text-brand-600 hover:underline">
           Trouble signing in? Contact the admin.

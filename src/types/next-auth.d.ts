@@ -19,5 +19,6 @@ declare module "@auth/core/jwt" {
     authMethod?: "google" | "password";
     remember?: boolean;
     signedInAt?: number;
+    sessionDays?: number;
   }
 }

@@ -6,6 +6,7 @@ import { z } from "zod";
 import { authConfig } from "./auth.config";
 import { db, schema } from "./db";
 import { LOCKOUT, verifyPassword } from "./lib/password";
+import { getOrgSettings } from "./server/org-settings";
 
 export const allowedDomain = () => (process.env.ALLOWED_EMAIL_DOMAIN ?? "novatr.com").toLowerCase();
 export const isAllowedEmail = (email: string) => email.toLowerCase().endsWith("@" + allowedDomain());
@@ -15,6 +16,10 @@ class InvalidLogin extends CredentialsSignin {
 }
 class LockedLogin extends CredentialsSignin {
   code = "locked";
+}
+/** An admin turned off password sign-in in Settings. */
+class PasswordOff extends CredentialsSignin {
+  code = "password_off";
 }
 /** Right password, but an admin hasn't added this trainee to a department or batch yet. */
 class NotProvisioned extends CredentialsSignin {
@@ -55,6 +60,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const parsed = credentialsSchema.safeParse(raw);
         if (!parsed.success) throw new InvalidLogin();
         const { email, password, remember } = parsed.data;
+        if (!(await getOrgSettings()).passwordSignIn) throw new PasswordOff();
         if (!isAllowedEmail(email)) throw new InvalidLogin();
 
         const user = await findUser(email);
@@ -120,6 +126,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         // Google sign-in has no checkbox; it keeps the 30-day session (PRD 8.1).
         token.remember = account.provider === "google" ? true : !!user.remember;
         token.signedInAt = Date.now();
+        // Settings → Data and access: long sessions end after this many days (from this sign-in on)
+        token.sessionDays = (await getOrgSettings()).sessionDays;
         token.name = `${dbUser.firstName} ${dbUser.lastName}`.trim();
         await db.insert(schema.auditEvents).values({
           actorId: dbUser.id,

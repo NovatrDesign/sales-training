@@ -1,7 +1,8 @@
 import "server-only";
-import { and, asc, desc, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { elapsedWorkingDays, istYmd, nthWorkingDay } from "@/lib/time";
+import { getOrgSettings } from "@/server/org-settings";
 
 /* PRD 8.4: who needs attention */
 const BEHIND_POINTS = 10;
@@ -352,6 +353,8 @@ export function describeAudit(action: string, targetType: string): string {
     import: "imported",
     override: "overrode",
   };
+  if (action === "settings.update") return "changed organisation settings";
+  if (action === "data.export") return "downloaded all LMS data";
   const [, verb = action] = action.split(".");
   const v = verbs[verb] ?? verb.replace(/_/g, " ");
   if (["sign_in", "sign_out", "password_set", "password_reset", "routed_to_admins"].includes(verb)) return v;
@@ -410,12 +413,18 @@ export async function trainerBatchSummaries(userId: string, now = new Date()) {
   });
 }
 
-/** Open queries in the admin queue: no owner, or owned by an admin. */
-export async function adminQueueCount() {
+/** Open queries in the admin queue: no owner, owned by an admin, or escalated (Settings). */
+export async function adminQueueCount(now = new Date()) {
+  const hours = (await getOrgSettings()).escalateAfterHours;
   const [r] = await db
     .select({ n: sql<number>`count(*)::int` })
     .from(s.queries)
     .leftJoin(s.users, eq(s.users.id, s.queries.ownerId))
-    .where(and(inArray(s.queries.status, ["open", "reassigned"]), or(isNull(s.queries.ownerId), eq(s.users.role, "admin"))));
+    .where(
+      and(
+        inArray(s.queries.status, ["open", "reassigned"]),
+        or(isNull(s.queries.ownerId), eq(s.users.role, "admin"), hours ? lt(s.queries.createdAt, new Date(now.getTime() - hours * HOUR)) : undefined),
+      ),
+    );
   return r?.n ?? 0;
 }

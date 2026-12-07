@@ -43,6 +43,13 @@
       "when": 1796379264950,
       "tag": "0005_program_approval",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796618362656,
+      "tag": "0006_org_settings",
+      "breakpoints": true
     }
   ]
 }

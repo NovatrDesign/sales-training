@@ -137,6 +137,11 @@ Other rules implemented from the PRD:
   An admin publishes it or sends it back with notes, and the trainers on the program are told.
   Running batches keep the version they started with.
 - **Invites**: invite links last 7 days and only the newest one works.
+- **Settings** (admin): the default pass mark for new programs, when unanswered queries also
+  show in the admin queue, whether password sign-in is on (it can't be turned off until Google
+  sign-in is set up), and how long sessions last (from each person's next sign-in). Every change
+  is audited. Data and access downloads every table as CSV in a ZIP, without passwords or
+  sign-in links.
 
 ## Known gaps and TODOs
 
@@ -147,9 +152,14 @@ Other rules implemented from the PRD:
 - **Google "G" icon** is a placeholder; swap in the official asset.
 - **Mascot** (`public/brand/mascot-cat-laptop.png`) is a 440 px Figma export; replace it with an
   @2x export for sharper high-DPI screens.
-- **Admin portal**: the dashboard, audit log, query queue, Users and roles, Departments,
-  Programs and Reports work. Settings is still a placeholder page, as are the quick tour and the
-  admin period switcher.
+- **Admin portal**: every menu page works. The quick tour and the admin period switcher are
+  still placeholders.
+- **Settings** only offers what the app can act on. Not built from the design: removing leavers
+  automatically when they leave Google Workspace (deactivate them in Users and roles), a default
+  role for first-time Google sign-ins (only people added by an admin can sign in), Google Drive,
+  a JW Player API sync, checking video links against YouTube, and the ratings, department-head
+  and leaderboard privacy switches (none of those features exist). Service keys are set in the
+  hosting environment; Integrations shows which are set.
 - **Reports**: exports are PDF (the page printed from the browser), Excel or CSV, downloaded on
   demand. The design's "Send every month" schedule isn't built (see scheduled reminders). There's
   no completion target setting, so department completion is compared with where trainees should

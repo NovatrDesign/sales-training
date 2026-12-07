@@ -12,7 +12,7 @@ import { updateTrainerSettings } from "@/server/actions/trainer-account";
 type Pref = { event: string; label: string; body: string; inApp: boolean; email: boolean };
 
 /** Settings (Figma 1244:7705). */
-export function TrainerSettingsForm({ prefs: initialPrefs, defaultPassMark, reply }: { prefs: Pref[]; defaultPassMark: number | null; reply: string }) {
+export function TrainerSettingsForm({ prefs: initialPrefs, defaultPassMark, companyPassMark, reply }: { prefs: Pref[]; defaultPassMark: number | null; companyPassMark: number; reply: string }) {
   const router = useRouter();
   const { toast } = useToast();
   const [prefs, setPrefs] = useState(initialPrefs);
@@ -88,7 +88,7 @@ export function TrainerSettingsForm({ prefs: initialPrefs, defaultPassMark, repl
             <Field label="Default pass mark" hint="Suggested when you create a program. Each program keeps its own.">
               {(f) => (
                 <Select {...f} value={pass ?? ""} onChange={(e) => setPass(e.target.value ? Number(e.target.value) : null)}>
-                  <option value="">Company default (70%)</option>
+                  <option value="">Company default ({companyPassMark}%)</option>
                   {[50, 55, 60, 65, 70, 75, 80, 85, 90].map((n) => (
                     <option key={n} value={n}>
                       {n}%

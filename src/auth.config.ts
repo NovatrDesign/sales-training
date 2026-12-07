@@ -15,6 +15,9 @@ export const authConfig = {
       if (!token.remember && token.signedInAt && Date.now() - token.signedInAt > SHORT_SESSION_HOURS * 3_600_000) {
         return null;
       }
+      if (token.sessionDays && token.signedInAt && Date.now() - token.signedInAt > token.sessionDays * 86_400_000) {
+        return null;
+      }
       return token;
     },
     session({ session, token }) {

@@ -9,6 +9,7 @@ import { db, schema } from "@/db";
 import { hashPassword, passwordMeetsPolicy, LOCKOUT } from "@/lib/password";
 import { sendEmail, appUrl } from "@/server/email";
 import { audit } from "@/server/audit";
+import { getOrgSettings } from "@/server/org-settings";
 import { issueToken, sha256 } from "@/server/tokens";
 
 export type FormState = { error?: string; fieldErrors?: Record<string, string>; values?: Record<string, string> } | null;
@@ -27,6 +28,7 @@ export async function signInWithPassword(_: FormState, form: FormData): Promise<
   } catch (e) {
     if (e instanceof AuthError) {
       const code = (e as AuthError & { code?: string }).code;
+      if (code === "password_off") return { error: "Password sign-in is turned off. Use Sign in with Google.", values };
       if (code === "no_access") redirect(`/login/no-access?email=${encodeURIComponent(email)}&reason=not-added`);
       if (code === "locked")
         return { error: `Too many attempts. Sign-in is locked for ${LOCKOUT.minutes} minutes. Use Forgot password to reset it.`, values };
@@ -50,6 +52,7 @@ export async function requestPasswordReset(_: FormState, form: FormData): Promis
   const parsed = z.string().trim().toLowerCase().email().safeParse(form.get("email"));
   if (!parsed.success) return { fieldErrors: { email: "Enter a valid work email." }, values: { email: String(form.get("email") ?? "") } };
   const email = parsed.data;
+  if (!(await getOrgSettings()).passwordSignIn) return { error: "Password sign-in is turned off, so there's no password to reset. Use Sign in with Google.", values: { email } };
   await sendResetIfEligible(email);
   redirect(`/login/forgot/sent?email=${encodeURIComponent(email)}`);
 }

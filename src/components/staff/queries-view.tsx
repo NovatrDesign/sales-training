@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { and, asc, desc, eq, inArray, isNull, ne, or } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, lt, ne, or } from "drizzle-orm";
 import { ArrowLeft, MessageSquare, Paperclip } from "lucide-react";
 import { QueryComposer, ReassignButton } from "@/components/staff/query-reply";
 import { Avatar } from "@/components/ui/avatar";
@@ -15,6 +15,7 @@ import { loadProgramState } from "@/server/learning";
 import { trainerBatchIds } from "@/server/reviews";
 import { fullName } from "@/server/session";
 import { adminIds } from "@/server/notify";
+import { getOrgSettings } from "@/server/org-settings";
 
 export type Filter = "open" | "answered" | "all";
 const HOUR = 3_600_000;
@@ -39,9 +40,16 @@ export async function QueriesView({ user, portal, selectedId, filter }: { user: 
   // trainer: every query they own, plus any from their batches. admin: the admin queue
   const batchIds = portal === "trainer" ? await trainerBatchIds(user.id) : [];
   const admins = portal === "admin" ? await adminIds() : [];
+  // admin queue also gets trainers' queries left unanswered past the escalation setting
+  const escalateHours = portal === "admin" ? (await getOrgSettings()).escalateAfterHours : 0;
+  const escalateBefore = escalateHours ? new Date(now.getTime() - escalateHours * HOUR) : null;
   const scope =
     portal === "admin"
-      ? or(isNull(s.queries.ownerId), admins.length ? inArray(s.queries.ownerId, admins) : undefined)
+      ? or(
+          isNull(s.queries.ownerId),
+          admins.length ? inArray(s.queries.ownerId, admins) : undefined,
+          escalateBefore ? and(inArray(s.queries.status, ["open", "reassigned"]), lt(s.queries.createdAt, escalateBefore)) : undefined,
+        )
       : or(eq(s.queries.ownerId, user.id), batchIds.length ? inArray(s.enrolments.batchId, batchIds) : undefined);
   const rows = await db
     .select({ q: s.queries, first: s.users.firstName, last: s.users.lastName, batchName: s.batches.name, traineeId: s.users.id })
@@ -51,8 +59,26 @@ export async function QueriesView({ user, portal, selectedId, filter }: { user: 
     .innerJoin(s.batches, eq(s.batches.id, s.enrolments.batchId))
     .where(scope)
     .orderBy(desc(s.queries.updatedAt));
+  // admins may open any query, e.g. an escalated one after replying takes it out of the queue
+  if (portal === "admin" && selectedId && /^[0-9a-f-]{36}$/i.test(selectedId) && !rows.some((r) => r.q.id === selectedId)) {
+    const one = await db
+      .select({ q: s.queries, first: s.users.firstName, last: s.users.lastName, batchName: s.batches.name, traineeId: s.users.id })
+      .from(s.queries)
+      .innerJoin(s.enrolments, eq(s.enrolments.id, s.queries.enrolmentId))
+      .innerJoin(s.users, eq(s.users.id, s.enrolments.userId))
+      .innerJoin(s.batches, eq(s.batches.id, s.enrolments.batchId))
+      .where(eq(s.queries.id, selectedId));
+    rows.push(...one);
+  }
 
   const isOpen = (q: typeof s.queries.$inferSelect) => q.status === "open" || q.status === "reassigned";
+  // escalated: still with a trainer (not unowned, not an admin's)
+  const escalatedIds = portal === "admin" ? [...new Set(rows.map((r) => r.q.ownerId).filter((id): id is string => !!id && !admins.includes(id)))] : [];
+  const escalatedOwners = escalatedIds.length ? await db.query.users.findMany({ where: inArray(s.users.id, escalatedIds), columns: { id: true, firstName: true, lastName: true } }) : [];
+  const escalatedTo = (q: typeof s.queries.$inferSelect) => {
+    const o = q.ownerId ? escalatedOwners.find((u) => u.id === q.ownerId) : undefined;
+    return o ? fullName(o) : null;
+  };
   const overdue = (q: typeof s.queries.$inferSelect) => isOpen(q) && now.getTime() - q.createdAt.getTime() > targetMs;
   const open = rows.filter((r) => isOpen(r.q)).sort((a, b) => a.q.createdAt.getTime() - b.q.createdAt.getTime());
   const answered = rows.filter((r) => !isOpen(r.q));
@@ -111,6 +137,11 @@ export async function QueriesView({ user, portal, selectedId, filter }: { user: 
             <h2 className="text-title-md font-semibold text-primary">{q.title}</h2>
             <Badge tone={status.tone}>{status.label}</Badge>
           </div>
+          {escalatedTo(q) && (
+            <p className="mt-2 rounded-md bg-warning-bg px-3 py-2 text-caption font-medium text-warning">
+              Escalated: {escalatedTo(q)} hasn’t answered in {age(q.createdAt, now)}. You can reply, or hand it back to them or someone else.
+            </p>
+          )}
           <p className="mt-1.5 text-caption text-muted">
             {portal === "trainer" ? (
               <Link href={`/train/trainees/${selected.traineeId}`} className="hover:text-brand-600 hover:underline">
@@ -211,6 +242,7 @@ export async function QueriesView({ user, portal, selectedId, filter }: { user: 
                         )}
                       </span>
                       <span className="mt-1.5 line-clamp-2 block text-body text-secondary">{r.q.title}</span>
+                      {escalatedTo(r.q) && <span className="mt-1 block text-caption font-medium text-warning">Escalated · with {escalatedTo(r.q)}</span>}
                     </Link>
                   </li>
                 );

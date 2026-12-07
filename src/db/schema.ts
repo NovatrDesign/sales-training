@@ -531,6 +531,16 @@ export const auditEvents = pgTable(
   (t) => [index("audit_created_idx").on(t.createdAt)],
 );
 
+/* ───────────────────────── Organisation settings ───────────────────────── */
+
+/** One row per setting (src/server/org-settings.ts holds the keys, defaults and rules). */
+export const orgSettings = pgTable("org_settings", {
+  key: text("key").primaryKey(),
+  value: jsonb("value").notNull(),
+  updatedBy: uuid("updated_by").references(() => users.id),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export type User = typeof users.$inferSelect;
 export type Activity = typeof activities.$inferSelect;
 export type Day = typeof days.$inferSelect;

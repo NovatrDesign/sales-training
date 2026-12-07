@@ -4,6 +4,7 @@ import { auth } from "@/auth";
 import { PORTAL_HOME } from "@/auth.config";
 import { AuthCard } from "@/components/auth/auth-card";
 import { LoginForm } from "@/components/auth/login-form";
+import { getOrgSettings } from "@/server/org-settings";
 
 export const metadata: Metadata = { title: "Sign in" };
 
@@ -20,7 +21,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const notice = reset ? "Your password is saved. Sign in with it." : error ? (NOTICES[error] ?? "Something went wrong. Try again.") : undefined;
   return (
     <AuthCard title="Welcome back">
-      <LoginForm notice={notice} />
+      <LoginForm notice={notice} {...await getOrgSettings().then((o) => ({ passwordSignIn: o.passwordSignIn, sessionDays: o.sessionDays }))} />
     </AuthCard>
   );
 }

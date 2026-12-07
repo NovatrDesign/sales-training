@@ -22,7 +22,8 @@ function crc32(b: Uint8Array) {
   return (c ^ 0xffffffff) >>> 0;
 }
 
-function zip(files: { name: string; data: Uint8Array }[]) {
+/** A stored (uncompressed) zip; also used for the full data export. */
+export function zipFiles(files: { name: string; data: Uint8Array }[]) {
   const enc = new TextEncoder();
   const parts: Uint8Array[] = [];
   const central: Uint8Array[] = [];
@@ -116,7 +117,7 @@ export function writeXlsx(sheets: Sheet[]): Uint8Array {
   const enc = new TextEncoder();
   const f = (name: string, xml: string) => ({ name, data: enc.encode(xml) });
   const head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
-  return zip([
+  return zipFiles([
     f(
       "[Content_Types].xml",
       `${head}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}</Types>`,
