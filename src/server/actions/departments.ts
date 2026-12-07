@@ -1,14 +1,15 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq, isNull, ne, or, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema as s } from "@/db";
 import { audit } from "@/server/audit";
 import { deleteBlockers } from "@/server/admin-departments";
+import { copyVersion } from "@/server/programs";
 import { actionUser } from "@/server/session";
 
-type Result = { ok: true; id?: string } | { ok: false; error: string };
+type Result = { ok: true; id?: string; copied?: number } | { ok: false; error: string };
 
 const uuid = z.string().uuid();
 const deptName = z.string().trim().min(2, "Give the department a name.").max(60, "Keep the name under 60 characters.");
@@ -32,9 +33,24 @@ async function validHead(headUserId: string | null) {
   return !!u && u.status !== "deactivated";
 }
 
-const createInput = z.object({ name: deptName, headUserId: uuid.nullable(), teams: z.array(teamName).max(20, "Add at most 20 teams at a time.") });
+const createInput = z.object({
+  name: deptName,
+  headUserId: uuid.nullable(),
+  teams: z.array(teamName).max(20, "Add at most 20 teams at a time."),
+  copyFromDepartmentId: uuid.nullable().optional(),
+});
 
-/** "Add a department" (Figma 1270:3893). */
+/** Live programs aimed at this department (not the all-employees ones, which reach everyone already). */
+async function programsToCopy(departmentId: string) {
+  const live = await db.query.programs.findMany({ where: eq(s.programs.status, "live") });
+  return live.filter((p) => p.audienceDepartmentIds?.includes(departmentId));
+}
+
+/**
+ * "Add a department" (Figma 1270:3893). "Copy programs from" makes a draft copy of each live
+ * program aimed at that department, for the new department only, with the same content, owner
+ * and trainers. They go live through the usual publish step.
+ */
 export async function createDepartment(input: z.input<typeof createInput>): Promise<Result> {
   const admin = await actionUser("admin");
   const parsed = createInput.safeParse(input);
@@ -43,14 +59,45 @@ export async function createDepartment(input: z.input<typeof createInput>): Prom
   if (await nameTaken(d.name)) return { ok: false, error: `There's already a department called ${d.name}.` };
   if (!(await validHead(d.headUserId))) return { ok: false, error: "Pick someone who can sign in as the head." };
   const teams = [...new Map(d.teams.map((t) => [t.toLowerCase(), t])).values()];
-  const dept = await db.transaction(async (tx) => {
+  const from = d.copyFromDepartmentId ? await db.query.departments.findFirst({ where: eq(s.departments.id, d.copyFromDepartmentId) }) : null;
+  if (d.copyFromDepartmentId && !from) return { ok: false, error: "The department to copy from no longer exists." };
+  const sources = from ? await programsToCopy(from.id) : [];
+  if (from && !sources.length) return { ok: false, error: `${from.name} has no live programs to copy.` };
+  const { dept, copies } = await db.transaction(async (tx) => {
     const [row] = await tx.insert(s.departments).values({ name: d.name, headUserId: d.headUserId }).returning();
     if (teams.length) await tx.insert(s.teams).values(teams.map((name) => ({ name, departmentId: row!.id })));
-    return row!;
+    const copies: { id: string; name: string; from: string }[] = [];
+    for (const p of sources) {
+      const v = await tx.query.programVersions.findFirst({
+        where: and(eq(s.programVersions.programId, p.id), eq(s.programVersions.status, "live")),
+        orderBy: desc(s.programVersions.versionNo),
+      });
+      if (!v) continue;
+      const name = `${p.name} · ${d.name}`;
+      const [np] = await tx
+        .insert(s.programs)
+        .values({ name, description: p.description, audienceDepartmentIds: [row!.id], ownerId: p.ownerId, passMark: p.passMark, lengthDays: p.lengthDays, freeAccess: p.freeAccess, status: "draft" })
+        .returning({ id: s.programs.id });
+      const trainers = await tx.query.programTrainers.findMany({ where: eq(s.programTrainers.programId, p.id) });
+      if (trainers.length) await tx.insert(s.programTrainers).values(trainers.map((t) => ({ programId: np!.id, userId: t.userId })));
+      const [nv] = await tx.insert(s.programVersions).values({ programId: np!.id, versionNo: 1, status: "draft" }).returning({ id: s.programVersions.id });
+      await copyVersion(tx, v.id, nv!.id);
+      copies.push({ id: np!.id, name, from: p.name });
+    }
+    return { dept: row!, copies };
   });
-  await audit({ actorId: admin.id, action: "department.create", targetType: "department", targetId: dept.id, after: { name: d.name, headUserId: d.headUserId, teams } });
+  await audit({
+    actorId: admin.id,
+    action: "department.create",
+    targetType: "department",
+    targetId: dept.id,
+    after: { name: d.name, headUserId: d.headUserId, teams, ...(from ? { copiedFrom: from.name, programs: copies.map((c) => c.name) } : {}) },
+  });
+  for (const c of copies)
+    await audit({ actorId: admin.id, action: "program.create", targetType: "program", targetId: c.id, after: { name: c.name, start: "copy", copiedFrom: c.from, audienceDepartmentIds: [dept.id] } });
   done();
-  return { ok: true, id: dept.id };
+  if (copies.length) revalidatePath("/train/programs");
+  return { ok: true, id: dept.id, copied: copies.length };
 }
 
 const updateInput = z.object({ id: uuid, name: deptName, headUserId: uuid.nullable() });

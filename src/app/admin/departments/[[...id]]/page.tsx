@@ -29,7 +29,7 @@ async function DepartmentList() {
   const [{ departments, allEmployees }, heads] = await Promise.all([departmentsOverview(), headOptions()]);
   return (
     <>
-      <PageHeader title="Departments" subtitle="Programs can target one department or all employees." actions={<AddDepartmentButton heads={heads} />} />
+      <PageHeader title="Departments" subtitle="Programs can target one department or all employees." actions={<AddDepartmentButton heads={heads} copySources={departments.filter((d) => d.programs.length).map((d) => ({ id: d.id, name: d.name, programs: d.programs }))} />} />
       {departments.length ? (
         <div className="grid gap-4 md:grid-cols-2">
           {departments.map((d) => (

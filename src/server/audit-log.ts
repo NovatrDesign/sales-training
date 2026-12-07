@@ -150,10 +150,13 @@ function detail(e: Ev, n: Lookup): string {
       return `${target}${what.length ? `: ${what.map((k) => label[k] ?? k).join(", ")} changed` : ""}`;
     }
     case "program.create":
-      return `${target}${a.start === "sheet" ? ", imported from a sheet" : ""}`;
+      return `${target}${a.start === "sheet" ? ", imported from a sheet" : a.copiedFrom ? `, copied from ${a.copiedFrom}` : ""}`;
     case "department.create":
-    case "department.update":
-      return target === "someone no longer here" ? String(a.name ?? "A department") : target;
+    case "department.update": {
+      const name = target === "someone no longer here" ? String(a.name ?? "A department") : target;
+      const copied = arr(a.programs).length;
+      return a.copiedFrom ? `${name}, with ${plural(copied, "program")} copied from ${a.copiedFrom}` : name;
+    }
     case "department.delete": {
       const progs = (b.programs as string[] | undefined) ?? [];
       return `${b.name}${progs.length ? `, taken off ${progs.join(", ")}` : ""}`;
@@ -235,6 +238,8 @@ const FIELD_LABEL: Record<string, string> = {
   via: "Added by",
   start: "Started from",
   inApp: "In-app",
+  copiedFrom: "Copied from",
+  programs: "Programs",
 };
 const HIDE = new Set(["planId", "retake", "batch"]);
 

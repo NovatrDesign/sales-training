@@ -183,7 +183,10 @@ Other rules implemented from the PRD:
   a trainee's department later doesn't remove anyone already enrolled. A department can be
   deleted only when it's empty: nobody in it (deactivated people included) and no batches ever
   run in it. Its teams go with it, programs stop targeting it, and its monthly report emails
-  stop. "Copy programs from another department" from the design isn't built.
+  stop. When adding a department, "Copy programs from" makes a draft copy of each live program
+  aimed at the chosen department (not all-employees programs), named "Program · New department",
+  for the new department only, with the same content, owner and trainers. The copies go live
+  through the usual publish step; the original department's programs aren't changed.
 - **Role permissions**: only the Trainer role can be edited (Users and roles › Trainer). Admins
   can switch on or off: creating batches, adding trainees, adding trainees from other
   departments, nudges, attendance, creating and editing programs, reviewing, retraining plans,

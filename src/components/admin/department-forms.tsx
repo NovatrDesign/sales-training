@@ -4,12 +4,15 @@ import { Pencil, Plus, Trash2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Button, IconButton } from "@/components/ui/button";
-import { Field, Input, Select } from "@/components/ui/form";
+import { Field, Input, Select, Toggle } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
 import { addTeam, createDepartment, deleteDepartment, removeTeam, setProgramAudience, updateDepartment } from "@/server/actions/departments";
 
 type Head = { id: string; label: string };
+type CopySource = { id: string; name: string; programs: string[] };
+
+const listOf = (xs: string[]) => (xs.length <= 1 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
 
 const Alert = ({ error }: { error: string | null }) =>
   error ? (
@@ -36,7 +39,7 @@ function HeadSelect({ heads, value, onChange }: { heads: Head[]; value: string; 
 }
 
 /** "Add a department" (Figma 1270:3893). */
-export function AddDepartmentButton({ heads }: { heads: Head[] }) {
+export function AddDepartmentButton({ heads, copySources }: { heads: Head[]; copySources: CopySource[] }) {
   const router = useRouter();
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
@@ -44,10 +47,15 @@ export function AddDepartmentButton({ heads }: { heads: Head[] }) {
   const [head, setHead] = useState("");
   const [teams, setTeams] = useState<string[]>([]);
   const [team, setTeam] = useState("");
+  const [copy, setCopy] = useState(false);
+  const [from, setFrom] = useState(copySources[0]?.id ?? "");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const source = copySources.find((c) => c.id === from) ?? copySources[0];
 
   const openIt = () => {
+    setCopy(false);
+    setFrom(copySources[0]?.id ?? "");
     setName("");
     setHead("");
     setTeams([]);
@@ -63,10 +71,18 @@ export function AddDepartmentButton({ heads }: { heads: Head[] }) {
   const create = () => {
     setError(null);
     start(async () => {
-      const res = await createDepartment({ name, headUserId: head || null, teams: team.trim().length >= 2 ? [...teams, team.trim()] : teams });
+      const res = await createDepartment({
+        name,
+        headUserId: head || null,
+        teams: team.trim().length >= 2 ? [...teams, team.trim()] : teams,
+        copyFromDepartmentId: copy && source ? source.id : null,
+      });
       if (!res.ok) return setError(res.error);
       setOpen(false);
-      toast({ tone: "success", message: `${name.trim()} was created.` });
+      toast({
+        tone: "success",
+        message: res.copied ? `${name.trim()} was created with ${res.copied} draft ${res.copied === 1 ? "program" : "programs"} to review and publish.` : `${name.trim()} was created.`,
+      });
       router.push(`/admin/departments/${res.id}`);
     });
   };
@@ -129,6 +145,37 @@ export function AddDepartmentButton({ heads }: { heads: Head[] }) {
               </div>
             )}
           </Field>
+          {source && (
+            <div className="flex flex-col gap-3">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <p className="text-body font-semibold text-primary">{copySources.length === 1 ? `Copy programs from ${source.name}` : "Copy programs from another department"}</p>
+                  <p className="text-caption text-brand-600">
+                    Start with {listOf(source.programs)} and edit {source.programs.length === 1 ? "it" : "them"} later.
+                  </p>
+                </div>
+                <Toggle label="Copy programs from another department" checked={copy} onChange={setCopy} />
+              </div>
+              {copy && copySources.length > 1 && (
+                <Field label="Copy from">
+                  {(f) => (
+                    <Select {...f} value={source.id} onChange={(e) => setFrom(e.target.value)}>
+                      {copySources.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name} ({c.programs.length} {c.programs.length === 1 ? "program" : "programs"})
+                        </option>
+                      ))}
+                    </Select>
+                  )}
+                </Field>
+              )}
+              {copy && (
+                <p className="text-caption text-tertiary">
+                  Each copy is a draft for {name.trim() || "the new department"} only, with the same content, owner and trainers. Publish it when it&apos;s ready. {source.name} keeps its own programs.
+                </p>
+              )}
+            </div>
+          )}
           <Alert error={error} />
         </div>
       </Modal>
