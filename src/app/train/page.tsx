@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ClipboardCheck, LayoutGrid, MessageSquare, TrendingUp, UserPlus, Users } from "lucide-react";
+import { ChevronRight, ClipboardCheck, LayoutGrid, MessageSquare, TrendingUp, UserPlus, Users } from "lucide-react";
 import { BatchFilter } from "@/components/staff/batch-filter";
 import { StaffTour } from "@/components/staff/staff-tour";
 import { Table, Td } from "@/components/staff/table";
 import { Avatar } from "@/components/ui/avatar";
-import { Badge, Chip, type Tone } from "@/components/ui/badge";
+import { Badge, type Tone } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
 import { Card, CardLink, EmptyState, PageHeader, StatCard } from "@/components/ui/card";
 import { ProgressBar } from "@/components/ui/progress";
@@ -167,12 +167,16 @@ export default async function TrainerDashboard({ searchParams }: { searchParams:
                   const old = w.submittedAt && now.getTime() - w.submittedAt.getTime() > 48 * 3_600_000;
                   return (
                     <li key={w.id} className="py-3 first:pt-0 last:pb-0">
-                      <Link href={`/train/reviews/${w.id}`} className="group block">
-                        <p className="truncate text-body font-semibold text-primary group-hover:text-brand-600">{w.title}</p>
-                        <p className="mt-0.5 text-caption text-tertiary">
-                          {w.trainee} ·{" "}
-                          <span className={old ? "font-semibold text-error" : undefined}>{w.submittedAt ? formatRelative(w.submittedAt, now) : "just now"}</span>
-                        </p>
+                      <Link href={`/train/reviews/${w.id}`} className="group flex items-center gap-3" aria-label={`Review ${w.title} from ${w.trainee}`}>
+                        <Avatar name={w.trainee} size={32} />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-body font-semibold text-primary group-hover:text-brand-600">{w.trainee}</p>
+                          <p className="mt-0.5 truncate text-caption text-tertiary">
+                            {w.title} ·{" "}
+                            <span className={old ? "font-semibold text-error" : undefined}>{w.submittedAt ? formatRelative(w.submittedAt, now) : "just now"}</span>
+                          </p>
+                        </div>
+                        <ChevronRight className="size-4 shrink-0 text-muted group-hover:text-brand-600" aria-hidden />
                       </Link>
                     </li>
                   );
@@ -199,7 +203,7 @@ export default async function TrainerDashboard({ searchParams }: { searchParams:
                             : `Joined ${formatDay(j.joinedAt)}`}
                       </p>
                     </div>
-                    <Chip className="max-w-[120px] truncate px-2.5 py-1 text-caption">{j.batchName}</Chip>
+                    <Badge tone="brand" className="max-w-[130px] truncate">{j.batchName}</Badge>
                   </li>
                 ))}
               </ul>
