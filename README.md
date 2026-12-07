@@ -95,6 +95,11 @@ See `.env.example`. Required in production: `DATABASE_URL`, `AUTH_SECRET`, `AUTH
    `npm run user:add -- --email you@novatr.com --first You --role admin`.
 6. **Google OAuth**: add `https://<your-domain>/api/auth/callback/google` as a redirect URI.
 
+**Speed**: put the Vercel functions in the same region as the Neon database (Settings →
+Functions → Function Region, or `"regions"` in `vercel.json`). Every page makes several database
+round trips, so a cross-region gap of 100 ms or more makes each page feel slow. Pages fetch their
+data in parallel where they can. To see each query's time locally, start the app with `PERF_LOG=1`.
+
 Never run `db:seed` or `db:reset` against production. They refuse remote hosts unless
 `ALLOW_REMOTE_DB_SCRIPTS=1` is set, which is only for a separate, throwaway demo database.
 
@@ -157,6 +162,11 @@ Other rules implemented from the PRD:
   is set per program: one per working day (the batch's unlock time), when the previous part is
   finished (due dates still follow working days), or all open from the start. Both can be changed
   on the program's Details page and apply to running batches.
+- **Sections**: each part (Day, Module, …) can optionally be split into named sections, such as
+  "Basics" and "Practice". Items can sit in a section or directly in the part; loose items come
+  first. Trainers add, rename, reorder and remove sections on the curriculum page; removing one
+  keeps its items in the part. Trainees see the same grouping. An unnamed part shows as
+  "Untitled module" (following the part name), and its rename box opens empty.
 - **New programs** aren't asked for a pass mark or length: they start at 70% with one empty day.
   The pass mark can be changed later on the program's Details page; days are added on the
   curriculum page. Draft or unpublished programs that no batch has used can be deleted.

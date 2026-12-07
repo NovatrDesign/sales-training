@@ -135,7 +135,7 @@ export async function trainerPrograms(userId: string): Promise<ProgramCard[]> {
 export type Curriculum = {
   program: Program;
   version: Version;
-  days: (typeof s.days.$inferSelect & { items: (typeof s.activities.$inferSelect & { questions: number })[] })[];
+  days: (typeof s.days.$inferSelect & { sections: (typeof s.sections.$inferSelect)[]; items: (typeof s.activities.$inferSelect & { questions: number })[] })[];
 };
 
 export async function loadCurriculum(programId: string): Promise<Curriculum | null> {
@@ -143,15 +143,42 @@ export async function loadCurriculum(programId: string): Promise<Curriculum | nu
   if (!program) return null;
   // a program that never had a version gets an empty draft to build in
   const version = (await workingVersion(programId)) ?? (await ensureDraft(programId, program.ownerId ?? "")).version;
-  const dayRows = await db.query.days.findMany({ where: eq(s.days.versionId, version.id), orderBy: asc(s.days.order) });
-  const acts = dayRows.length ? await db.query.activities.findMany({ where: inArray(s.activities.dayId, dayRows.map((d) => d.id)), orderBy: asc(s.activities.order) }) : [];
-  const qCounts = acts.length
-    ? await db.select({ a: s.questions.activityId, n: count() }).from(s.questions).where(inArray(s.questions.activityId, acts.map((a) => a.id))).groupBy(s.questions.activityId)
-    : [];
+  // one parallel round for the version's units, sections, items and question counts
+  const [dayRows, secs, acts, qCounts] = await Promise.all([
+    db.query.days.findMany({ where: eq(s.days.versionId, version.id), orderBy: asc(s.days.order) }),
+    db
+      .select({ x: s.sections })
+      .from(s.sections)
+      .innerJoin(s.days, eq(s.days.id, s.sections.dayId))
+      .where(eq(s.days.versionId, version.id))
+      .orderBy(asc(s.sections.order))
+      .then((r) => r.map((y) => y.x)),
+    db
+      .select({ a: s.activities })
+      .from(s.activities)
+      .innerJoin(s.days, eq(s.days.id, s.activities.dayId))
+      .where(eq(s.days.versionId, version.id))
+      .orderBy(asc(s.activities.order))
+      .then((r) => r.map((y) => y.a)),
+    db
+      .select({ a: s.questions.activityId, n: count() })
+      .from(s.questions)
+      .innerJoin(s.activities, eq(s.activities.id, s.questions.activityId))
+      .innerJoin(s.days, eq(s.days.id, s.activities.dayId))
+      .where(eq(s.days.versionId, version.id))
+      .groupBy(s.questions.activityId),
+  ]);
   return {
     program,
     version,
-    days: dayRows.map((d) => ({ ...d, items: acts.filter((a) => a.dayId === d.id).map((a) => ({ ...a, questions: qCounts.find((q) => q.a === a.id)?.n ?? 0 })) })),
+    days: dayRows.map((d) => {
+      const sections = secs.filter((x) => x.dayId === d.id);
+      const items = sortInDay(
+        acts.filter((a) => a.dayId === d.id),
+        sections,
+      ).map((a) => ({ ...a, questions: qCounts.find((q) => q.a === a.id)?.n ?? 0 }));
+      return { ...d, sections, items };
+    }),
   };
 }
 
@@ -206,17 +233,27 @@ export async function copyVersion(tx: Tx, fromId: string, toId: string) {
   const map = new Map<string, string>();
   const dayRows = await tx.query.days.findMany({ where: eq(s.days.versionId, fromId), orderBy: asc(s.days.order) });
   if (!dayRows.length) return map;
-  const acts = await tx.query.activities.findMany({ where: inArray(s.activities.dayId, dayRows.map((d) => d.id)) });
+  const [acts, secs] = await Promise.all([
+    tx.query.activities.findMany({ where: inArray(s.activities.dayId, dayRows.map((d) => d.id)) }),
+    tx.query.sections.findMany({ where: inArray(s.sections.dayId, dayRows.map((d) => d.id)) }),
+  ]);
   for (const d of dayRows) {
     const { id, versionId, ...rest } = d;
     void versionId;
     const [nd] = await tx.insert(s.days).values({ ...rest, versionId: toId }).returning({ id: s.days.id });
     map.set(id, nd!.id);
   }
+  if (secs.length) {
+    const inserted = await tx
+      .insert(s.sections)
+      .values(secs.map(({ id, dayId, ...rest }) => { void id; return { ...rest, dayId: map.get(dayId)! }; }))
+      .returning({ id: s.sections.id });
+    secs.forEach((x, i) => map.set(x.id, inserted[i]!.id));
+  }
   if (acts.length) {
     const inserted = await tx
       .insert(s.activities)
-      .values(acts.map(({ id, dayId, ...rest }) => ({ ...rest, originId: rest.originId ?? id, dayId: map.get(dayId)! })))
+      .values(acts.map(({ id, dayId, sectionId, ...rest }) => ({ ...rest, originId: rest.originId ?? id, dayId: map.get(dayId)!, sectionId: sectionId ? (map.get(sectionId) ?? null) : null })))
       .returning({ id: s.activities.id });
     acts.forEach((a, i) => map.set(a.id, inserted[i]!.id));
     const [qs, rubric] = await Promise.all([
@@ -236,18 +273,37 @@ export async function copyVersion(tx: Tx, fromId: string, toId: string) {
   return map;
 }
 
-/** Renumber "Lecture 1, 2…" per type across the version, in day and item order. */
+/** Display order inside a unit: items outside any section first, then each section in turn. */
+export function sortInDay<A extends { order: number; sectionId: string | null }>(acts: A[], secs: { id: string; order: number }[]) {
+  const rank = new Map(secs.map((x) => [x.id, x.order]));
+  return [...acts].sort((a, b) => (a.sectionId ? (rank.get(a.sectionId) ?? 0) : 0) - (b.sectionId ? (rank.get(b.sectionId) ?? 0) : 0) || a.order - b.order);
+}
+
+/**
+ * Tidy a version after any change: sections numbered 1..n in each unit, items numbered 1..n in display
+ * order (so trainees go through them as staff see them), and "Lecture 1, 2…" per type across the version.
+ */
 export async function renumber(versionId: string) {
   const dayRows = await db.query.days.findMany({ where: eq(s.days.versionId, versionId), orderBy: asc(s.days.order) });
   if (!dayRows.length) return;
-  const acts = await db.query.activities.findMany({ where: inArray(s.activities.dayId, dayRows.map((d) => d.id)), orderBy: asc(s.activities.order) });
+  const dayIds = dayRows.map((d) => d.id);
+  const [acts, secs] = await Promise.all([
+    db.query.activities.findMany({ where: inArray(s.activities.dayId, dayIds), orderBy: asc(s.activities.order) }),
+    db.query.sections.findMany({ where: inArray(s.sections.dayId, dayIds), orderBy: asc(s.sections.order) }),
+  ]);
   const counters = new Map<string, number>();
   for (const d of dayRows) {
-    for (const a of acts.filter((x) => x.dayId === d.id)) {
+    const daySecs = secs.filter((x) => x.dayId === d.id);
+    for (const [i, x] of daySecs.entries()) if (x.order !== i + 1) await db.update(s.sections).set({ order: i + 1 }).where(eq(s.sections.id, x.id));
+    const ordered = sortInDay(
+      acts.filter((x) => x.dayId === d.id),
+      daySecs.map((x, i) => ({ id: x.id, order: i + 1 })),
+    );
+    for (const [i, a] of ordered.entries()) {
       const key = a.type === "reading" ? "lecture" : a.type;
       const n = (counters.get(key) ?? 0) + 1;
       counters.set(key, n);
-      if (a.typeIndex !== n) await db.update(s.activities).set({ typeIndex: n }).where(eq(s.activities.id, a.id));
+      if (a.typeIndex !== n || a.order !== i + 1) await db.update(s.activities).set({ typeIndex: n, order: i + 1 }).where(eq(s.activities.id, a.id));
     }
   }
 }

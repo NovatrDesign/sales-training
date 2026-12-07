@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { requirePermission } from "@/server/permissions";
 import { db, schema as s } from "@/db";
@@ -102,6 +102,14 @@ export async function updateProgramDetails(programId: string, input: ProgramDeta
       .update(s.programs)
       .set({ name: d.name, description: d.description || null, passMark: d.passMark, audienceDepartmentIds: departmentIds, unitName: d.unitName, openRule: d.openRule, updatedAt: new Date() })
       .where(eq(s.programs.id, programId));
+    // placeholder titles follow the unit name: "Untitled day" becomes "Untitled module"
+    if (before && before.unitName !== d.unitName) {
+      const versions = db.select({ id: s.programVersions.id }).from(s.programVersions).where(eq(s.programVersions.programId, programId));
+      await db
+        .update(s.days)
+        .set({ title: untitledUnit(d.unitName) })
+        .where(and(inArray(s.days.versionId, versions), sql`lower(${s.days.title}) = ${untitledUnit(before.unitName).toLowerCase()}`));
+    }
     await audit({
       actorId: user.id,
       action: "program.update",

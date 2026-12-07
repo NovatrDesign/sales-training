@@ -206,6 +206,23 @@ export const days = pgTable(
   (t) => [index("days_version_idx").on(t.versionId)],
 );
 
+/**
+ * Optional named parts inside a unit (Module 01 → "1.1 Basics", "1.2 Practice"). Items can sit in a
+ * section or straight in the unit. Copied with the version like days and items.
+ */
+export const sections = pgTable(
+  "sections",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    dayId: uuid("day_id")
+      .notNull()
+      .references(() => days.id),
+    order: integer("order").notNull(),
+    title: text("title").notNull(),
+  },
+  (t) => [index("sections_day_idx").on(t.dayId)],
+);
+
 export type ActivityConfig = {
   /** reading: "pdf" | "slides" | "reading" */
   format?: "pdf" | "slides" | "reading";
@@ -239,6 +256,8 @@ export const activities = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     dayId: uuid("day_id").notNull().references(() => days.id),
+    /** optional section of the day it sits in */
+    sectionId: uuid("section_id").references(() => sections.id),
     order: integer("order").notNull(),
     type: activityTypeEnum("type").notNull(),
     /** per-type running index shown as "Lecture 5" */

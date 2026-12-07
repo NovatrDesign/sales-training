@@ -16,7 +16,7 @@ import { ProgressBar } from "@/components/ui/progress";
 import { db, schema as s } from "@/db";
 import { dayUnlockAt, formatDay, formatRelative, formatTime, istInstant, istYmd } from "@/lib/time";
 import { batchAudience, traineePool } from "@/server/batch-form";
-import { loadProgramState } from "@/server/learning";
+import { loadProgramStates } from "@/server/learning";
 import { requireStaff } from "@/server/session";
 import { trainerCan } from "@/server/permissions";
 import { trainerBatchSummaries } from "@/server/staff";
@@ -56,7 +56,7 @@ export default async function BatchDetail({ params }: { params: Promise<{ id: st
           .where(and(inArray(s.queries.enrolmentId, b.rows.map((r) => r.enrolmentId)), inArray(s.queries.status, ["open", "reassigned"])))
           .orderBy(asc(s.queries.createdAt))
       : [],
-    Promise.all(b.rows.map((r) => loadProgramState(r.enrolmentId, r.userId).then((st) => st?.scores.overall ?? null))),
+    loadProgramStates(b.rows).then((m) => b.rows.map((r) => m.get(r.enrolmentId)?.scores.overall ?? null)),
     b.state !== "completed" ? traineePool(user) : [],
     db.query.programs.findFirst({ where: eq(s.programs.id, b.programId), columns: { audienceDepartmentIds: true } }).then((p) => batchAudience(p?.audienceDepartmentIds ?? null, b.departmentId)),
     db.query.auditEvents.findMany({

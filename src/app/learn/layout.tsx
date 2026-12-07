@@ -10,14 +10,15 @@ import { unitLabel } from "@/lib/units";
 export default async function TraineeLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser("trainee");
   const { enrolments, active } = await getTraineeEnrolments(user.id);
-  const state = active ? await loadProgramState(active.enrolmentId, user.id) : null;
-
-  const [{ open } = { open: 0 }] = enrolments.length
-    ? await db
-        .select({ open: count() })
-        .from(s.queries)
-        .where(and(inArray(s.queries.enrolmentId, enrolments.map((e) => e.enrolmentId)), eq(s.queries.status, "answered")))
-    : [];
+  const [state, [{ open } = { open: 0 }]] = await Promise.all([
+    active ? loadProgramState(active.enrolmentId, user.id) : null,
+    enrolments.length
+      ? db
+          .select({ open: count() })
+          .from(s.queries)
+          .where(and(inArray(s.queries.enrolmentId, enrolments.map((e) => e.enrolmentId)), eq(s.queries.status, "answered")))
+      : [],
+  ]);
 
   const nav: SerializableNav = [
     {

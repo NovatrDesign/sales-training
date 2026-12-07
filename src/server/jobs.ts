@@ -5,7 +5,7 @@ import { recordSnapshots } from "@/server/progress-history";
 import { addDaysYmd, formatDateTime, istNowParts, istYmd, isWorkingDay, previousMonth } from "@/lib/time";
 import { monthWindow } from "@/server/admin-reports";
 import { appUrl, sendEmail } from "@/server/email";
-import { computeProgramState, type ProgramState } from "@/server/learning";
+import { loadProgramStates, type ProgramState } from "@/server/learning";
 import { notifyUsers, sendHeldEmails } from "@/server/notify";
 import { buildReportFile } from "@/server/report-files";
 import { reviewQueue } from "@/server/reviews";
@@ -76,8 +76,12 @@ async function liveEnrolments(now: Date): Promise<Live[]> {
   const active = await db.query.users.findMany({ where: and(inArray(s.users.id, [...new Set(rows.map((r) => r.userId))]), eq(s.users.status, "active"), eq(s.users.role, "trainee")) });
   const ok = new Set(active.map((u) => u.id));
   const out: Live[] = [];
-  for (const r of rows.filter((r) => ok.has(r.userId))) {
-    const state = await computeProgramState(r.enrolmentId, r.userId, now);
+  const mine = rows.filter((r) => ok.has(r.userId));
+  // in chunks, so a big organisation doesn't load every trainee's history at once
+  const states = new Map<string, ProgramState>();
+  for (let i = 0; i < mine.length; i += 200) for (const [k, v] of await loadProgramStates(mine.slice(i, i + 200), now)) states.set(k, v);
+  for (const r of mine) {
+    const state = states.get(r.enrolmentId);
     if (state) out.push({ state, userId: r.userId, percent: r.percent, expected: r.expected, attention: r.attention });
   }
   return out;

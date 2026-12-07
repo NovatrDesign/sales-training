@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { eq } from "drizzle-orm";
 import { auth, touchLastActive } from "@/auth";
 import { PORTAL_HOME } from "@/auth.config";
@@ -15,7 +16,8 @@ export const requireUser = cache(async (role: Role) => {
   const user = await db.query.users.findFirst({ where: eq(s.users.id, session.user.id) });
   if (!user || user.status === "deactivated") redirect("/login");
   if (user.role !== role) redirect(PORTAL_HOME[user.role]);
-  await touchLastActive(user.id);
+  // after the response: the page doesn't wait on this write
+  after(() => touchLastActive(user.id));
   return user;
 });
 
@@ -26,7 +28,8 @@ export const requireStaff = cache(async () => {
   const user = await db.query.users.findFirst({ where: eq(s.users.id, session.user.id) });
   if (!user || user.status === "deactivated") redirect("/login");
   if (user.role !== "trainer" && user.role !== "admin") redirect(PORTAL_HOME[user.role]);
-  await touchLastActive(user.id);
+  // after the response: the page doesn't wait on this write
+  after(() => touchLastActive(user.id));
   return user;
 });
 

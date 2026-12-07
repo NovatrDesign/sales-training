@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -69,7 +70,7 @@ export default async function DayView({ params }: { params: Promise<{ n: string 
                 </Link>
                 {isOpen && (
                   <ul className="mt-1 flex flex-col gap-0.5 pl-3">
-                    {d.items.map((i) => {
+                    {d.items.map((i, k) => {
                       const Icon = CATEGORY[i.category].icon;
                       const content = (
                         <>
@@ -83,6 +84,7 @@ export default async function DayView({ params }: { params: Promise<{ n: string 
                       );
                       return (
                         <li key={i.activity.id}>
+                          {i.section && i.section.id !== d.items[k - 1]?.section?.id && <span className="block px-3 pb-0.5 pt-2 text-micro font-semibold uppercase text-muted">{i.section.title}</span>}
                           {i.status === "locked" ? (
                             <span className="flex items-center gap-2.5 rounded-md px-3 py-2 text-body text-tertiary" title={i.lockReason ?? undefined}>
                               {content}
@@ -133,10 +135,17 @@ export default async function DayView({ params }: { params: Promise<{ n: string 
           </div>
         </header>
         <ol className="flex flex-col gap-3" aria-label={`${unitLabel(unit, n)} items`}>
-          {day.items.map((i) => (
-            <li key={i.activity.id}>
-              <ActivityRow item={i} />
-            </li>
+          {day.items.map((i, k) => (
+            <Fragment key={i.activity.id}>
+              {/* a section title before its first item */}
+              {i.section && i.section.id !== day.items[k - 1]?.section?.id && (
+                <li className={cn("text-caption font-semibold uppercase tracking-wide text-tertiary", k > 0 && "pt-3")}>{i.section.title}</li>
+              )}
+              {!i.section && k > 0 && day.items[k - 1]?.section && <li className="pt-3 text-caption font-semibold uppercase tracking-wide text-tertiary">More in this {unit.toLowerCase()}</li>}
+              <li>
+                <ActivityRow item={i} />
+              </li>
+            </Fragment>
           ))}
         </ol>
       </div>

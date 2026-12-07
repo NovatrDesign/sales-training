@@ -8,7 +8,7 @@ import { db, schema as s } from "@/db";
 import { youtubeId } from "@/lib/program-sheet";
 import { audit } from "@/server/audit";
 import { adminIds, notifyUsers } from "@/server/notify";
-import { assertNotArchived, assertNotSubmitted, checkCurriculum, ensureDraft, loadCurriculum, programIdsFor, publishVersion, renumber, submittedDraft } from "@/server/programs";
+import { assertNotArchived, assertNotSubmitted, checkCurriculum, ensureDraft, loadCurriculum, programIdsFor, publishVersion, renumber, sortInDay, submittedDraft } from "@/server/programs";
 import { actionStaff, fullName } from "@/server/session";
 
 type Result = { ok: true } | { ok: false; error: string };
@@ -88,6 +88,7 @@ export async function deleteDay(programId: string, dayId: string): Promise<Resul
     const { version, day } = await draftDay(programId, user.id, uuid.parse(dayId));
     const any = await db.query.activities.findFirst({ where: eq(s.activities.dayId, day.id) });
     if (any) return { ok: false, error: "Move or delete its activities first." };
+    await db.delete(s.sections).where(eq(s.sections.dayId, day.id));
     await db.delete(s.days).where(eq(s.days.id, day.id));
     const rest = await db.query.days.findMany({ where: eq(s.days.versionId, version.id), orderBy: asc(s.days.order) });
     for (const [i, d] of rest.entries()) if (d.order !== i + 1) await db.update(s.days).set({ order: i + 1 }).where(eq(s.days.id, d.id));
@@ -95,13 +96,92 @@ export async function deleteDay(programId: string, dayId: string): Promise<Resul
   });
 }
 
-/** Move an item up or down; at a day's edge it moves into the neighbouring day. */
+/* ───────────── Sections: optional named parts inside a unit ───────────── */
+
+/** Resolve a section of the draft from an id the page showed (live or draft). */
+async function draftSection(programId: string, userId: string, sectionId: string) {
+  const { version, map } = await ensureDraft(programId, userId);
+  const id = map.get(sectionId) ?? sectionId;
+  const [row] = await db
+    .select({ section: s.sections, day: s.days })
+    .from(s.sections)
+    .innerJoin(s.days, eq(s.days.id, s.sections.dayId))
+    .where(and(eq(s.sections.id, id), eq(s.days.versionId, version.id)));
+  if (!row) throw new Error("That section isn't in this program any more.");
+  return { version, ...row };
+}
+
+export async function addSection(programId: string, dayId: string, sectionTitle: string): Promise<Result> {
+  return run(async () => {
+    const user = await access(programId);
+    const t = title.parse(sectionTitle);
+    const { day } = await draftDay(programId, user.id, uuid.parse(dayId));
+    const last = await db.query.sections.findFirst({ where: eq(s.sections.dayId, day.id), orderBy: (x, { desc }) => desc(x.order) });
+    await db.insert(s.sections).values({ dayId: day.id, order: (last?.order ?? 0) + 1, title: t });
+    return done(programId);
+  });
+}
+
+export async function renameSection(programId: string, sectionId: string, sectionTitle: string): Promise<Result> {
+  return run(async () => {
+    const user = await access(programId);
+    const t = title.parse(sectionTitle);
+    const { section } = await draftSection(programId, user.id, uuid.parse(sectionId));
+    await db.update(s.sections).set({ title: t }).where(eq(s.sections.id, section.id));
+    return done(programId);
+  });
+}
+
+/** Remove a section. Its items stay in the unit, outside any section. */
+export async function deleteSection(programId: string, sectionId: string): Promise<Result> {
+  return run(async () => {
+    const user = await access(programId);
+    const { version, section } = await draftSection(programId, user.id, uuid.parse(sectionId));
+    await db.update(s.activities).set({ sectionId: null }).where(eq(s.activities.sectionId, section.id));
+    await db.delete(s.sections).where(eq(s.sections.id, section.id));
+    await renumber(version.id);
+    return done(programId);
+  });
+}
+
+/** Move a section up or down inside its unit. */
+export async function moveSection(programId: string, sectionId: string, dir: "up" | "down"): Promise<Result> {
+  return run(async () => {
+    const user = await access(programId);
+    const { version, section } = await draftSection(programId, user.id, uuid.parse(sectionId));
+    const all = await db.query.sections.findMany({ where: eq(s.sections.dayId, section.dayId), orderBy: asc(s.sections.order) });
+    const i = all.findIndex((x) => x.id === section.id);
+    const other = all[dir === "up" ? i - 1 : i + 1];
+    if (!other) return { ok: true };
+    await db.update(s.sections).set({ order: other.order }).where(eq(s.sections.id, section.id));
+    await db.update(s.sections).set({ order: section.order }).where(eq(s.sections.id, other.id));
+    await renumber(version.id);
+    return done(programId);
+  });
+}
+
+/**
+ * Move an item up or down in the order staff see: within its group (the unit's loose items, or a
+ * section), then into the neighbouring group, then into the neighbouring unit.
+ */
 export async function moveItem(programId: string, activityId: string, dir: "up" | "down"): Promise<Result> {
   return run(async () => {
     const user = await access(programId);
-    const { version, a, day } = await draftActivity(programId, user.id, uuid.parse(activityId));
+    const { version, a } = await draftActivity(programId, user.id, uuid.parse(activityId));
     const dayRows = await db.query.days.findMany({ where: eq(s.days.versionId, version.id), orderBy: asc(s.days.order) });
-    const siblings = await db.query.activities.findMany({ where: eq(s.activities.dayId, day.id), orderBy: asc(s.activities.order) });
+    const dayIds = dayRows.map((d) => d.id);
+    const [acts, secs] = await Promise.all([
+      db.query.activities.findMany({ where: inArray(s.activities.dayId, dayIds), orderBy: asc(s.activities.order) }),
+      db.query.sections.findMany({ where: inArray(s.sections.dayId, dayIds), orderBy: asc(s.sections.order) }),
+    ]);
+    // every slot in display order: [unit, section or null], with its items
+    const groups = dayRows.flatMap((d) => [
+      { dayId: d.id, sectionId: null as string | null },
+      ...secs.filter((x) => x.dayId === d.id).map((x) => ({ dayId: d.id, sectionId: x.id as string | null })),
+    ]);
+    const itemsOf = (g: (typeof groups)[number]) => sortInDay(acts.filter((x) => x.dayId === g.dayId && x.sectionId === g.sectionId), secs);
+    const gi = groups.findIndex((g) => g.dayId === a.dayId && g.sectionId === a.sectionId);
+    const siblings = itemsOf(groups[gi]!);
     const i = siblings.findIndex((x) => x.id === a.id);
     const j = dir === "up" ? i - 1 : i + 1;
     if (j >= 0 && j < siblings.length) {
@@ -109,12 +189,11 @@ export async function moveItem(programId: string, activityId: string, dir: "up" 
       await db.update(s.activities).set({ order: other.order }).where(eq(s.activities.id, a.id));
       await db.update(s.activities).set({ order: a.order }).where(eq(s.activities.id, other.id));
     } else {
-      const di = dayRows.findIndex((d) => d.id === day.id) + (dir === "up" ? -1 : 1);
-      const target = dayRows[di];
+      const target = groups[dir === "up" ? gi - 1 : gi + 1];
       if (!target) return { ok: true };
-      const there = await db.query.activities.findMany({ where: eq(s.activities.dayId, target.id), orderBy: asc(s.activities.order) });
+      const there = itemsOf(target);
       const order = dir === "up" ? (there.at(-1)?.order ?? 0) + 1 : (there[0]?.order ?? 1) - 1;
-      await db.update(s.activities).set({ dayId: target.id, order }).where(eq(s.activities.id, a.id));
+      await db.update(s.activities).set({ dayId: target.dayId, sectionId: target.sectionId, order }).where(eq(s.activities.id, a.id));
     }
     await renumber(version.id);
     return done(programId);
@@ -199,7 +278,10 @@ export async function discardDraft(programId: string): Promise<Result> {
         await tx.delete(s.rubricLines).where(inArray(s.rubricLines.activityId, actIds));
         await tx.delete(s.activities).where(inArray(s.activities.id, actIds));
       }
-      if (dayIds.length) await tx.delete(s.days).where(inArray(s.days.id, dayIds));
+      if (dayIds.length) {
+        await tx.delete(s.sections).where(inArray(s.sections.dayId, dayIds));
+        await tx.delete(s.days).where(inArray(s.days.id, dayIds));
+      }
       await tx.delete(s.programVersions).where(eq(s.programVersions.id, draft.id));
     });
     await audit({ actorId: user.id, action: "program.discard_draft", targetType: "program", targetId: programId });
@@ -230,6 +312,8 @@ const itemInput = z.object({
   programId: uuid,
   activityId: uuid.nullable(),
   dayId: uuid,
+  /** optional section of that unit */
+  sectionId: uuid.nullable().optional(),
   type: z.enum(["lecture", "reading", "assignment", "assessment", "qa", "activity", "floor"]),
   title: z.string().trim().min(2, "Give the item a title.").max(160),
   coverage: z.string().trim().max(1000),
@@ -275,6 +359,12 @@ export async function saveItem(input: ItemInput): Promise<{ ok: true; href: stri
     const d = itemInput.parse(input);
     const user = await access(d.programId);
     const { day, version } = await draftDay(d.programId, user.id, d.dayId);
+    let sectionId: string | null = null;
+    if (d.sectionId) {
+      const { section } = await draftSection(d.programId, user.id, d.sectionId);
+      if (section.dayId !== day.id) return { ok: false, error: "That section is in another unit. Pick it again." };
+      sectionId = section.id;
+    }
     const config: typeof s.activities.$inferInsert.config = {};
     const row: Partial<typeof s.activities.$inferInsert> = {
       type: d.type,
@@ -355,17 +445,19 @@ export async function saveItem(input: ItemInput): Promise<{ ok: true; href: stri
       const { a } = await draftActivity(d.programId, user.id, d.activityId);
       if (a.type !== d.type) return { ok: false, error: "An item's type can't change. Add a new item instead." };
       id = a.id;
-      if (a.dayId !== day.id) {
+      if (a.dayId !== day.id || a.sectionId !== sectionId) {
+        // moved to another unit or section: it goes to the end of it
         const last = await db.query.activities.findFirst({ where: eq(s.activities.dayId, day.id), orderBy: (x, { desc }) => desc(x.order) });
         row.dayId = day.id;
         row.order = (last?.order ?? 0) + 1;
       }
+      row.sectionId = sectionId;
       await db.update(s.activities).set(row).where(eq(s.activities.id, id));
     } else {
       const last = await db.query.activities.findFirst({ where: eq(s.activities.dayId, day.id), orderBy: (x, { desc }) => desc(x.order) });
       const [created] = await db
         .insert(s.activities)
-        .values({ ...(row as typeof s.activities.$inferInsert), dayId: day.id, order: (last?.order ?? 0) + 1, typeIndex: 0, type: d.type, title: d.title })
+        .values({ ...(row as typeof s.activities.$inferInsert), dayId: day.id, sectionId, order: (last?.order ?? 0) + 1, typeIndex: 0, type: d.type, title: d.title })
         .returning({ id: s.activities.id });
       id = created!.id;
     }

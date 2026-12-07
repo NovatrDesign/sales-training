@@ -16,6 +16,8 @@ export type { ItemStatus, DayStatus };
 export type ItemState = {
   activity: typeof s.activities.$inferSelect;
   dayOrder: number;
+  /** the optional section of the unit it sits in */
+  section: { id: string; title: string } | null;
   category: Category;
   /** "Lecture 5" */
   label: string;
@@ -45,7 +47,7 @@ export type DayState = {
   counts: Partial<Record<Category, number>>;
 };
 
-export type ProgramState = NonNullable<Awaited<ReturnType<typeof computeProgramState>>>;
+export type ProgramState = ReturnType<typeof buildProgramState>;
 
 /* ───────────────────────── Trainee context ───────────────────────── */
 
@@ -78,24 +80,95 @@ export const getTraineeEnrolments = cache(async (userId: string) => {
 
 export const loadProgramState = cache(async (enrolmentId: string, userId: string) => computeProgramState(enrolmentId, userId));
 
+type StateData = {
+  enrolment: typeof s.enrolments.$inferSelect;
+  batch: typeof s.batches.$inferSelect;
+  version: typeof s.programVersions.$inferSelect;
+  program: typeof s.programs.$inferSelect;
+  dayRows: (typeof s.days.$inferSelect)[];
+  acts: (typeof s.activities.$inferSelect)[];
+  secs: (typeof s.sections.$inferSelect)[];
+  progress: (typeof s.activityProgress.$inferSelect)[];
+  subs: (typeof s.submissions.$inferSelect)[];
+  attempts: (typeof s.assessmentAttempts.$inferSelect)[];
+  attend: (typeof s.attendance.$inferSelect)[];
+};
+
+/**
+ * Everything needed to work out these enrolments' states, in one parallel round of queries however
+ * many enrolments there are (lists of trainees would otherwise run 7 queries per trainee). Only
+ * enrolments that belong to the given user come back.
+ */
+async function fetchStateData(pairs: { enrolmentId: string; userId: string }[]): Promise<Map<string, StateData>> {
+  const ids = [...new Set(pairs.map((p) => p.enrolmentId))];
+  const out = new Map<string, StateData>();
+  if (!ids.length) return out;
+  const versionIds = db
+    .select({ v: s.batches.programVersionId })
+    .from(s.batches)
+    .innerJoin(s.enrolments, eq(s.enrolments.batchId, s.batches.id))
+    .where(inArray(s.enrolments.id, ids));
+  const [heads, dayRows, acts, secs, progress, subs, attempts, attend] = await Promise.all([
+    db
+      .select({ enrolment: s.enrolments, batch: s.batches, version: s.programVersions, program: s.programs })
+      .from(s.enrolments)
+      .innerJoin(s.batches, eq(s.batches.id, s.enrolments.batchId))
+      .innerJoin(s.programVersions, eq(s.programVersions.id, s.batches.programVersionId))
+      .innerJoin(s.programs, eq(s.programs.id, s.programVersions.programId))
+      .where(inArray(s.enrolments.id, ids)),
+    db.select().from(s.days).where(inArray(s.days.versionId, versionIds)).orderBy(asc(s.days.order)),
+    db
+      .select({ a: s.activities })
+      .from(s.activities)
+      .innerJoin(s.days, eq(s.days.id, s.activities.dayId))
+      .where(inArray(s.days.versionId, versionIds))
+      .orderBy(asc(s.activities.order))
+      .then((r) => r.map((x) => x.a)),
+    db
+      .select({ x: s.sections })
+      .from(s.sections)
+      .innerJoin(s.days, eq(s.days.id, s.sections.dayId))
+      .where(inArray(s.days.versionId, versionIds))
+      .orderBy(asc(s.sections.order))
+      .then((r) => r.map((y) => y.x)),
+    db.query.activityProgress.findMany({ where: inArray(s.activityProgress.enrolmentId, ids) }),
+    db.query.submissions.findMany({ where: inArray(s.submissions.enrolmentId, ids), orderBy: desc(s.submissions.attempt) }),
+    db.query.assessmentAttempts.findMany({ where: and(inArray(s.assessmentAttempts.enrolmentId, ids), isNotNull(s.assessmentAttempts.submittedAt)) }),
+    db.query.attendance.findMany({ where: inArray(s.attendance.enrolmentId, ids) }),
+  ]);
+  const owner = new Map(pairs.map((p) => [p.enrolmentId, p.userId]));
+  for (const h of heads) {
+    if (owner.get(h.enrolment.id) !== h.enrolment.userId) continue;
+    const days = dayRows.filter((d) => d.versionId === h.batch.programVersionId);
+    const dayIds = new Set(days.map((d) => d.id));
+    const id = h.enrolment.id;
+    out.set(id, {
+      ...h,
+      dayRows: days,
+      acts: acts.filter((a) => dayIds.has(a.dayId)),
+      secs: secs.filter((x) => dayIds.has(x.dayId)),
+      progress: progress.filter((x) => x.enrolmentId === id),
+      subs: subs.filter((x) => x.enrolmentId === id),
+      attempts: attempts.filter((x) => x.enrolmentId === id),
+      attend: attend.filter((x) => x.enrolmentId === id),
+    });
+  }
+  return out;
+}
+
+/** Many enrolments' states at once (staff lists and reports). Keyed by enrolment id. */
+export async function loadProgramStates(pairs: { enrolmentId: string; userId: string }[], now = new Date()) {
+  const data = await fetchStateData(pairs);
+  return new Map([...data.entries()].map(([id, d]) => [id, buildProgramState(d, now)]));
+}
+
 /** Uncached, at a given moment: for scheduled jobs. Pages use loadProgramState. */
 export async function computeProgramState(enrolmentId: string, userId: string, now = new Date()) {
-  const enrolment = await db.query.enrolments.findFirst({ where: and(eq(s.enrolments.id, enrolmentId), eq(s.enrolments.userId, userId)) });
-  if (!enrolment) return null;
-  const batch = (await db.query.batches.findFirst({ where: eq(s.batches.id, enrolment.batchId) }))!;
-  const version = (await db.query.programVersions.findFirst({ where: eq(s.programVersions.id, batch.programVersionId) }))!;
-  const program = (await db.query.programs.findFirst({ where: eq(s.programs.id, version.programId) }))!;
+  const d = (await fetchStateData([{ enrolmentId, userId }])).get(enrolmentId);
+  return d ? buildProgramState(d, now) : null;
+}
 
-  const dayRows = await db.query.days.findMany({ where: eq(s.days.versionId, version.id), orderBy: asc(s.days.order) });
-  const dayIds = dayRows.map((d) => d.id);
-  const [acts, progress, subs, attempts, attend] = await Promise.all([
-    dayIds.length ? db.query.activities.findMany({ where: inArray(s.activities.dayId, dayIds), orderBy: asc(s.activities.order) }) : [],
-    db.query.activityProgress.findMany({ where: eq(s.activityProgress.enrolmentId, enrolment.id) }),
-    db.query.submissions.findMany({ where: eq(s.submissions.enrolmentId, enrolment.id), orderBy: desc(s.submissions.attempt) }),
-    db.query.assessmentAttempts.findMany({ where: and(eq(s.assessmentAttempts.enrolmentId, enrolment.id), isNotNull(s.assessmentAttempts.submittedAt)) }),
-    db.query.attendance.findMany({ where: eq(s.attendance.enrolmentId, enrolment.id) }),
-  ]);
-
+function buildProgramState({ enrolment, batch, version, program, dayRows, acts, secs, progress, subs, attempts, attend }: StateData, now: Date) {
   const progressBy = new Map(progress.map((p) => [p.activityId, p]));
   const subBy = new Map<string, typeof s.submissions.$inferSelect>();
   for (const sub of subs) if (!subBy.has(sub.activityId)) subBy.set(sub.activityId, sub); // latest attempt
@@ -176,6 +249,10 @@ export async function computeProgramState(enrolmentId: string, userId: string, n
       return {
         activity: a,
         dayOrder: day.order,
+        section: (() => {
+          const x = a.sectionId ? secs.find((y) => y.id === a.sectionId) : null;
+          return x ? { id: x.id, title: x.title } : null;
+        })(),
         category,
         label,
         unit,

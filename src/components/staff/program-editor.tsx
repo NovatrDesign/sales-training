@@ -8,8 +8,8 @@ import { Input } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
-import { addDay, deleteDay, deleteItem, discardDraft, moveItem, renameDay, submitProgram, withdrawSubmission } from "@/server/actions/programs";
-import { unitLabel } from "@/lib/units";
+import { addDay, addSection, deleteDay, deleteItem, deleteSection, discardDraft, moveItem, moveSection, renameDay, renameSection, submitProgram, withdrawSubmission } from "@/server/actions/programs";
+import { unitLabel, untitledUnit } from "@/lib/units";
 
 type R = { ok: true } | { ok: false; error: string };
 
@@ -53,10 +53,12 @@ export function ItemActions({ programId, activityId, title, first, last }: { pro
   );
 }
 
-export function DayTitle({ programId, dayId, label, title, empty }: { programId: string; dayId: string; label: string; title: string; empty: boolean }) {
+export function DayTitle({ programId, dayId, label, title, empty, unit }: { programId: string; dayId: string; label: string; title: string; empty: boolean; unit: string }) {
   const { pending, go } = useAction();
   const [editing, setEditing] = useState(false);
-  const [value, setValue] = useState(title);
+  // a placeholder title ("Untitled module") opens empty, ready for the real name
+  const untitled = /^untitled\b/i.test(title.trim());
+  const [value, setValue] = useState(untitled ? "" : title);
   if (editing) {
     return (
       <form
@@ -67,11 +69,11 @@ export function DayTitle({ programId, dayId, label, title, empty }: { programId:
         }}
       >
         <span className="text-body font-semibold text-brand-600">{label} ·</span>
-        <Input value={value} onChange={(e) => setValue(e.target.value)} className="h-8 w-72" aria-label={`${label} title`} autoFocus maxLength={120} />
+        <Input value={value} onChange={(e) => setValue(e.target.value)} className="h-8 w-72" aria-label={`${label} title`} placeholder={`${unit} title, e.g. Objection handling`} autoFocus maxLength={120} />
         <Button type="submit" size="sm" loading={pending}>
           Save
         </Button>
-        <Button type="button" size="sm" variant="tertiary" onClick={() => (setEditing(false), setValue(title))}>
+        <Button type="button" size="sm" variant="tertiary" onClick={() => (setEditing(false), setValue(untitled ? "" : title))}>
           Cancel
         </Button>
       </form>
@@ -80,9 +82,9 @@ export function DayTitle({ programId, dayId, label, title, empty }: { programId:
   return (
     <span className="flex items-center gap-1.5">
       <span className="text-body font-semibold text-brand-600">
-        {label} · {title}
+        {label} · {untitled ? <span className="font-normal italic text-tertiary">{untitledUnit(unit)}</span> : title}
       </span>
-      <button type="button" className={iconBtn} onClick={() => setEditing(true)} aria-label={`Rename ${label}`}>
+      <button type="button" className={iconBtn} onClick={() => setEditing(true)} aria-label={`Rename ${label}`} title={`Rename this ${unit.toLowerCase()}`}>
         <Pencil className="size-3.5" aria-hidden />
       </button>
       {empty && (
@@ -123,6 +125,89 @@ export function AddDay({ programId, next, unit }: { programId: string; next: num
         Cancel
       </Button>
     </form>
+  );
+}
+
+/** "Add section" in a unit's header row: an optional named part inside the unit. */
+export function AddSection({ programId, dayId, unit }: { programId: string; dayId: string; unit: string }) {
+  const { pending, go } = useAction();
+  const [open, setOpen] = useState(false);
+  const [value, setValue] = useState("");
+  if (!open) {
+    return (
+      <button type="button" onClick={() => setOpen(true)} className="inline-flex items-center gap-1 text-body font-semibold text-brand-600 hover:underline" title={`Split this ${unit.toLowerCase()} into named sections (optional)`}>
+        <Plus className="size-4" aria-hidden /> Add section
+      </button>
+    );
+  }
+  return (
+    <form
+      className="flex items-center gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        go(() => addSection(programId, dayId, value), "Section added.", () => (setOpen(false), setValue("")));
+      }}
+    >
+      <Input value={value} onChange={(e) => setValue(e.target.value)} placeholder="Section title, e.g. Basics" className="h-8 w-64" aria-label="New section title" autoFocus maxLength={120} />
+      <Button type="submit" size="sm" loading={pending}>
+        Add
+      </Button>
+      <Button type="button" size="sm" variant="tertiary" onClick={() => setOpen(false)}>
+        Cancel
+      </Button>
+    </form>
+  );
+}
+
+/** A section's title row: rename, move up or down, delete (its items stay in the unit). */
+export function SectionTitle({ programId, sectionId, title, first, last, count }: { programId: string; sectionId: string; title: string; first: boolean; last: boolean; count: number }) {
+  const { pending, go } = useAction();
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(title);
+  if (editing) {
+    return (
+      <form
+        className="flex items-center gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          go(() => renameSection(programId, sectionId, value), undefined, () => setEditing(false));
+        }}
+      >
+        <Input value={value} onChange={(e) => setValue(e.target.value)} className="h-8 w-64" aria-label="Section title" autoFocus maxLength={120} />
+        <Button type="submit" size="sm" loading={pending}>
+          Save
+        </Button>
+        <Button type="button" size="sm" variant="tertiary" onClick={() => (setEditing(false), setValue(title))}>
+          Cancel
+        </Button>
+      </form>
+    );
+  }
+  return (
+    <span className={cn("flex items-center gap-1", pending && "opacity-50")}>
+      <span className="text-body font-semibold text-primary">{title}</span>
+      <button type="button" className={iconBtn} onClick={() => setEditing(true)} aria-label={`Rename section ${title}`}>
+        <Pencil className="size-3.5" aria-hidden />
+      </button>
+      <button type="button" className={iconBtn} disabled={pending || first} onClick={() => go(() => moveSection(programId, sectionId, "up"))} aria-label={`Move section ${title} up`}>
+        <ArrowUp className="size-3.5" aria-hidden />
+      </button>
+      <button type="button" className={iconBtn} disabled={pending || last} onClick={() => go(() => moveSection(programId, sectionId, "down"))} aria-label={`Move section ${title} down`}>
+        <ArrowDown className="size-3.5" aria-hidden />
+      </button>
+      <button
+        type="button"
+        className={cn(iconBtn, "hover:text-error")}
+        disabled={pending}
+        onClick={() =>
+          window.confirm(count ? `Remove the section “${title}”? Its ${count} item${count === 1 ? "" : "s"} stay in the unit.` : `Remove the section “${title}”?`) &&
+          go(() => deleteSection(programId, sectionId), "Section removed.")
+        }
+        aria-label={`Remove section ${title}`}
+      >
+        <Trash2 className="size-3.5" aria-hidden />
+      </button>
+    </span>
   );
 }
 

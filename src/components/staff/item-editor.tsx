@@ -279,7 +279,7 @@ export function ItemEditor({
 }: {
   programId: string;
   activityId: string | null;
-  days: { id: string; label: string }[];
+  days: { id: string; label: string; sections?: { id: string; title: string }[] }[];
   initial: EditorValue;
   passMark: number;
   /** "Day", "Module"… */
@@ -1028,7 +1028,7 @@ export function ItemEditor({
                 <Select
                   {...f}
                   value={v.dayId}
-                  onChange={(e) => set("dayId", e.target.value)}
+                  onChange={(e) => (set("dayId", e.target.value), set("sectionId", null))}
                 >
                   {days.map((d) => (
                     <option key={d.id} value={d.id}>
@@ -1038,6 +1038,22 @@ export function ItemEditor({
                 </Select>
               )}
             </Field>
+            {(days.find((d) => d.id === v.dayId)?.sections?.length ?? 0) > 0 && (
+              <Field label="Section" hint="Optional. Leave it out to keep the item straight in the unit.">
+                {(f) => (
+                  <Select {...f} value={v.sectionId ?? ""} onChange={(e) => set("sectionId", e.target.value || null)}>
+                    <option value="">No section</option>
+                    {days
+                      .find((d) => d.id === v.dayId)!
+                      .sections!.map((x) => (
+                        <option key={x.id} value={x.id}>
+                          {x.title}
+                        </option>
+                      ))}
+                  </Select>
+                )}
+              </Field>
+            )}
             {kind === "video" && (
               <>
                 <SwitchRow

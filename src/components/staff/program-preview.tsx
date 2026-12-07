@@ -78,10 +78,12 @@ export async function ProgramPreview({ id, want, base, canEdit }: { id: string; 
                   {dd(d.order)} · {d.title}
                 </p>
                 <ol className="mt-1 flex flex-col">
-                  {d.items.map((a) => {
+                  {d.items.map((a, k) => {
                     const on = a.id === current.a.id;
+                    const sec = a.sectionId ? d.sections.find((x) => x.id === a.sectionId) : null;
                     return (
                       <li key={a.id}>
+                        {sec && sec.id !== d.items[k - 1]?.sectionId && <span className="block px-2 pb-0.5 pt-2 text-micro font-semibold uppercase text-muted">{sec.title}</span>}
                         <Link
                           href={`?item=${a.id}`}
                           aria-current={on ? "page" : undefined}

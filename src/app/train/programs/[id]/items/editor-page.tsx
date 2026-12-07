@@ -44,7 +44,7 @@ function RatingsPanel({ r }: { r: NonNullable<Ratings> }) {
 
 type Data = {
   c: { program: { id: string; name: string; passMark: number; unitName: string }; version: { status: string } };
-  days: { id: string; label: string; order: number }[];
+  days: { id: string; label: string; order: number; sections: { id: string; title: string }[] }[];
   activity: { id: string; title: string; type: keyof typeof TYPE_LABEL; typeIndex: number; dayOrder: number } | null;
   initial: EditorValue | null;
 };

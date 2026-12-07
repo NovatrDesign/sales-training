@@ -2,7 +2,7 @@ import "server-only";
 import { asc, desc, eq, inArray } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { average } from "@/lib/scoring";
-import { loadProgramState, type ProgramState } from "@/server/learning";
+import { loadProgramState, loadProgramStates, type ProgramState } from "@/server/learning";
 import { loadPlans } from "@/server/retraining";
 import { trainerBatchIds } from "@/server/reviews";
 import { enrolmentRows, type EnrolmentRow } from "@/server/staff";
@@ -41,7 +41,8 @@ export async function batchReport(trainerId: string, batchId: string) {
     enrolmentRows({ batchIds: [batchId] }),
   ]);
   const users = er.length ? await db.query.users.findMany({ where: inArray(s.users.id, er.map((r) => r.userId)) }) : [];
-  const states = (await Promise.all(er.map((r) => loadProgramState(r.enrolmentId, r.userId)))).map((x) => x!);
+  const stateBy = await loadProgramStates(er);
+  const states = er.map((r) => stateBy.get(r.enrolmentId)!);
   const passMark = batch.passMarkOverride ?? program.passMark;
 
   const rows: BatchReportRow[] = er.map((r, i) => {
@@ -133,13 +134,25 @@ export type WeekRow = { week: number; title: string; days: number; percent: numb
 
 /** Trainee report (Figma 1268:4456 behind the dialog). Only for enrolments in the trainer's batches. */
 export async function traineeReport(trainerId: string, enrolmentId: string) {
-  const batchIds = await trainerBatchIds(trainerId);
-  const enrolment = await db.query.enrolments.findFirst({ where: eq(s.enrolments.id, enrolmentId) });
-  if (!enrolment || !batchIds.includes(enrolment.batchId)) return null;
-  const user = await db.query.users.findFirst({ where: eq(s.users.id, enrolment.userId) });
-  if (!user) return null;
-  const [row] = (await enrolmentRows({ batchIds: [enrolment.batchId] })).filter((r) => r.enrolmentId === enrolmentId) as [EnrolmentRow?];
-  const st = await loadProgramState(enrolmentId, user.id);
+  // two parallel rounds: access check, then everything the report shows
+  const [batchIds, head] = await Promise.all([
+    trainerBatchIds(trainerId),
+    db
+      .select({ enrolment: s.enrolments, user: s.users })
+      .from(s.enrolments)
+      .innerJoin(s.users, eq(s.users.id, s.enrolments.userId))
+      .where(eq(s.enrolments.id, enrolmentId))
+      .then((r) => r[0]),
+  ]);
+  if (!head || !batchIds.includes(head.enrolment.batchId)) return null;
+  const { enrolment, user } = head;
+  const [rows, st, remarks, plans] = await Promise.all([
+    enrolmentRows({ batchIds: [enrolment.batchId] }),
+    loadProgramState(enrolmentId, user.id),
+    remarksFor([enrolmentId]),
+    loadPlans(enrolmentId),
+  ]);
+  const row = rows.find((r) => r.enrolmentId === enrolmentId);
   if (!row || !st) return null;
   const passMark = st.batch.passMarkOverride ?? st.program.passMark;
 
@@ -165,7 +178,6 @@ export async function traineeReport(trainerId: string, enrolmentId: string) {
     });
 
   const asg = st.items.filter((i) => i.activity.type === "assignment");
-  const [remarks, plans] = await Promise.all([remarksFor([enrolmentId]), loadPlans(enrolmentId)]);
   return {
     user: { id: user.id, name: name(user), email: user.email },
     row,

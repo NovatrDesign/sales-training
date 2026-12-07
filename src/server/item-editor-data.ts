@@ -10,16 +10,17 @@ const IST_MS = 330 * 60_000;
 const toIstLocal = (iso: string) => new Date(new Date(iso).getTime() + IST_MS).toISOString().slice(0, 16);
 
 /** Everything the item editor needs. The item may come from the draft or the published version. */
-export async function itemEditorData(programId: string, activityId: string | null, dayOrder: number | null) {
+export async function itemEditorData(programId: string, activityId: string | null, dayOrder: number | null, sectionId: string | null = null) {
   const c = await loadCurriculum(programId);
   if (!c) return null;
-  const days = c.days.map((d) => ({ id: d.id, label: `${unitLabel(c.program.unitName, d.order)} · ${d.title}`, order: d.order }));
+  const days = c.days.map((d) => ({ id: d.id, label: `${unitLabel(c.program.unitName, d.order)} · ${d.title}`, order: d.order, sections: d.sections.map((x) => ({ id: x.id, title: x.title })) }));
 
   if (!activityId) {
     const day = c.days.find((d) => d.order === dayOrder) ?? c.days.at(-1);
     if (!day) return { c, days, activity: null, initial: null };
     const initial: EditorValue = {
       dayId: day.id,
+      sectionId: day.sections.some((x) => x.id === sectionId) ? sectionId : null,
       type: "lecture",
       title: "",
       coverage: "",
@@ -56,6 +57,13 @@ export async function itemEditorData(programId: string, activityId: string | nul
   // an item opened from an older version is edited through the working copy's matching day
   const a = row.a;
   const dayId = c.days.find((d) => d.id === row.day.id)?.id ?? c.days.find((d) => d.order === row.day.order)?.id ?? row.day.id;
+  // the matching section in the working copy (same id, else the same title in that unit)
+  let editSection: string | null = null;
+  if (a.sectionId) {
+    const wd = c.days.find((d) => d.id === dayId);
+    const src = wd?.sections.find((x) => x.id === a.sectionId) ? null : await db.query.sections.findFirst({ where: eq(s.sections.id, a.sectionId) });
+    editSection = wd?.sections.find((x) => x.id === a.sectionId)?.id ?? (src ? (wd?.sections.find((x) => x.title === src.title)?.id ?? null) : null);
+  }
   const [qs, rubric] = await Promise.all([
     db.query.questions.findMany({ where: eq(s.questions.activityId, a.id), orderBy: asc(s.questions.order) }),
     db.query.rubricLines.findMany({ where: eq(s.rubricLines.activityId, a.id), orderBy: asc(s.rubricLines.order) }),
@@ -63,6 +71,7 @@ export async function itemEditorData(programId: string, activityId: string | nul
   const cf = a.config;
   const initial: EditorValue = {
     dayId,
+    sectionId: editSection,
     type: a.type,
     title: a.title,
     coverage: a.coverage ?? "",

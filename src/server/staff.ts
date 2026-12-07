@@ -57,9 +57,15 @@ export async function enrolmentRows(where: { batchIds?: string[]; all?: boolean 
 
   const versionIds = [...new Set(rows.map((r) => r.v.id))];
   const enrolmentIds = rows.map((r) => r.e.id);
-  const dayRows = await db.query.days.findMany({ where: inArray(s.days.versionId, versionIds), orderBy: asc(s.days.order) });
-  const acts = dayRows.length ? await db.query.activities.findMany({ where: inArray(s.activities.dayId, dayRows.map((d) => d.id)) }) : [];
-  const [progress, reviewed, attempts, attend] = await Promise.all([
+  // all in one parallel round (days and items are found through the version, not one after the other)
+  const [dayRows, acts, progress, reviewed, attempts, attend] = await Promise.all([
+    db.query.days.findMany({ where: inArray(s.days.versionId, versionIds), orderBy: asc(s.days.order) }),
+    db
+      .select({ a: s.activities })
+      .from(s.activities)
+      .innerJoin(s.days, eq(s.days.id, s.activities.dayId))
+      .where(inArray(s.days.versionId, versionIds))
+      .then((r) => r.map((x) => x.a)),
     db
       .select({ e: s.activityProgress.enrolmentId, a: s.activityProgress.activityId })
       .from(s.activityProgress)
@@ -193,23 +199,18 @@ export async function trainerDashboard(userId: string, batchFilter: string | nul
   const batches = await trainerBatches(userId);
   const today = istYmd(now);
   const scoped = batchFilter ? batches.filter((b) => b.id === batchFilter) : batches;
-  const rows = await enrolmentRows({ batchIds: scoped.map((b) => b.id) }, now);
-
-  // a batch is active once it has started and still has someone working through it
-  const activeBatchIds = new Set(
-    scoped.filter((b) => b.startDate <= today && rows.some((r) => r.batchId === b.id && r.status !== "completed")).map((b) => b.id),
-  );
-  const active = rows.filter((r) => activeBatchIds.has(r.batchId) && r.status !== "completed");
-
   const batchIds = scoped.map((b) => b.id);
-  const enrolmentIds = rows.map((r) => r.enrolmentId);
-  const [pending, openQ] = await Promise.all([
-    enrolmentIds.length
+  // one parallel round: progress rows, reviews waiting and open queries
+  const [rows, pending, openQ] = await Promise.all([
+    enrolmentRows({ batchIds }, now),
+    batchIds.length
       ? db
           .select({ id: s.submissions.id, submittedAt: s.submissions.submittedAt, title: s.activities.title, enrolmentId: s.submissions.enrolmentId })
           .from(s.submissions)
           .innerJoin(s.activities, eq(s.activities.id, s.submissions.activityId))
-          .where(and(inArray(s.submissions.enrolmentId, enrolmentIds), inArray(s.submissions.status, ["submitted", "under_review"])))
+          .innerJoin(s.enrolments, eq(s.enrolments.id, s.submissions.enrolmentId))
+          .innerJoin(s.users, eq(s.users.id, s.enrolments.userId))
+          .where(and(inArray(s.enrolments.batchId, batchIds), eq(s.users.role, "trainee"), inArray(s.submissions.status, ["submitted", "under_review"])))
           .orderBy(asc(s.submissions.submittedAt))
       : [],
     db
@@ -218,6 +219,13 @@ export async function trainerDashboard(userId: string, batchFilter: string | nul
       .where(and(eq(s.queries.ownerId, userId), eq(s.queries.status, "open")))
       .orderBy(asc(s.queries.createdAt)),
   ]);
+
+  // a batch is active once it has started and still has someone working through it
+  const activeBatchIds = new Set(
+    scoped.filter((b) => b.startDate <= today && rows.some((r) => r.batchId === b.id && r.status !== "completed")).map((b) => b.id),
+  );
+  const active = rows.filter((r) => activeBatchIds.has(r.batchId) && r.status !== "completed");
+
   const byEnrolment = new Map(rows.map((r) => [r.enrolmentId, r]));
   const overdueReviews = pending.filter((p) => p.submittedAt && now.getTime() - p.submittedAt.getTime() > 48 * HOUR).length;
 

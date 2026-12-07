@@ -50,7 +50,10 @@ export async function deleteProgram(programId: string): Promise<Result> {
         await tx.delete(s.rubricLines).where(inArray(s.rubricLines.activityId, actIds));
         await tx.delete(s.activities).where(inArray(s.activities.id, actIds));
       }
-      if (dayIds.length) await tx.delete(s.days).where(inArray(s.days.id, dayIds));
+      if (dayIds.length) {
+        await tx.delete(s.sections).where(inArray(s.sections.dayId, dayIds));
+        await tx.delete(s.days).where(inArray(s.days.id, dayIds));
+      }
       if (versions.length) await tx.delete(s.programVersions).where(inArray(s.programVersions.id, versions));
       await tx.delete(s.programTrainers).where(eq(s.programTrainers.programId, programId));
       await tx.delete(s.programs).where(eq(s.programs.id, programId));

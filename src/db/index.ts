@@ -8,7 +8,12 @@ function client() {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL is not set");
   // Neon and Vercel Postgres both accept a standard connection string.
-  return postgres(url, { max: process.env.NODE_ENV === "production" ? 5 : 10, prepare: false });
+  return postgres(url, {
+    max: 10,
+    prepare: false,
+    // PERF_LOG=1 prints every query (local profiling only)
+    ...(process.env.PERF_LOG ? { debug: (_c: number, q: string) => console.log(`[q] ${Date.now()} ${q.replace(/\s+/g, " ").slice(0, 140)}`) } : {}),
+  });
 }
 
 const pg = globalForDb.pg ?? client();

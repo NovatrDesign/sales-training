@@ -1,7 +1,7 @@
 import "server-only";
 import { eq, inArray } from "drizzle-orm";
 import { db, schema as s } from "@/db";
-import { loadProgramState } from "@/server/learning";
+import { loadProgramStates } from "@/server/learning";
 import { trainerBatchIds } from "@/server/reviews";
 import { enrolmentRows, type EnrolmentRow } from "@/server/staff";
 
@@ -27,7 +27,8 @@ export async function trainerTrainees(trainerId: string) {
   const batchIds = await trainerBatchIds(trainerId);
   const rows = await enrolmentRows({ batchIds });
   const users = rows.length ? await db.query.users.findMany({ where: inArray(s.users.id, [...new Set(rows.map((r) => r.userId))]) }) : [];
-  const scores = await Promise.all(rows.map((r) => loadProgramState(r.enrolmentId, r.userId).then((st) => st?.scores.overall ?? null)));
+  const states = await loadProgramStates(rows);
+  const scores = rows.map((r) => states.get(r.enrolmentId)?.scores.overall ?? null);
   return rows.map((r, i) => {
     const u = users.find((x) => x.id === r.userId)!;
     return { ...r, jobTitle: u.jobTitle, email: u.email, photoUrl: u.photoUrl, score: scores[i] ?? null, traineeStatus: statusOf(r) };

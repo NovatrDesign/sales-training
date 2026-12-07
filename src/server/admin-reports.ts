@@ -3,7 +3,7 @@ import { asc, eq, inArray } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { average } from "@/lib/scoring";
 import { formatMonth, istYmd, nthWorkingDay } from "@/lib/time";
-import { loadProgramState } from "@/server/learning";
+import { loadProgramStates } from "@/server/learning";
 import { enrolmentRows } from "@/server/staff";
 import { statusOf, type TraineeStatus } from "@/server/trainees";
 
@@ -51,7 +51,8 @@ export async function reportRows(now = new Date()): Promise<ReportRow[]> {
       .innerJoin(s.programs, eq(s.programs.id, s.programVersions.programId))
       .where(inArray(s.batches.id, [...new Set(er.map((r) => r.batchId))])),
   ]);
-  const scores = await Promise.all(er.map((r) => (r.started ? loadProgramState(r.enrolmentId, r.userId).then((st) => st?.scores.overall ?? null) : null)));
+  const states = await loadProgramStates(er.filter((r) => r.started));
+  const scores = er.map((r) => (r.started ? (states.get(r.enrolmentId)?.scores.overall ?? null) : null));
   const deptName = new Map(depts.map((d) => [d.id, d.name]));
   const today = istYmd(now);
   return er.map((r, i) => {

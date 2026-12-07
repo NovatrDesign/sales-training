@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { OPEN_RULES, unitCount, unitLabel, unitPlural } from "@/lib/units";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -7,7 +8,7 @@ import { AlertTriangle, CalendarDays, Clock, Eye, Pencil, Plus, Undo2 } from "lu
 import { db, schema as s } from "@/db";
 import { LinkButton } from "@/components/ui/button";
 import { ProgramSteps } from "@/components/staff/program-steps";
-import { AddDay, DayTitle, DiscardDraft, ItemActions, SubmitButton, WithdrawButton } from "@/components/staff/program-editor";
+import { AddDay, AddSection, DayTitle, DiscardDraft, ItemActions, SectionTitle, SubmitButton, WithdrawButton } from "@/components/staff/program-editor";
 import { Badge, CategoryTag } from "@/components/ui/badge";
 import { Card, PageHeader } from "@/components/ui/card";
 import { categoryOf, TYPE_LABEL } from "@/lib/categories";
@@ -164,42 +165,75 @@ export default async function CurriculumPage({ params, searchParams }: { params:
                           {dd(d.order)} · <span className="text-primary">{d.title}</span>
                         </span>
                       ) : (
-                        <DayTitle programId={id} dayId={d.id} label={dd(d.order)} title={d.title} empty={!d.items.length} />
+                        <DayTitle programId={id} dayId={d.id} label={dd(d.order)} title={d.title} empty={!d.items.length} unit={unit} />
                       )}
                       {d.weekNumber && <Badge tone="neutral">Week {d.weekNumber}</Badge>}
                       {!locked && (
-                        <Link href={`/train/programs/${id}/items/new?day=${d.order}`} className="ml-auto inline-flex items-center gap-1 text-body font-semibold text-brand-600 hover:underline">
-                          <Plus className="size-4" aria-hidden /> Add item
-                        </Link>
+                        <span className="ml-auto flex items-center gap-4">
+                          <AddSection programId={id} dayId={d.id} unit={unit} />
+                          <Link href={`/train/programs/${id}/items/new?day=${d.order}`} className="inline-flex items-center gap-1 text-body font-semibold text-brand-600 hover:underline">
+                            <Plus className="size-4" aria-hidden /> Add item
+                          </Link>
+                        </span>
                       )}
                     </span>
                   </td>
                 </tr>
-                {d.items.length ? (
-                  d.items.map((a) => {
-                    const idx = flat.indexOf(a.id);
-                    const missing = !a.coverage?.trim() || !a.outcome?.trim();
-                    return (
-                      <tr key={a.id} className={cn("border-b border-subtle align-top", missing && "bg-[#fffcf5]")}>
-                        <td className="px-4 py-3">
-                          {!locked && <ItemActions programId={id} activityId={a.id} title={a.title} first={idx === 0} last={idx === flat.length - 1} />}
-                        </td>
-                        <td className="px-2 py-3.5 text-tertiary">{idx + 1}</td>
-                        <td className="px-3 py-3.5">
-                          <CategoryTag category={categoryOf(a.type)}>{`${TYPE_LABEL[a.type === "reading" ? "lecture" : a.type]} ${a.typeIndex}`}</CategoryTag>
-                        </td>
-                        <td className="px-3 py-3.5 font-semibold text-primary">
-                          <Link href={`/train/programs/${id}/items/${a.id}`} className="hover:text-brand-600 hover:underline">
-                            {a.title}
-                          </Link>
-                          {a.type === "assessment" && <span className="block text-caption font-normal text-tertiary">{a.questions} question{a.questions === 1 ? "" : "s"}</span>}
-                        </td>
-                        <td className="px-3 py-3.5 text-secondary">{a.type === "lecture" ? (a.youtubeId ? "YouTube" : a.jwMediaId ? "JW Player" : <span className="text-error">Missing</span>) : "–"}</td>
-                        <td className={cn("px-3 py-3.5", a.coverage?.trim() ? "text-secondary" : "text-[#b54708]")}>{a.coverage?.trim() || "Missing"}</td>
-                        <td className={cn("px-3 py-3.5", a.outcome?.trim() ? "text-secondary" : "text-[#b54708]")}>{a.outcome?.trim() || "Missing"}</td>
-                      </tr>
-                    );
-                  })
+                {d.items.length || d.sections.length ? (
+                  [{ section: null as (typeof d.sections)[number] | null, items: d.items.filter((a) => !a.sectionId) }, ...d.sections.map((x) => ({ section: x, items: d.items.filter((a) => a.sectionId === x.id) }))].map(({ section, items: groupItems }, gi) => (
+                    <Fragment key={section?.id ?? "loose"}>
+                      {section && (
+                        <tr className="border-b border-subtle bg-inset">
+                          <td colSpan={7} className="py-2 pl-12 pr-4">
+                            <span className="flex items-center gap-2">
+                              <span className="text-caption font-semibold uppercase tracking-wide text-tertiary">Section {gi}</span>
+                              {locked ? (
+                                <span className="text-body font-semibold text-primary">{section.title}</span>
+                              ) : (
+                                <SectionTitle programId={id} sectionId={section.id} title={section.title} first={gi === 1} last={gi === d.sections.length} count={groupItems.length} />
+                              )}
+                              {!locked && (
+                                <Link href={`/train/programs/${id}/items/new?day=${d.order}&section=${section.id}`} className="ml-auto inline-flex items-center gap-1 text-body font-semibold text-brand-600 hover:underline">
+                                  <Plus className="size-4" aria-hidden /> Add item
+                                </Link>
+                              )}
+                            </span>
+                          </td>
+                        </tr>
+                      )}
+                      {section && !groupItems.length && (
+                        <tr className="border-b border-subtle">
+                          <td colSpan={7} className="py-3 pl-12 pr-4 text-body text-tertiary">
+                            No activities in this section yet.
+                          </td>
+                        </tr>
+                      )}
+                      {groupItems.map((a) => {
+                        const idx = flat.indexOf(a.id);
+                        const missing = !a.coverage?.trim() || !a.outcome?.trim();
+                        return (
+                          <tr key={a.id} className={cn("border-b border-subtle align-top", missing && "bg-[#fffcf5]")}>
+                            <td className="px-4 py-3">
+                              {!locked && <ItemActions programId={id} activityId={a.id} title={a.title} first={idx === 0} last={idx === flat.length - 1} />}
+                            </td>
+                            <td className="px-2 py-3.5 text-tertiary">{idx + 1}</td>
+                            <td className="px-3 py-3.5">
+                              <CategoryTag category={categoryOf(a.type)}>{`${TYPE_LABEL[a.type === "reading" ? "lecture" : a.type]} ${a.typeIndex}`}</CategoryTag>
+                            </td>
+                            <td className="px-3 py-3.5 font-semibold text-primary">
+                              <Link href={`/train/programs/${id}/items/${a.id}`} className="hover:text-brand-600 hover:underline">
+                                {a.title}
+                              </Link>
+                              {a.type === "assessment" && <span className="block text-caption font-normal text-tertiary">{a.questions} question{a.questions === 1 ? "" : "s"}</span>}
+                            </td>
+                            <td className="px-3 py-3.5 text-secondary">{a.type === "lecture" ? (a.youtubeId ? "YouTube" : a.jwMediaId ? "JW Player" : <span className="text-error">Missing</span>) : "–"}</td>
+                            <td className={cn("px-3 py-3.5", a.coverage?.trim() ? "text-secondary" : "text-[#b54708]")}>{a.coverage?.trim() || "Missing"}</td>
+                            <td className={cn("px-3 py-3.5", a.outcome?.trim() ? "text-secondary" : "text-[#b54708]")}>{a.outcome?.trim() || "Missing"}</td>
+                          </tr>
+                        );
+                      })}
+                    </Fragment>
+                  ))
                 ) : (
                   <tr className="border-b border-subtle">
                     <td colSpan={7} className="px-4 py-4 text-body text-tertiary">

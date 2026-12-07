@@ -24,9 +24,11 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const user = await requireUser("trainer");
   const may = await trainerCan(user);
   const sp = await searchParams;
-  const [people, batches] = await Promise.all([reportPeople(user.id), trainerBatches(user.id)]);
-  const chosen = isUuid(sp.e) && people.some((p) => p.enrolmentId === sp.e) ? sp.e! : people[0]?.enrolmentId;
-  const r = chosen ? await traineeReport(user.id, chosen) : null;
+  // a report picked in the URL loads alongside the people list (traineeReport checks access itself)
+  const asked = isUuid(sp.e) ? sp.e! : null;
+  const [people, batches, askedReport] = await Promise.all([reportPeople(user.id), trainerBatches(user.id), asked ? traineeReport(user.id, asked) : null]);
+  const chosen = asked && people.some((p) => p.enrolmentId === asked) ? asked : people[0]?.enrolmentId;
+  const r = chosen === asked ? askedReport : chosen ? await traineeReport(user.id, chosen) : null;
   const printing = sp.print === "1";
   const showRemarks = sp.remarks !== "0";
 

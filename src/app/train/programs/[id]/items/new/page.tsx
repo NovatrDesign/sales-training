@@ -7,11 +7,12 @@ import { itemEditorData } from "@/server/item-editor-data";
 
 export const metadata: Metadata = { title: "Add an activity" };
 
-export default async function NewItem({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ day?: string }> }) {
+export default async function NewItem({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ day?: string; section?: string }> }) {
   const user = await requireStaff();
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id) || !(await programIdsFor(user)).includes(id)) notFound();
-  const data = await itemEditorData(id, null, Number((await searchParams).day) || null);
+  const sp = await searchParams;
+  const data = await itemEditorData(id, null, Number(sp.day) || null, sp.section && /^[0-9a-f-]{36}$/i.test(sp.section) ? sp.section : null);
   if (!data) notFound();
   if (!data.initial) redirect(`/train/programs/${id}`); // add a day first
   return (
