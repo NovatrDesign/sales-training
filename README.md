@@ -161,8 +161,9 @@ Other rules implemented from the PRD:
 - **Google "G" icon** is a placeholder; swap in the official asset.
 - **Mascot** (`public/brand/mascot-cat-laptop.png`) is a 440 px Figma export; replace it with an
   @2x export for sharper high-DPI screens.
-- **Admin portal**: every menu page works. The quick tour and the admin period switcher are
-  still placeholders.
+- **Admin dashboard period**: "This month" shows who is training today. An earlier month shows
+  everyone whose batch ran in it, with progress as of today (no history is stored), and that
+  month's audit activity. Live programs and open queries are always as of today.
 - **Settings** only offers what the app can act on. Not built from the design: removing leavers
   automatically when they leave Google Workspace (deactivate them in Users and roles), a default
   role for first-time Google sign-ins (only people added by an admin can sign in), Google Drive,

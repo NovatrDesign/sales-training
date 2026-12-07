@@ -58,7 +58,9 @@ export function WelcomeModal({ firstName, programName, days, onDone }: { firstNa
   );
 }
 
-const STEPS = [
+export type TourStep = { target: string; title: string; body: string };
+
+const TRAINEE_STEPS: TourStep[] = [
   { target: "continue", title: "Pick up where you left off", body: "Your next video and today's tasks always sit here, so you never lose your place in the program." },
   { target: "nav-studio", title: "Everything in one studio", body: "Open the Training Studio to see every day of your program. Hover a day to preview its schedule." },
   { target: "score", title: "Track how you're doing", body: "Your overall score updates as quizzes and assignments are marked. Open Report for the details." },
@@ -68,7 +70,7 @@ const STEPS = [
  * Coach marks (Handoff §4.2, §8): highlight cut-out (radius 20), pulsing beacon (halo 36, dot 22),
  * 312 px card with step count, Skip tour and Next. Stored per user so it never repeats.
  */
-export function CoachMarks({ onDone }: { onDone?: () => void }) {
+export function CoachMarks({ onDone, steps: STEPS = TRAINEE_STEPS }: { onDone?: () => void; steps?: TourStep[] }) {
   const mounted = useMounted();
   const [step, setStep] = useState(0);
   const [rect, setRect] = useState<DOMRect | null>(null);

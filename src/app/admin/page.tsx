@@ -10,6 +10,9 @@ import { ProgressBar } from "@/components/ui/progress";
 import { formatMonth, formatRelative, istNowParts } from "@/lib/time";
 import { requireUser } from "@/server/session";
 import { adminDashboard, describeAudit } from "@/server/staff";
+import { monthWindow } from "@/server/admin-reports";
+import { PeriodSelect } from "@/components/admin/period-select";
+import { StaffTour } from "@/components/staff/staff-tour";
 
 export const metadata: Metadata = { title: "Learning overview" };
 
@@ -22,36 +25,57 @@ const STATUS: Record<string, { label: string; tone: Tone }> = {
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-export default async function AdminDashboard() {
-  await requireUser("admin");
-  const d = await adminDashboard();
+export default async function AdminDashboard({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
+  const user = await requireUser("admin");
   const now = new Date();
   const { year, month0 } = istNowParts(now);
+  const thisMonth = `${year}-${String(month0 + 1).padStart(2, "0")}`;
+  const sp = await searchParams;
+  // "This month" is live (who is training today); an earlier month looks back at that month.
+  const month = sp.month && sp.month < thisMonth ? monthWindow(sp.month) : null;
+  const d = await adminDashboard(now, month);
+  const lastMonth = month0 === 0 ? `${year - 1}-12` : `${year}-${String(month0).padStart(2, "0")}`;
+  const periodOptions = d.monthsWithBatches
+    .filter((m) => m < thisMonth)
+    .slice(0, 12)
+    .map((m) => ({ value: m, label: m === lastMonth ? "Last month" : monthWindow(m)!.label }));
+  const downloadHref = month ? `/admin/reports/download?month=${sp.month}` : "/admin/reports/download";
   const gap = d.avgCompletion != null && d.avgExpected != null ? d.avgCompletion - d.avgExpected : null;
 
   return (
     <>
       <PageHeader
         title="Learning overview"
-        subtitle={`All departments · ${formatMonth(year, month0)}`}
+        subtitle={`All departments · ${month ? month.label : formatMonth(year, month0)}`}
         actions={
-          <a href="/admin/reports/download" className={buttonClass("secondary")} download>
+          <>
+            <PeriodSelect value={month ? sp.month! : ""} options={periodOptions} />
+          <a href={downloadHref} className={buttonClass("secondary")} download>
             <Download className="size-4" aria-hidden />
             Download report
           </a>
+          </>
         }
       />
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Active learners" value={d.activeLearners} icon={Users} sub={`across ${plural(d.departmentsWithLearners, "department")}`} href="/admin/users" />
-        <StatCard label="Live programs" value={d.livePrograms} icon={FolderKanban} sub={`${d.allEmployeePrograms} for all employees`} href="/admin/programs" />
+      <div data-tour="admin-stats" className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <StatCard
+          label={month ? "Learners" : "Active learners"}
+          value={d.activeLearners}
+          icon={Users}
+          sub={month ? `training in ${month.label}` : `across ${plural(d.departmentsWithLearners, "department")}`}
+          href={month ? `/admin/reports?month=${sp.month}` : "/admin/users"}
+        />
+        <StatCard label="Live programs" value={d.livePrograms} icon={FolderKanban} sub={month ? "live today" : `${d.allEmployeePrograms} for all employees`} href="/admin/programs" />
         <StatCard
           label="Avg completion"
           value={d.avgCompletion != null ? `${d.avgCompletion}%` : "–"}
           icon={TrendingUp}
           sub={
             gap == null ? (
-              "no running batches"
+              month ? "no batches that month" : "no running batches"
+            ) : month ? (
+              "their progress as of today"
             ) : (
               <span className={gap >= 0 ? "text-success" : "text-warning"}>{gap >= 0 ? `On pace (expected ${d.avgExpected}%)` : `${-gap} points under expected`}</span>
             )
@@ -61,13 +85,13 @@ export default async function AdminDashboard() {
           label="Open queries"
           value={d.openQueries}
           icon={MessageSquare}
-          sub={d.oldOpenQueries ? <span className="text-error">{d.oldOpenQueries} over 48 h</span> : d.openQueries ? "all under 48 h" : "nothing waiting"}
+          sub={d.oldOpenQueries ? <span className="text-error">{d.oldOpenQueries} over 48 h</span> : month ? "open today" : d.openQueries ? "all under 48 h" : "nothing waiting"}
         />
       </div>
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-[26px] lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="flex min-w-0 flex-col gap-[26px]">
-          <Card title="Departments" titleId="departments" action={<CardLink href="/admin/departments">Manage</CardLink>}>
+          <Card tour="admin-departments" title="Departments" titleId="departments" action={<CardLink href="/admin/departments">Manage</CardLink>}>
             {d.departments.length ? (
               <Table head={["Department", "Learners", "Programs", "Completion", "At risk"]}>
                 {d.departments.map((r) => (
@@ -81,7 +105,7 @@ export default async function AdminDashboard() {
                     <Td>{r.programs}</Td>
                     <Td className="min-w-[160px]">
                       {r.completion == null ? (
-                        <span className="text-tertiary">No running batch</span>
+                        <span className="text-tertiary">{month ? "No batch that month" : "No running batch"}</span>
                       ) : (
                         <div className="flex items-center gap-2.5">
                           <ProgressBar value={r.completion} tone={r.completion >= 70 ? "success" : "brand"} label={`${r.name} completion`} className="w-24" />
@@ -124,7 +148,7 @@ export default async function AdminDashboard() {
           </Card>
         </div>
 
-        <Card title="Recent activity" titleId="activity" action={<CardLink href="/admin/audit">Audit log</CardLink>} className="self-start">
+        <Card title={month ? `Activity in ${month.label}` : "Recent activity"} tour="admin-activity" titleId="activity" action={<CardLink href="/admin/audit">Audit log</CardLink>} className="self-start">
           {d.activity.length ? (
             <ul className="flex flex-col gap-4">
               {d.activity.map((a) => (
@@ -141,10 +165,11 @@ export default async function AdminDashboard() {
               ))}
             </ul>
           ) : (
-            <EmptyState icon={ScrollText} title="No activity yet" body="Publishing, role changes and imports are logged here." className="py-4" />
+            <EmptyState icon={ScrollText} title={month ? "Nothing logged that month" : "No activity yet"} body="Publishing, role changes and imports are logged here." className="py-4" />
           )}
         </Card>
       </div>
+      {!user.tourDoneAt && <StaffTour role="admin" />}
     </>
   );
 }

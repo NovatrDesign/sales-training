@@ -12,6 +12,7 @@ export function Card({
   padding = 24,
   as: Tag = "section",
   titleId,
+  tour,
 }: {
   title?: ReactNode;
   action?: ReactNode;
@@ -21,9 +22,12 @@ export function Card({
   padding?: 0 | 20 | 24;
   as?: "section" | "div" | "article";
   titleId?: string;
+  /** anchor for a quick-tour coach mark */
+  tour?: string;
 }) {
   return (
     <Tag
+      data-tour={tour}
       aria-labelledby={title && titleId ? titleId : undefined}
       className={cn(
         "rounded-xl",

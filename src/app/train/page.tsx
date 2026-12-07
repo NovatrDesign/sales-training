@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ClipboardCheck, LayoutGrid, MessageSquare, TrendingUp, UserPlus, Users } from "lucide-react";
 import { BatchFilter } from "@/components/staff/batch-filter";
+import { StaffTour } from "@/components/staff/staff-tour";
 import { Table, Td } from "@/components/staff/table";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge, Chip, type Tone } from "@/components/ui/badge";
@@ -67,7 +68,7 @@ export default async function TrainerDashboard({ searchParams }: { searchParams:
         }
       />
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div data-tour="trainer-stats" className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard label="Active trainees" value={d.activeTrainees} icon={Users} sub={`across ${plural(d.activeBatchCount, "batch", "batches")}`} href="/train/trainees" />
         <StatCard
           label="Pending reviews"
@@ -101,7 +102,7 @@ export default async function TrainerDashboard({ searchParams }: { searchParams:
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-[26px] lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="flex min-w-0 flex-col gap-[26px]">
-          <Card title="Batch progress" titleId="batch-progress" action={<CardLink href="/train/batches">All batches</CardLink>}>
+          <Card tour="trainer-batches" title="Batch progress" titleId="batch-progress" action={<CardLink href="/train/batches">All batches</CardLink>}>
             {d.batchCards.length ? (
               <ul className="flex flex-col gap-5">
                 {d.batchCards.map((b) => (
@@ -126,7 +127,7 @@ export default async function TrainerDashboard({ searchParams }: { searchParams:
             )}
           </Card>
 
-          <Card title="Needs attention" titleId="attention" action={<CardLink href="/train/trainees">See trainees</CardLink>}>
+          <Card tour="trainer-attention" title="Needs attention" titleId="attention" action={<CardLink href="/train/trainees">See trainees</CardLink>}>
             {d.attention.length ? (
               <Table head={["Trainee", "Batch", "Issue", "Status"]}>
                 {d.attention.slice(0, 6).map((r) => (
@@ -203,6 +204,7 @@ export default async function TrainerDashboard({ searchParams }: { searchParams:
           </Card>
         </div>
       </div>
+      {!user.tourDoneAt && <StaffTour role="trainer" />}
     </>
   );
 }

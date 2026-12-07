@@ -1,7 +1,7 @@
 import "server-only";
-import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import { db, schema as s } from "@/db";
-import { elapsedWorkingDays, istYmd, nthWorkingDay, planStart } from "@/lib/time";
+import { addDaysYmd, elapsedWorkingDays, istInstant, istYmd, nthWorkingDay, planStart } from "@/lib/time";
 import { getOrgSettings } from "@/server/org-settings";
 
 /* PRD 8.4: who needs attention */
@@ -156,6 +156,18 @@ export async function enrolmentRows(where: { batchIds?: string[]; all?: boolean 
   });
 }
 
+/** "2026-11-27", "2027-01-05" → ["2026-11", "2026-12", "2027-01"] */
+function monthsBetween(from: string, to: string) {
+  const out: string[] = [];
+  let [y, m] = [Number(from.slice(0, 4)), Number(from.slice(5, 7))];
+  const end = Number(to.slice(0, 4)) * 12 + Number(to.slice(5, 7));
+  while (y * 12 + m <= end && out.length < 60) {
+    out.push(`${y}-${String(m).padStart(2, "0")}`);
+    if (++m > 12) [y, m] = [y + 1, 1];
+  }
+  return out;
+}
+
 const avg = (xs: number[]) => (xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : null);
 
 /* ───────────────────────── Trainer ───────────────────────── */
@@ -259,7 +271,13 @@ export async function trainerDashboard(userId: string, batchFilter: string | nul
 
 /* ───────────────────────── Admin ───────────────────────── */
 
-export async function adminDashboard(now = new Date()) {
+/** A calendar month on the admin dashboard; null is "now" (running batches today). */
+export type DashboardMonth = { from: string; to: string; label: string } | null;
+
+/** Last day a row's batch runs (working days from the batch start). */
+const batchEnd = (r: EnrolmentRow) => nthWorkingDay(r.batchStart, Math.max(1, r.plannedDays) - 1);
+
+export async function adminDashboard(now = new Date(), month: DashboardMonth = null) {
   const [rows, departments, programs, openQ, events] = await Promise.all([
     enrolmentRows({ all: true }, now),
     db.query.departments.findMany({ orderBy: asc(s.departments.name) }),
@@ -269,6 +287,7 @@ export async function adminDashboard(now = new Date()) {
       .select({ ev: s.auditEvents, actorFirst: s.users.firstName, actorLast: s.users.lastName })
       .from(s.auditEvents)
       .leftJoin(s.users, eq(s.users.id, s.auditEvents.actorId))
+      .where(month ? and(gte(s.auditEvents.createdAt, istInstant(month.from, 0)), lt(s.auditEvents.createdAt, istInstant(addDaysYmd(month.to, 1), 0))) : undefined)
       .orderBy(desc(s.auditEvents.createdAt))
       .limit(6),
   ]);
@@ -280,7 +299,10 @@ export async function adminDashboard(now = new Date()) {
         .where(inArray(s.programTrainers.programId, programs.map((p) => p.id)))
     : [];
 
-  const active = rows.filter((r) => r.started && r.status !== "completed");
+  // Now: who is training today. A past month: everyone whose batch ran during it, with their
+  // progress as of today (progress history isn't stored).
+  const active = month ? rows.filter((r) => r.batchStart <= month.to && batchEnd(r) >= month.from) : rows.filter((r) => r.started && r.status !== "completed");
+  const monthsWithBatches = [...new Set(rows.flatMap((r) => monthsBetween(r.batchStart, batchEnd(r))))].sort().reverse();
   const learners = new Set(active.map((r) => r.userId));
   const live = programs.filter((p) => p.status === "live");
   const deptName = new Map(departments.map((d) => [d.id, d.name]));
@@ -298,6 +320,7 @@ export async function adminDashboard(now = new Date()) {
   });
 
   return {
+    monthsWithBatches,
     activeLearners: learners.size,
     departmentsWithLearners: new Set(active.map((r) => r.departmentId).filter(Boolean)).size,
     livePrograms: live.length,

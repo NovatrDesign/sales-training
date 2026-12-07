@@ -57,8 +57,8 @@ const mkUser = (email: string, firstName: string, lastName: string, role: "train
 const [trainer, admin, trainee, newJoiner] = await db
   .insert(s.users)
   .values([
-    mkUser("test.trainer@novatr.com", "Test", "Trainer", "trainer", { jobTitle: "Sample trainer" }),
-    mkUser("test.admin@novatr.com", "Test", "Admin", "admin"),
+    mkUser("test.trainer@novatr.com", "Test", "Trainer", "trainer", { jobTitle: "Sample trainer", tourDoneAt: new Date() }),
+    mkUser("test.admin@novatr.com", "Test", "Admin", "admin", { tourDoneAt: new Date() }),
     mkUser("test.trainee@novatr.com", "Test", "Trainee", "trainee", { jobTitle: "Sample associate", location: "Sample city" }),
     mkUser("test.newjoiner@novatr.com", "Test", "Newjoiner", "trainee"),
   ])
