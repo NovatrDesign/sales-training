@@ -223,6 +223,7 @@ export function CreateBatchForm({
   const [startDate, setStartDate] = useState(firstStart);
   const [unlock, setUnlock] = useState("day_by_day:9");
   const [people, setPeople] = useState<string[]>([]);
+  const [everyone, setEveryone] = useState(false);
   const [trainerIds, setTrainerIds] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [sy, sm] = (startDate || firstStart).split("-").map(Number) as [number, number];
@@ -235,21 +236,23 @@ export function CreateBatchForm({
     batchDept: deptValue || null,
     label: program?.departmentIds == null ? "all employees" : listNames(allowedDepts.map((d) => d.name)) || "no department yet",
   };
-  const blockedPicked = people.some((id) => {
+  const blockedPicked = !everyone && people.some((id) => {
     const p = pool.find((x) => x.id === id);
     return p && blockedReason(p, audience);
   });
+  const everyoneCount = pool.filter((p) => !blockedReason(p, audience)).length;
+  const traineeCount = everyone ? everyoneCount : people.length;
   const deptName = departments.find((d) => d.id === deptValue)?.name;
   const suggested = `${deptName ?? "Batch"} · ${MONTHS[sm - 1]} ${sy}`;
   const begins = startDate ? nthWorkingDay(startDate, 0) : null;
   const ends = begins && program ? nthWorkingDay(begins, Math.max(1, program.days) - 1) : null;
   const [rule, hour] = unlock.split(":") as ["day_by_day" | "all_at_once", string];
-  const dirty = !!name || people.length > 0;
+  const dirty = !!name || people.length > 0 || everyone;
 
   const submit = () => {
     setError(null);
     start(async () => {
-      const res = await createBatch({ name: name.trim() || suggested, programId, startDate, unlock: rule, unlockHour: Number(hour), departmentId: deptValue || null, traineeIds: people, ...(trainers ? { trainerIds } : {}) });
+      const res = await createBatch({ name: name.trim() || suggested, programId, startDate, unlock: rule, unlockHour: Number(hour), departmentId: deptValue || null, traineeIds: everyone ? [] : people, everyone, ...(trainers ? { trainerIds } : {}) });
       if (!res.ok) return setError(res.error);
       toast({ tone: "success", message: `Batch created${res.added ? ` with ${res.added} trainee${res.added === 1 ? "" : "s"}` : ""}.` });
       router.push(res.href);
@@ -390,10 +393,21 @@ export function CreateBatchForm({
             </Card>
           )}
           <Card title="Trainees" titleId="trainees">
-            <PeoplePicker pool={pool} value={people} onChange={setPeople} audience={audience} />
+            <label className="mb-4 flex cursor-pointer items-start gap-3 rounded-lg border border-subtle p-3 has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50">
+              <input type="checkbox" className="mt-1 size-4 accent-brand-600" checked={everyone} onChange={(e) => setEveryone(e.target.checked)} />
+              <span>
+                <span className="block text-body font-semibold text-primary">
+                  {audience.ids == null ? "Whole company" : `Everyone in ${audience.label}`}
+                </span>
+                <span className="block text-caption text-tertiary">
+                  Add all {everyoneCount} active trainee{everyoneCount === 1 ? "" : "s"} who can take this program. People who join the company later aren&apos;t added automatically.
+                </span>
+              </span>
+            </label>
+            {!everyone && <PeoplePicker pool={pool} value={people} onChange={setPeople} audience={audience} />}
             <p className="mt-3 text-body text-tertiary">
-              {people.length
-                ? `${people.length} trainee${people.length === 1 ? "" : "s"} added. They get an email and see the batch on their dashboard when it starts.`
+              {traineeCount
+                ? `${traineeCount} trainee${traineeCount === 1 ? "" : "s"} ${everyone ? "will be" : ""} added. They get an email and see the batch on their dashboard when it starts.`.replace("  ", " ")
                 : "You can also add people later from the batch page."}
             </p>
           </Card>
@@ -404,7 +418,7 @@ export function CreateBatchForm({
               ["Program", program?.name ?? "–"],
               ["Starts", begins ? day(begins) : "–"],
               ["Ends", ends ? day(ends) : "–"],
-              ["Trainees", String(people.length)],
+              ["Trainees", String(traineeCount)],
               trainers
                 ? ["Trainer", trainerIds.length ? trainerIds.map((id) => trainers.find((x) => x.id === id)?.name).join(", ") : "–"]
                 : ["Trainer", `You (${trainerName})`],

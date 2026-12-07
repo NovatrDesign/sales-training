@@ -8,7 +8,8 @@ import { db, schema as s } from "@/db";
 import { istYmd, nthWorkingDay } from "@/lib/time";
 import { audit } from "@/server/audit";
 import { enrol } from "@/server/enrol";
-import { listNames } from "@/lib/audience";
+import { canJoin, listNames } from "@/lib/audience";
+import { traineePool } from "@/server/batch-form";
 import { actionStaff } from "@/server/session";
 
 type Result = { ok: true; href: string; added: number } | { ok: false; error: string };
@@ -24,6 +25,8 @@ const createInput = z.object({
   unlockHour: z.coerce.number().int().min(6).max(12),
   departmentId: z.string().uuid().nullable(),
   traineeIds: ids,
+  /** "Whole company": add every active trainee who can take the program (and whom this user may add). */
+  everyone: z.boolean().optional(),
   /** Admins pick who runs the batch; the first is the primary trainer. Ignored for trainers. */
   trainerIds: z.array(z.string().uuid()).max(10, "Pick at most 10 trainers.").optional(),
 });
@@ -45,11 +48,12 @@ async function liveVersion(programId: string) {
  */
 export async function createBatch(input: z.input<typeof createInput>): Promise<Result> {
   const user = await actionStaff();
-  const no = (await denied(user, "batches.create")) ?? (input.traineeIds?.length ? await denied(user, "batches.add_trainees") : null);
+  const no = (await denied(user, "batches.create")) ?? (input.traineeIds?.length || input.everyone ? await denied(user, "batches.add_trainees") : null);
   if (no) return { ok: false, error: no };
   const parsed = createInput.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]!.message };
   const d = parsed.data;
+  if (d.everyone) d.traineeIds = [];
   const outside = await outsideTrainerDepartment(user, d.traineeIds);
   if (outside.length) return { ok: false, error: `${listNames(outside)} ${outside.length === 1 ? "is" : "are"} in another department. Trainers can only add people from their own department.` };
   const live = await liveVersion(d.programId);
@@ -80,7 +84,10 @@ export async function createBatch(input: z.input<typeof createInput>): Promise<R
   await audit({ actorId: user.id, action: "batch.create", targetType: "batch", targetId: batch!.id, after: { name: d.name, programId: d.programId, startDate, trainerIds } });
   let added: string[] = [];
   try {
-    added = await enrol(batch!, d.traineeIds, user.id);
+    const who = d.everyone
+      ? (await traineePool(user)).filter((p) => canJoin(audience, p.departmentId, d.departmentId)).map((p) => p.id)
+      : d.traineeIds;
+    added = await enrol(batch!, who, user.id);
   } catch (e) {
     revalidatePath("/train/batches");
     return { ok: false, error: `The batch was created, but no one was added. ${(e as Error).message}` };
