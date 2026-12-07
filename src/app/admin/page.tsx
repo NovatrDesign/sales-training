@@ -75,7 +75,12 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
             gap == null ? (
               month ? "no batches that month" : "no running batches"
             ) : month ? (
-              "their progress as of today"
+              d.historical ? `at the end of ${month.label}` : "their progress as of today"
+            ) : d.monthChange != null ? (
+              <>
+                <span className={d.monthChange > 0 ? "text-success" : "text-tertiary"}>{d.monthChange > 0 ? `+${d.monthChange}%` : `${d.monthChange}%`} since {monthWindow(d.lastMonthLabel)!.label.split(" ")[0]}</span>
+                <span className={gap >= 0 ? "text-tertiary" : "text-warning"}> · expected {d.avgExpected}%</span>
+              </>
             ) : (
               <span className={gap >= 0 ? "text-success" : "text-warning"}>{gap >= 0 ? `On pace (expected ${d.avgExpected}%)` : `${-gap} points under expected`}</span>
             )

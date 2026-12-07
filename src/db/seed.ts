@@ -414,5 +414,18 @@ await db.insert(s.notifications).values([
 
 await db.insert(s.auditEvents).values({ actorId: trainer!.id, action: "program.publish", targetType: "program", targetId: program!.id, after: { version: 1 }, reason: "Initial sample version" });
 
+/* ── progress history: what the daily job would have saved for the self-paced batch ── */
+{
+  const today = istYmd(new Date());
+  const monthEnd = istYmd(new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 1, 0)));
+  const dates = [...new Set([istYmd(daysAgo(7)), monthEnd])].filter((d) => d >= batch2!.startDate);
+  await db.insert(s.progressSnapshots).values(
+    dates.flatMap((date) => [
+      { enrolmentId: enr2!.id, date, percent: 0, expected: 100, score: null },
+      { enrolmentId: eDeptB!.id, date, percent: 0, expected: 100, score: null },
+    ]),
+  );
+}
+
 console.log(`Seeded sample data. Batch A started ${startDate}. Sign in as test.trainee@novatr.com / ${PASSWORD}`);
 await pg.end();

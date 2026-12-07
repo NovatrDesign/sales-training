@@ -162,8 +162,9 @@ Other rules implemented from the PRD:
 - **Mascot** (`public/brand/mascot-cat-laptop.png`) is a 440 px Figma export; replace it with an
   @2x export for sharper high-DPI screens.
 - **Admin dashboard period**: "This month" shows who is training today. An earlier month shows
-  everyone whose batch ran in it, with progress as of today (no history is stored), and that
-  month's audit activity. Live programs and open queries are always as of today.
+  everyone whose batch ran in it and that month's audit activity. Completion is taken from the
+  saved history at the month's end when every one of them has it, otherwise as of today (the
+  card says which). Live programs and open queries are always as of today.
 - **Settings** only offers what the app can act on. Not built from the design: removing leavers
   automatically when they leave Google Workspace (deactivate them in Users and roles), a default
   role for first-time Google sign-ins (only people added by an admin can sign in), Google Drive,
@@ -190,9 +191,11 @@ Other rules implemented from the PRD:
   (no plan is created automatically).
 - **Ratings**: there is no ratings table, so the Figma "ratings" cards on trainer reports and
   the trainee profile are not built.
-- **Progress history** isn't stored, so dashboards show "on pace / N points under expected"
-  instead of Figma's "+8% this week", and a past month in Reports shows who was training then
-  with their scores as of today.
+- **Progress history** is saved once a day by the scheduled job (`progress_snapshots`), starting
+  from when it first runs. The trainer dashboard shows "+N% this week" and the admin dashboard
+  "+N% since <last month>" once there's history to compare with; a batch that started inside the
+  window counts from 0%. Until then they show "on pace / N points under expected". Reports still
+  show a past month's trainees with their scores as of today.
 - **Late joiners**: a trainee added to a batch that has already started gets the days already
   unlocked straight away, but due dates and "expected progress" count from their own first
   working day (the day they were added, or the next working day if added after unlock time).

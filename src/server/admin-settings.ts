@@ -66,6 +66,7 @@ const TABLES = [
   "batch_trainers",
   "enrolments",
   "activity_progress",
+  "progress_snapshots",
   "submissions",
   "assessment_attempts",
   "attendance",

@@ -581,6 +581,25 @@ export const emailOutbox = pgTable(
   (t) => [index("email_outbox_due_idx").on(t.sentAt, t.sendAfter)],
 );
 
+/**
+ * One row per enrolment per day, written by the daily scheduled job: progress and score as they
+ * were that day, for "this week" changes and looking back at a past month.
+ */
+export const progressSnapshots = pgTable(
+  "progress_snapshots",
+  {
+    enrolmentId: uuid("enrolment_id")
+      .notNull()
+      .references(() => enrolments.id, { onDelete: "cascade" }),
+    /** IST calendar day */
+    date: date("date").notNull(),
+    percent: integer("percent").notNull(),
+    expected: integer("expected").notNull(),
+    score: integer("score"),
+  },
+  (t) => [primaryKey({ columns: [t.enrolmentId, t.date] })],
+);
+
 /** Monthly report emails (PRD 8.9: 1st of the month, 9:00 AM, to named recipients). */
 export const reportSchedules = pgTable("report_schedules", {
   id: uuid("id").primaryKey().defaultRandom(),

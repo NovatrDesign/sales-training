@@ -3,6 +3,7 @@ import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, or, sql } from
 import { db, schema as s } from "@/db";
 import { addDaysYmd, elapsedWorkingDays, istInstant, istYmd, nthWorkingDay, planStart } from "@/lib/time";
 import { getOrgSettings } from "@/server/org-settings";
+import { progressChange, snapshotsAsOf, weekAgo } from "@/server/progress-history";
 
 /* PRD 8.4: who needs attention */
 const BEHIND_POINTS = 10;
@@ -242,6 +243,8 @@ export async function trainerDashboard(userId: string, batchFilter: string | nul
   const attention = active.filter((r) => r.attention).sort((a, b) => order[a.attention!] - order[b.attention!] || a.name.localeCompare(b.name));
 
   // new joinees: anyone joining an upcoming batch, or who joined a running one in the last 7 days
+  const weekChange = await progressChange(active, weekAgo(today));
+
   const joinees = rows
     .filter((r) => !r.started || now.getTime() - r.joinedAt.getTime() < 7 * 24 * HOUR)
     .sort((a, b) => (a.started === b.started ? b.joinedAt.getTime() - a.joinedAt.getTime() : a.started ? -1 : 1))
@@ -254,6 +257,8 @@ export async function trainerDashboard(userId: string, batchFilter: string | nul
     activeTrainees: active.length,
     avgProgress: avg(active.map((r) => r.percent)),
     avgExpected: avg(active.map((r) => r.expected)),
+    /** points of average progress gained in the last 7 days; null before there's history */
+    weekChange,
     pendingCount: pending.length,
     overdueReviews,
     openQueries: openQ.length,
@@ -302,6 +307,15 @@ export async function adminDashboard(now = new Date(), month: DashboardMonth = n
   // Now: who is training today. A past month: everyone whose batch ran during it, with their
   // progress as of today (progress history isn't stored).
   const active = month ? rows.filter((r) => r.batchStart <= month.to && batchEnd(r) >= month.from) : rows.filter((r) => r.started && r.status !== "completed");
+  // A past month uses each enrolment's progress at its end, if the daily job saved it for all of them.
+  const today = istYmd(now);
+  const asOf = month ? (month.to < today ? month.to : today) : null;
+  const then = asOf ? await snapshotsAsOf(active.map((r) => r.enrolmentId), asOf) : new Map();
+  const historical = !!month && active.length > 0 && active.every((r) => then.has(r.enrolmentId));
+  if (historical) for (const r of active) Object.assign(r, { percent: then.get(r.enrolmentId)!.percent, expected: then.get(r.enrolmentId)!.expected });
+  // This month: change since the end of last month
+  const lastMonthEnd = addDaysYmd(`${today.slice(0, 7)}-01`, -1);
+  const monthChange = month ? null : await progressChange(active, lastMonthEnd);
   const monthsWithBatches = [...new Set(rows.flatMap((r) => monthsBetween(r.batchStart, batchEnd(r))))].sort().reverse();
   const learners = new Set(active.map((r) => r.userId));
   const live = programs.filter((p) => p.status === "live");
@@ -321,6 +335,9 @@ export async function adminDashboard(now = new Date(), month: DashboardMonth = n
 
   return {
     monthsWithBatches,
+    historical,
+    monthChange,
+    lastMonthLabel: lastMonthEnd.slice(0, 7),
     activeLearners: learners.size,
     departmentsWithLearners: new Set(active.map((r) => r.departmentId).filter(Boolean)).size,
     livePrograms: live.length,

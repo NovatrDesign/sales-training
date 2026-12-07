@@ -1,6 +1,7 @@
 import "server-only";
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { db, schema as s } from "@/db";
+import { recordSnapshots } from "@/server/progress-history";
 import { addDaysYmd, formatDateTime, istNowParts, istYmd, isWorkingDay, previousMonth } from "@/lib/time";
 import { monthWindow } from "@/server/admin-reports";
 import { appUrl, sendEmail } from "@/server/email";
@@ -36,6 +37,7 @@ export type JobSummary = {
   weeklyTrainer: number;
   monthlyReports: number;
   heldEmails: number;
+  snapshots?: number;
 };
 export const JOB_LABELS: Record<keyof JobSummary, string> = {
   dayUnlocked: "New day unlocked",
@@ -45,6 +47,7 @@ export const JOB_LABELS: Record<keyof JobSummary, string> = {
   weeklyTrainer: "Weekly batch summaries (trainers)",
   monthlyReports: "Monthly reports",
   heldEmails: "Held emails sent",
+  snapshots: "Progress saved for history",
 };
 
 /** Claim a send. Only the first caller for a key gets true. */
@@ -269,6 +272,10 @@ export async function runJobs(trigger: "schedule" | "manual", now = new Date()) 
   try {
     summary.heldEmails = await sendHeldEmails(now);
     const live = await liveEnrolments(now);
+    summary.snapshots = await recordSnapshots(
+      live.map((l) => ({ enrolmentId: l.state.enrolment.id, percent: l.percent, expected: l.expected, score: l.state.scores.overall })),
+      today,
+    );
     summary.dayUnlocked = await dayUnlocked(live, now);
     summary.dueSoon = await dueSoon(live, now);
     if (morning && isWorkingDay(today)) summary.reviewDigests = await reviewDigests(now, today);

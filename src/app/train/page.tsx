@@ -91,6 +91,11 @@ export default async function TrainerDashboard({ searchParams }: { searchParams:
           sub={
             progressDelta == null ? (
               "no running batches"
+            ) : d.weekChange != null ? (
+              <>
+                <span className={d.weekChange > 0 ? "text-success" : "text-tertiary"}>{d.weekChange > 0 ? `+${d.weekChange}%` : `${d.weekChange}%`} this week</span>
+                <span className={progressDelta >= 0 ? "text-tertiary" : "text-warning"}> · expected {d.avgExpected}%</span>
+              </>
             ) : (
               <span className={progressDelta >= 0 ? "text-success" : "text-warning"}>
                 {progressDelta >= 0 ? `On pace (expected ${d.avgExpected}%)` : `${-progressDelta} points under expected`}
