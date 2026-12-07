@@ -44,6 +44,7 @@ export default async function ReviewQueue({ searchParams }: { searchParams: Prom
         title="Waiting for review"
         subtitle="Assignments and short answers your trainees submitted. Oldest first."
         breadcrumb={[{ label: "Dashboard", href: "/train" }]}
+        current="Review queue"
         actions={
           <>
             <a href="/train/reviews/export" className={buttonClass("secondary")} download>

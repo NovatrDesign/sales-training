@@ -379,11 +379,14 @@ export function AddPeopleButton({
   batchId,
   label = "Add to batch",
   enrolled = {},
+  asLink = false,
 }: {
   pool: Person[];
   batches: BatchOption[];
   batchId?: string;
   label?: string;
+  /** Show as a card-header link instead of a button. */
+  asLink?: boolean;
   /** user ids already in each batch */
   enrolled?: Record<string, string[]>;
 }) {
@@ -411,9 +414,17 @@ export function AddPeopleButton({
 
   return (
     <>
-      <Button icon={<UserPlus className="size-4" aria-hidden />} onClick={() => setOpen(true)} disabled={!batches.length} title={batches.length ? undefined : "You have no running or upcoming batches"}>
-        {label}
-      </Button>
+      {asLink ? (
+        batches.length > 0 && (
+          <button type="button" onClick={() => setOpen(true)} className="text-body font-semibold text-brand-600 hover:underline">
+            {label}
+          </button>
+        )
+      ) : (
+        <Button icon={<UserPlus className="size-4" aria-hidden />} onClick={() => setOpen(true)} disabled={!batches.length} title={batches.length ? undefined : "You have no running or upcoming batches"}>
+          {label}
+        </Button>
+      )}
       <Modal
         open={open}
         onClose={close}

@@ -112,13 +112,17 @@ export function PageHeader({
   title,
   subtitle,
   breadcrumb,
+  current,
   actions,
 }: {
   title: ReactNode;
   subtitle?: ReactNode;
   breadcrumb?: { label: string; href: string }[];
+  /** The last breadcrumb, for this page. Defaults to the title when it's plain text. */
+  current?: string;
   actions?: ReactNode;
 }) {
+  const here = current ?? (typeof title === "string" ? title : null);
   return (
     <div className="flex flex-wrap items-start justify-between gap-4">
       <div className="min-w-0">
@@ -132,6 +136,11 @@ export function PageHeader({
                 <span aria-hidden>/</span>
               </span>
             ))}
+            {here && (
+              <span aria-current="page" className="truncate font-semibold text-primary">
+                {here}
+              </span>
+            )}
           </nav>
         )}
         <h1 className="text-[26px] font-bold leading-[1.2] text-primary">{title}</h1>

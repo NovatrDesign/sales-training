@@ -56,7 +56,7 @@ export function DayCard({ d }: { d: DayCardData }) {
   const dd = String(d.order).padStart(2, "0");
 
   return (
-    <div className="relative" onMouseEnter={show} onMouseLeave={hide} onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
+    <div className="relative h-full" onMouseEnter={show} onMouseLeave={hide} onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
       <Link
         href={`/learn/studio/day/${d.order}`}
         onFocus={show}

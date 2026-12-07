@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarDays, LayoutGrid, Plus } from "lucide-react";
+import { CalendarDays, LayoutGrid, Plus, UserPlus } from "lucide-react";
+import { AddPeopleButton } from "@/components/staff/batch-forms";
 import { ListFilters } from "@/components/staff/list-filters";
 import { Table, Td } from "@/components/staff/table";
 import { Badge, type Tone } from "@/components/ui/badge";
@@ -9,6 +10,8 @@ import { Card, EmptyState, PageHeader } from "@/components/ui/card";
 import { ProgressBar } from "@/components/ui/progress";
 import { cn } from "@/lib/cn";
 import { formatDay, istInstant } from "@/lib/time";
+import { openBatchesFor, traineePool } from "@/server/batch-form";
+import { db, schema as s } from "@/db";
 import { requireUser } from "@/server/session";
 import { trainerCan } from "@/server/permissions";
 import { trainerBatchSummaries, type BatchState } from "@/server/staff";
@@ -32,7 +35,10 @@ export default async function BatchesPage({ searchParams }: { searchParams: Prom
   const user = await requireUser("trainer");
   const sp = await searchParams;
   const tab = (TABS.find((t) => t.key === sp.tab)?.key ?? "ongoing") as BatchState;
-  const [all, may] = await Promise.all([trainerBatchSummaries(user.id), trainerCan(user)]);
+  const [all, may, pool, open] = await Promise.all([trainerBatchSummaries(user.id), trainerCan(user), traineePool(user), openBatchesFor(user.id)]);
+  // Trainees this trainer could add who have never been in a batch: "Not assigned yet".
+  const enrolledIds = new Set((await db.selectDistinct({ id: s.enrolments.userId }).from(s.enrolments)).map((r) => r.id));
+  const unassigned = pool.filter((p) => !enrolledIds.has(p.id));
   const filtered = all.filter((b) => (!sp.program || b.programId === sp.program) && (!sp.department || b.departmentId === sp.department));
   const rows = filtered.filter((b) => b.state === tab);
   const programs = [...new Map(all.map((b) => [b.programId, b.programName])).entries()];
@@ -119,8 +125,12 @@ export default async function BatchesPage({ searchParams }: { searchParams: Prom
           )}
         </div>
       </Card>
-      <Card title="New joinees timeline" titleId="joinees">
-        {upcoming.length ? (
+      <Card
+        title="New joinees timeline"
+        titleId="joinees"
+        action={may["batches.add_trainees"] ? <AddPeopleButton pool={pool} batches={open.batches} enrolled={open.enrolled} label="Add joinee to batch" asLink /> : undefined}
+      >
+        {upcoming.length || unassigned.length ? (
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {upcoming.map((b) => {
               const names = b.rows.map((r) => r.name.split(" ").map((p, i) => (i ? `${p[0]}.` : p)).join(" "));
@@ -134,6 +144,17 @@ export default async function BatchesPage({ searchParams }: { searchParams: Prom
                 </li>
               );
             })}
+            {unassigned.length > 0 && (
+              <li className="rounded-lg bg-warning-bg p-4">
+                <p className="flex items-center gap-1.5 text-caption font-semibold text-warning">
+                  <UserPlus className="size-3.5" aria-hidden /> Not in a batch
+                </p>
+                <p className="mt-2 text-body font-semibold text-primary" title={unassigned.map((p) => p.name).join(", ")}>
+                  {unassigned.length > 2 ? `${unassigned.length} people` : unassigned.map((p) => p.name.split(" ").map((x, i) => (i ? `${x[0]}.` : x)).join(" ")).join(", ")}
+                </p>
+                <p className="mt-1 text-caption font-medium text-warning">Not assigned yet</p>
+              </li>
+            )}
           </ul>
         ) : (
           <p className="text-body text-tertiary">Nobody is waiting to start an upcoming batch.</p>

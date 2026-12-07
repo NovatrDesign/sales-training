@@ -78,7 +78,7 @@ export default async function StudioOverview() {
         </div>
         <ol className="grid grid-flow-col auto-cols-[minmax(200px,1fr)] gap-4 overflow-x-auto max-md:snap-x md:grid-flow-row md:grid-cols-[repeat(auto-fill,minmax(180px,1fr))] md:overflow-visible">
           {state.days.map((d) => (
-            <li key={d.day.id} className="max-md:snap-start">
+            <li key={d.day.id} className="h-full max-md:snap-start">
               <DayCard
                 d={{
                   order: d.day.order,
