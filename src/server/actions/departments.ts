@@ -193,6 +193,8 @@ export async function deleteDepartment(departmentId: string): Promise<Result> {
       .set({ stoppedAt: new Date(), stoppedBy: admin.id })
       .where(and(or(sql`${s.reportSchedules.params}->>'report' = ${dept.id}`, sql`${s.reportSchedules.params}->>'dept' = ${dept.id}`), isNull(s.reportSchedules.stoppedAt)))
       .returning({ id: s.reportSchedules.id });
+    // "Whole company" batches limited to this department stop taking new people
+    await tx.update(s.batches).set({ autoAdd: false, autoAddDepartmentId: null }).where(eq(s.batches.autoAddDepartmentId, dept.id));
     const teams = await tx.delete(s.teams).where(eq(s.teams.departmentId, dept.id)).returning({ name: s.teams.name });
     await tx.delete(s.departments).where(eq(s.departments.id, dept.id));
     return { programs: touched.map((p) => p.name), teams: teams.map((t) => t.name), stoppedReports: stopped.length };

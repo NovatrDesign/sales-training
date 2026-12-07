@@ -8,7 +8,7 @@ import { db, schema as s } from "@/db";
 import { openBatches, type Role } from "@/server/admin-users";
 import { audit } from "@/server/audit";
 import { canJoin } from "@/lib/audience";
-import { ADMIN_FIX, audienceProblem, batchProgram, enrol } from "@/server/enrol";
+import { ADMIN_FIX, audienceProblem, autoEnrol, batchProgram, enrol } from "@/server/enrol";
 import { actionUser, fullName } from "@/server/session";
 import { sendInvite } from "@/server/tokens";
 
@@ -74,6 +74,7 @@ async function createPeople(admin: typeof s.users.$inferSelect, people: NewPerso
   }
   const trainees = created.filter((u) => u.role === "trainee").map((u) => u.id);
   if (picked && trainees.length) await enrol(picked.batch, trainees, admin.id, ADMIN_FIX);
+  await autoEnrol(trainees, admin.id);
   if (sendEmails) for (const u of created) await sendInvite(u, fullName(admin));
   return created;
 }
@@ -226,6 +227,7 @@ export async function updateUser(input: z.input<typeof updateInput>): Promise<{ 
     before: { role: user.role, departmentId: user.departmentId, teamId: user.teamId },
     after: { role: d.role, departmentId: d.departmentId, teamId: d.teamId },
   });
+  if (d.role === "trainee") await autoEnrol([user.id], admin.id);
   done();
   return { ok: true };
 }
@@ -241,6 +243,7 @@ export async function setUserAccess(userId: string, active: boolean, reason?: st
   if ((user.status === "deactivated") === !active) return { ok: true };
   await db.update(s.users).set({ status, failedSignIns: 0, lockedUntil: null, updatedAt: new Date() }).where(eq(s.users.id, user.id));
   await audit({ actorId: admin.id, action: active ? "user.reactivate" : "user.deactivate", targetType: "user", targetId: user.id, before: { status: user.status }, after: { status }, reason: reason?.trim().slice(0, 300) || undefined });
+  if (active) await autoEnrol([user.id], admin.id);
   done();
   return { ok: true };
 }

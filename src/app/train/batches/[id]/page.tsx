@@ -6,6 +6,7 @@ import { and, asc, desc, eq, gte, inArray } from "drizzle-orm";
 import { CalendarDays, FileBarChart, Users, Video } from "lucide-react";
 import { LinkButton } from "@/components/ui/button";
 import { AddPeopleButton } from "@/components/staff/batch-forms";
+import { AutoAddNotice } from "@/components/staff/auto-add-notice";
 import { NudgeButton } from "@/components/staff/nudge-button";
 import { AttendanceButton } from "@/components/staff/attendance-button";
 import { Table, Td } from "@/components/staff/table";
@@ -132,6 +133,20 @@ export default async function BatchDetail({ params }: { params: Promise<{ id: st
           </>
         }
       />
+
+      {batch.autoAdd && b.state !== "completed" && (
+        <AutoAddNotice
+          batchId={b.id}
+          scope={
+            batch.autoAddDepartmentId
+              ? `Everyone in ${(await db.query.departments.findFirst({ where: eq(s.departments.id, batch.autoAddDepartmentId), columns: { name: true } }))?.name ?? "the department"}`
+              : audience.ids == null
+                ? "Whole company"
+                : `Everyone in ${audience.label}`
+          }
+          canStop={!!may["batches.add_trainees"]}
+        />
+      )}
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard

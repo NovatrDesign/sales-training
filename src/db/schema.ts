@@ -324,6 +324,10 @@ export const batches = pgTable("batches", {
   unlockHour: integer("unlock_hour").notNull().default(9),
   unlockRule: text("unlock_rule").$type<"day_by_day" | "all_at_once">().notNull().default("day_by_day"),
   passMarkOverride: integer("pass_mark_override"),
+  /** "Whole company": trainees added to the company later join while the batch runs */
+  autoAdd: boolean("auto_add").notNull().default(false),
+  /** set when a trainer limited to their department made it: only that department (or none) */
+  autoAddDepartmentId: uuid("auto_add_department_id").references(() => departments.id),
   ...timestamps,
 });
 

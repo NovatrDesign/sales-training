@@ -234,6 +234,13 @@ Other rules implemented from the PRD:
   "+N% since <last month>" once there's history to compare with; a batch that started inside the
   window counts from 0%. Until then they show "on pace / N points under expected". Reports still
   show a past month's trainees with their scores as of today.
+- **Whole company batches**: ticking "Whole company" (or "Everyone in <departments>" for a
+  department program) when creating a batch adds every active trainee who can take the program.
+  The batch then keeps taking new trainees while it runs: people invited, imported, reactivated or
+  moved into a matching department join automatically and get the usual "added to a batch"
+  notice. A trainer limited to their own department gets only that department. The batch page
+  says so and has "Stop adding automatically". People added with `npm run user:add` aren't
+  picked up until an admin changes or reactivates them.
 - **Late joiners**: a trainee added to a batch that has already started gets the days already
   unlocked straight away, but due dates and "expected progress" count from their own first
   working day (the day they were added, or the next working day if added after unlock time).

@@ -400,7 +400,7 @@ export function CreateBatchForm({
                   {audience.ids == null ? "Whole company" : `Everyone in ${audience.label}`}
                 </span>
                 <span className="block text-caption text-tertiary">
-                  Add all {everyoneCount} active trainee{everyoneCount === 1 ? "" : "s"} who can take this program. People who join the company later aren&apos;t added automatically.
+                  Add all {everyoneCount} active trainee{everyoneCount === 1 ? "" : "s"} who can take this program. People who join later are added automatically while the batch runs.
                 </span>
               </span>
             </label>

@@ -2,7 +2,7 @@ import "server-only";
 import { and, eq, inArray, isNull, ne } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { canJoin, listNames } from "@/lib/audience";
-import { formatDay, istInstant, istYmd } from "@/lib/time";
+import { formatDay, istInstant, istYmd, nthWorkingDay } from "@/lib/time";
 import { audit } from "@/server/audit";
 import { notifyUsers } from "@/server/notify";
 
@@ -63,3 +63,37 @@ export async function enrol(batch: typeof s.batches.$inferSelect, traineeIds: st
   return fresh;
 }
 
+
+/**
+ * "Whole company" batches: add these people to every batch that takes new trainees automatically,
+ * hasn't finished, and that they can join (the program's audience, and the department a trainer
+ * was limited to when they made it). Called when people are invited, imported, reactivated or
+ * change role or department. Never throws: a failure here mustn't undo the change that caused it.
+ */
+export async function autoEnrol(userIds: string[], actorId: string) {
+  if (!userIds.length) return;
+  try {
+    const people = await db.query.users.findMany({
+      where: and(inArray(s.users.id, userIds), eq(s.users.role, "trainee"), ne(s.users.status, "deactivated")),
+      columns: { id: true, departmentId: true },
+    });
+    if (!people.length) return;
+    const rows = await db
+      .select({ b: s.batches, days: s.programs.lengthDays, audience: s.programs.audienceDepartmentIds })
+      .from(s.batches)
+      .innerJoin(s.programVersions, eq(s.programVersions.id, s.batches.programVersionId))
+      .innerJoin(s.programs, eq(s.programs.id, s.programVersions.programId))
+      .where(eq(s.batches.autoAdd, true));
+    const today = istYmd(new Date());
+    for (const { b, days, audience } of rows) {
+      if (nthWorkingDay(b.startDate, Math.max(1, days) - 1) < today) continue;
+      const who = people
+        .filter((p) => canJoin(audience, p.departmentId, null) || (p.departmentId == null && canJoin(audience, null, b.departmentId)))
+        .filter((p) => !b.autoAddDepartmentId || p.departmentId == null || p.departmentId === b.autoAddDepartmentId)
+        .map((p) => p.id);
+      if (who.length) await enrol(b, who, actorId);
+    }
+  } catch (e) {
+    console.error("autoEnrol failed", e);
+  }
+}

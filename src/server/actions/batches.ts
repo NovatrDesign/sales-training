@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
-import { denied, outsideTrainerDepartment } from "@/server/permissions";
+import { can, denied, outsideTrainerDepartment } from "@/server/permissions";
 import { db, schema as s } from "@/db";
 import { istYmd, nthWorkingDay } from "@/lib/time";
 import { audit } from "@/server/audit";
@@ -76,12 +76,15 @@ export async function createBatch(input: z.input<typeof createInput>): Promise<R
   const startDate = nthWorkingDay(d.startDate, 0);
   if (startDate < istYmd(new Date())) return { ok: false, error: "The start date can't be in the past." };
 
+  // "Whole company" keeps taking new trainees; a trainer limited to their department stays limited
+  const anyDept = !d.everyone || (await can(user, "trainees.other_departments"));
+  const autoAdd = !!d.everyone && (anyDept || !!user.departmentId);
   const [batch] = await db
     .insert(s.batches)
-    .values({ name: d.name, programVersionId: live.version.id, departmentId: d.departmentId, startDate, unlockRule: d.unlock, unlockHour: d.unlockHour })
+    .values({ name: d.name, programVersionId: live.version.id, departmentId: d.departmentId, startDate, unlockRule: d.unlock, unlockHour: d.unlockHour, autoAdd, autoAddDepartmentId: autoAdd && !anyDept ? user.departmentId : null })
     .returning();
   await db.insert(s.batchTrainers).values(trainerIds.map((id, i) => ({ batchId: batch!.id, userId: id, isPrimary: i === 0 })));
-  await audit({ actorId: user.id, action: "batch.create", targetType: "batch", targetId: batch!.id, after: { name: d.name, programId: d.programId, startDate, trainerIds } });
+  await audit({ actorId: user.id, action: "batch.create", targetType: "batch", targetId: batch!.id, after: { name: d.name, programId: d.programId, startDate, trainerIds, autoAdd } });
   let added: string[] = [];
   try {
     const who = d.everyone
@@ -129,4 +132,19 @@ export async function addToBatch(input: z.input<typeof addInput>): Promise<Resul
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }
+}
+
+/** Stop a "Whole company" batch taking new trainees automatically. Same access as adding people. */
+export async function stopAutoAdd(batchId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const user = await actionStaff();
+  const no = await denied(user, "batches.add_trainees");
+  if (no) return { ok: false, error: no };
+  if (!z.string().uuid().safeParse(batchId).success) return { ok: false, error: "That batch no longer exists." };
+  const mine =
+    user.role === "admin" || !!(await db.query.batchTrainers.findFirst({ where: and(eq(s.batchTrainers.batchId, batchId), eq(s.batchTrainers.userId, user.id)) }));
+  if (!mine) return { ok: false, error: "That batch isn't one of yours." };
+  const [row] = await db.update(s.batches).set({ autoAdd: false, autoAddDepartmentId: null, updatedAt: new Date() }).where(and(eq(s.batches.id, batchId), eq(s.batches.autoAdd, true))).returning({ id: s.batches.id });
+  if (row) await audit({ actorId: user.id, action: "batch.auto_add_off", targetType: "batch", targetId: batchId });
+  revalidatePath(`/train/batches/${batchId}`);
+  return { ok: true };
 }
