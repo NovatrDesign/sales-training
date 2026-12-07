@@ -19,7 +19,7 @@ export default async function EditItem({ params }: { params: Promise<{ id: strin
     <ItemEditorPage
       programId={id}
       blobEnabled={!!process.env.BLOB_READ_WRITE_TOKEN}
-      data={{ c: { program: { id, name: data.c.program.name, passMark: data.c.program.passMark }, version: { status: data.c.version.status } }, days: data.days, activity: data.activity, initial: data.initial }}
+      data={{ c: { program: { id, name: data.c.program.name, passMark: data.c.program.passMark, unitName: data.c.program.unitName }, version: { status: data.c.version.status } }, days: data.days, activity: data.activity, initial: data.initial }}
     />
   );
 }

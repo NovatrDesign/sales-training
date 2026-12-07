@@ -9,7 +9,10 @@ import { useMounted } from "@/components/ui/use-mounted";
 import { markTourDone, markWelcomeSeen } from "@/server/actions/shell";
 
 /** Welcome (first sign-in, once per user). */
-export function WelcomeModal({ firstName, programName, days, onDone }: { firstName: string; programName: string; days: number; onDone: (tour: boolean) => void }) {
+/** How the program opens, from openingPoint() in src/lib/units.ts. */
+type Pace = { title: string; body: string };
+
+export function WelcomeModal({ firstName, programName, pace, onDone }: { firstName: string; programName: string; pace: Pace; onDone: (tour: boolean) => void }) {
   const [open, setOpen] = useState(true);
   const [pending, start] = useTransition();
   const finish = (tour: boolean) =>
@@ -19,7 +22,7 @@ export function WelcomeModal({ firstName, programName, days, onDone }: { firstNa
       onDone(tour);
     });
   const points = [
-    { icon: CalendarCheck, title: `${days} days, one at a time`, body: "Each day unlocks at 9:00 AM. Finish the required videos to open the next day." },
+    { icon: CalendarCheck, title: pace.title, body: pace.body },
     { icon: ClipboardCheck, title: "Your trainer reviews your work", body: "Assignments are scored against a rubric. You'll see the feedback right here." },
     { icon: MessageSquare, title: "Stuck? Raise a query", body: "Ask from any video or from Queries. Your trainer usually replies within a working day." },
   ];
@@ -62,7 +65,7 @@ export type TourStep = { target: string; title: string; body: string };
 
 const TRAINEE_STEPS: TourStep[] = [
   { target: "continue", title: "Pick up where you left off", body: "Your next video and today's tasks always sit here, so you never lose your place in the program." },
-  { target: "nav-studio", title: "Everything in one studio", body: "Open the Training Studio to see every day of your program. Hover a day to preview its schedule." },
+  { target: "nav-studio", title: "Everything in one studio", body: "Open the Training Studio to see your whole program. Hover any part of it to preview its schedule." },
   { target: "score", title: "Track how you're doing", body: "Your overall score updates as quizzes and assignments are marked. Open Report for the details." },
 ];
 
@@ -165,9 +168,9 @@ export function CoachMarks({ onDone, steps: STEPS = TRAINEE_STEPS }: { onDone?: 
 }
 
 /** Orchestrates first run: Welcome once, then the tour if chosen or not yet done. */
-export function FirstRun({ showWelcome, showTour, firstName, programName, days }: { showWelcome: boolean; showTour: boolean; firstName: string; programName: string; days: number }) {
+export function FirstRun({ showWelcome, showTour, firstName, programName, pace }: { showWelcome: boolean; showTour: boolean; firstName: string; programName: string; pace: Pace }) {
   const [phase, setPhase] = useState<"welcome" | "tour" | "none">(showWelcome ? "welcome" : showTour ? "tour" : "none");
-  if (phase === "welcome") return <WelcomeModal firstName={firstName} programName={programName} days={days} onDone={(tour) => setPhase(tour ? "tour" : "none")} />;
+  if (phase === "welcome") return <WelcomeModal firstName={firstName} programName={programName} pace={pace} onDone={(tour) => setPhase(tour ? "tour" : "none")} />;
   if (phase === "tour") return <CoachMarks onDone={() => setPhase("none")} />;
   return null;
 }

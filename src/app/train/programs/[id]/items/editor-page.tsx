@@ -5,7 +5,7 @@ import { ItemEditor, type EditorValue } from "@/components/staff/item-editor";
 import { TYPE_LABEL } from "@/lib/categories";
 
 type Data = {
-  c: { program: { id: string; name: string; passMark: number }; version: { status: string } };
+  c: { program: { id: string; name: string; passMark: number; unitName: string }; version: { status: string } };
   days: { id: string; label: string; order: number }[];
   activity: { id: string; title: string; type: keyof typeof TYPE_LABEL; typeIndex: number; dayOrder: number } | null;
   initial: EditorValue | null;
@@ -21,6 +21,7 @@ export function ItemEditorPage({ programId, data, blobEnabled = false }: { progr
       days={data.days}
       initial={data.initial!}
       passMark={data.c.program.passMark}
+      unit={data.c.program.unitName}
       blobEnabled={blobEnabled}
       header={(actions) => (
         <div className="flex flex-wrap items-start justify-between gap-4">

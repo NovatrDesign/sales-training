@@ -6,6 +6,7 @@ import { db, schema as s } from "@/db";
 import { DocumentViewer } from "@/components/learn/items/document-viewer";
 import { VideoPlayer } from "@/components/learn/items/video-player";
 import { kindLabel } from "@/components/learn/item-meta";
+import { unitLabel } from "@/lib/units";
 import { Badge, CategoryTag } from "@/components/ui/badge";
 import { LinkButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -16,7 +17,6 @@ import { formatDay, formatDuration, formatTime } from "@/lib/time";
 import { loadCurriculum, type Curriculum } from "@/server/programs";
 
 type Activity = Curriculum["days"][number]["items"][number];
-const dd = (n: number) => `Day ${String(n).padStart(2, "0")}`;
 const tag = (a: Activity) => `${TYPE_LABEL[a.type === "reading" ? "lecture" : a.type]} ${a.typeIndex}`;
 
 /**
@@ -27,6 +27,8 @@ const tag = (a: Activity) => `${TYPE_LABEL[a.type === "reading" ? "lecture" : a.
 export async function ProgramPreview({ id, want, base, canEdit }: { id: string; want?: string; base: "/train/programs" | "/admin/programs"; canEdit: boolean }) {
   const c = await loadCurriculum(id);
   if (!c) notFound();
+  const unit = c.program.unitName;
+  const dd = (n: number) => unitLabel(unit, n);
   const all = c.days.flatMap((d) => d.items.map((a) => ({ a, day: d.order })));
   const current = all.find((x) => x.a.id === want) ?? all[0];
   const isDraft = c.version.status === "draft";
@@ -65,7 +67,7 @@ export async function ProgramPreview({ id, want, base, canEdit }: { id: string; 
 
       {!current ? (
         <Card>
-          <p className="text-body text-secondary">There&apos;s nothing to preview yet. Add an item to a day first.</p>
+          <p className="text-body text-secondary">There&apos;s nothing to preview yet. Add an item first.</p>
         </Card>
       ) : (
         <div className="grid gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
@@ -110,7 +112,7 @@ export async function ProgramPreview({ id, want, base, canEdit }: { id: string; 
               </div>
               <h2 className="mt-2 text-[22px] font-bold leading-[1.25] text-primary">{current.a.title}</h2>
               <p className="mt-1.5 text-body text-muted">
-                {[dd(current.day), kindLabel({ activity: current.a } as Parameters<typeof kindLabel>[0]), current.a.durationSeconds && formatDuration(current.a.durationSeconds), current.a.dueOffsetMinutes && `Due ${Math.round(current.a.dueOffsetMinutes / 60)} h after the day opens`]
+                {[dd(current.day), kindLabel({ activity: current.a } as Parameters<typeof kindLabel>[0]), current.a.durationSeconds && formatDuration(current.a.durationSeconds), current.a.dueOffsetMinutes && `Due ${Math.round(current.a.dueOffsetMinutes / 60)} h after the ${unit.toLowerCase()} opens`]
                   .filter(Boolean)
                   .join(" · ")}
               </p>

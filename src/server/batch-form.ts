@@ -56,7 +56,7 @@ export async function livePrograms(): Promise<ProgramOption[]> {
     : [];
   return programs
     .filter((p) => latest.has(p.id))
-    .map((p) => ({ id: p.id, name: p.name, days: p.lengthDays, items: items.find((i) => i.versionId === latest.get(p.id))?.n ?? 0, departmentIds: p.audienceDepartmentIds }));
+    .map((p) => ({ id: p.id, name: p.name, unit: p.unitName, openRule: p.openRule, days: p.lengthDays, items: items.find((i) => i.versionId === latest.get(p.id))?.n ?? 0, departmentIds: p.audienceDepartmentIds }));
 }
 
 /** The trainer's batches that can still take people (not finished), with who's already in each. */

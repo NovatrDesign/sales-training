@@ -42,7 +42,7 @@ async function draftDay(programId: string, userId: string, dayId: string) {
   const { version, map } = await ensureDraft(programId, userId);
   const id = map.get(dayId) ?? dayId;
   const day = await db.query.days.findFirst({ where: and(eq(s.days.id, id), eq(s.days.versionId, version.id)) });
-  if (!day) throw new Error("That day isn't in this program.");
+  if (!day) throw new Error("That part isn't in this program any more.");
   return { version, day };
 }
 
@@ -58,7 +58,7 @@ async function draftActivity(programId: string, userId: string, activityId: stri
   return { version, ...row };
 }
 
-const title = z.string().trim().min(2, "Give the day a title.").max(120);
+const title = z.string().trim().min(2, "Give it a title of at least 2 characters.").max(120);
 
 export async function addDay(programId: string, dayTitle: string): Promise<Result> {
   return run(async () => {
@@ -86,7 +86,7 @@ export async function deleteDay(programId: string, dayId: string): Promise<Resul
     const user = await access(programId);
     const { version, day } = await draftDay(programId, user.id, uuid.parse(dayId));
     const any = await db.query.activities.findFirst({ where: eq(s.activities.dayId, day.id) });
-    if (any) return { ok: false, error: "Move or delete this day's activities first." };
+    if (any) return { ok: false, error: "Move or delete its activities first." };
     await db.delete(s.days).where(eq(s.days.id, day.id));
     const rest = await db.query.days.findMany({ where: eq(s.days.versionId, version.id), orderBy: asc(s.days.order) });
     for (const [i, d] of rest.entries()) if (d.order !== i + 1) await db.update(s.days).set({ order: i + 1 }).where(eq(s.days.id, d.id));

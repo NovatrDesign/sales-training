@@ -1,5 +1,6 @@
 import "server-only";
 import { and, asc, count, countDistinct, desc, eq, inArray, isNotNull } from "drizzle-orm";
+import { unitCount } from "@/lib/units";
 import { db, schema as s } from "@/db";
 import { istYmd, nthWorkingDay } from "@/lib/time";
 import { checkCurriculum, loadCurriculum } from "@/server/programs";
@@ -65,7 +66,7 @@ export async function adminProgramList() {
     departmentIds: p.audienceDepartmentIds,
     audience: p.audienceDepartmentIds == null ? "All employees" : p.audienceDepartmentIds.map((id) => deptName.get(id) ?? "Unknown").join(", ") || "No audience yet",
     trainers: (trainers.get(p.id) ?? []).map((t) => t.name),
-    length: p.freeAccess ? "Self paced" : `${p.lengthDays} day${p.lengthDays === 1 ? "" : "s"}`,
+    length: p.freeAccess ? "Self paced" : unitCount(p.lengthDays, p.unitName),
     learners: learners.find((l) => l.p === p.id)?.n ?? 0,
     hasDraft: versions.some((v) => v.programId === p.id && v.status === "draft") && p.status !== "draft",
     waiting: versions.some((v) => v.programId === p.id && v.status === "draft" && !!v.submittedAt),

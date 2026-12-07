@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { CalendarPlus, Check, Lock } from "lucide-react";
+import { unitLabel } from "@/lib/units";
 
 
 type Props = {
@@ -10,6 +11,8 @@ type Props = {
   startLabel: string;
   programName: string;
   batchName: string;
+  /** "Day", "Module"… */
+  unit: string;
   days: { order: number; title: string; items: number; unlockLabel: string }[];
 };
 
@@ -31,8 +34,8 @@ function icsHref(startIso: string, title: string) {
   return `data:text/calendar;charset=utf-8,${encodeURIComponent(ics)}`;
 }
 
-/** Before program starts (Handoff 1261:4302): countdown, Day 01 unlock, checklist, add to calendar, days. */
-export function BeforeStart({ startsAtIso, startLabel, programName, batchName, days }: Props) {
+/** Before program starts (Handoff 1261:4302): countdown, first unit opening, checklist, add to calendar, days. */
+export function BeforeStart({ startsAtIso, startLabel, programName, batchName, unit, days }: Props) {
   const c = useCountdown(new Date(startsAtIso).getTime());
   const checklist = [
     { label: "Complete your profile", href: "/learn/profile" },
@@ -48,7 +51,7 @@ export function BeforeStart({ startsAtIso, startLabel, programName, batchName, d
         <h2 id="start-title" className="mt-2 text-title-lg font-bold">
           Your program starts soon
         </h2>
-        <dl className="mt-6 flex gap-3" aria-label="Time until Day 01 unlocks">
+        <dl className="mt-6 flex gap-3" aria-label={`Time until ${unitLabel(unit, 1)} opens`}>
           {(
             [
               ["days", c.days],
@@ -62,7 +65,9 @@ export function BeforeStart({ startsAtIso, startLabel, programName, batchName, d
             </div>
           ))}
         </dl>
-        <p className="mt-6 text-body text-white/80">Day 01 unlocks {startLabel}.</p>
+        <p className="mt-6 text-body text-white/80">
+          {unitLabel(unit, 1)} opens {startLabel}.
+        </p>
         <a href={icsHref(startsAtIso, programName)} download="program-start.ics" className="mt-5 inline-flex h-10 items-center gap-2 rounded-md bg-white px-4 text-body-strong font-semibold text-primary hover:bg-white/90">
           <CalendarPlus className="size-4" aria-hidden /> Add to calendar
         </a>
@@ -92,7 +97,7 @@ export function BeforeStart({ startsAtIso, startLabel, programName, batchName, d
           {days.map((d) => (
             <li key={d.order} className="rounded-lg border border-divider bg-inset p-4 opacity-80">
               <p className="flex items-center gap-1.5 text-caption font-medium text-muted">
-                <Lock className="size-3" aria-hidden /> Day {String(d.order).padStart(2, "0")}
+                <Lock className="size-3" aria-hidden /> {unitLabel(unit, d.order)}
               </p>
               <p className="mt-1.5 text-body-strong font-semibold text-primary">{d.title}</p>
               <p className="mt-1 text-caption text-muted">

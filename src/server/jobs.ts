@@ -10,6 +10,7 @@ import { notifyUsers, sendHeldEmails } from "@/server/notify";
 import { buildReportFile } from "@/server/report-files";
 import { reviewQueue } from "@/server/reviews";
 import { enrolmentRows, openQueryCount, trainerBatchSummaries } from "@/server/staff";
+import { unitLabel, unitPlural } from "@/lib/units";
 
 /**
  * Scheduled jobs (PRD 8.8, 8.9). Vercel Cron calls /api/cron once a day after 9:00 AM IST
@@ -90,11 +91,12 @@ async function dayUnlocked(live: Live[], now: Date) {
     const fresh = opened.filter((d) => got.has(`day:${state.enrolment.id}:${d.day.id}`));
     if (!fresh.length) continue;
     const first = fresh[0]!;
-    const n = (d: (typeof fresh)[number]) => `Day ${pad(d.day.order)}`;
+    const unit = state.program.unitName;
+    const n = (d: (typeof fresh)[number]) => unitLabel(unit, d.day.order);
     await notifyUsers([userId], {
       event: "day_unlocked",
       title: fresh.length === 1 ? `${n(first)} is unlocked` : `${n(first)} to ${n(fresh.at(-1)!)} are unlocked`,
-      body: fresh.length === 1 ? `${first.day.title} · ${plural(first.total, "item")}` : `${state.program.name}: ${plural(fresh.length, "new day")} to work through.`,
+      body: fresh.length === 1 ? `${first.day.title} · ${plural(first.total, "item")}` : `${state.program.name}: ${`${fresh.length} new ${(fresh.length === 1 ? unit : unitPlural(unit)).toLowerCase()}`} to work through.`,
       href: `/learn/studio/day/${first.day.order}`,
     });
     sent++;

@@ -5,6 +5,7 @@ import type { SerializableNav } from "@/components/shell/sidebar";
 import { db, schema as s } from "@/db";
 import { getTraineeEnrolments, loadProgramState } from "@/server/learning";
 import { requireUser } from "@/server/session";
+import { unitLabel } from "@/lib/units";
 
 export default async function TraineeLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser("trainee");
@@ -31,7 +32,7 @@ export default async function TraineeLayout({ children }: { children: React.Reac
   ];
 
   const searchIndex =
-    state?.items.map((i) => ({ title: i.activity.title, meta: `${i.label} · Day ${String(i.dayOrder).padStart(2, "0")}`, href: `/learn/item/${i.activity.id}` })) ?? [];
+    state?.items.map((i) => ({ title: i.activity.title, meta: `${i.label} · ${unitLabel(i.unit, i.dayOrder)}`, href: `/learn/item/${i.activity.id}` })) ?? [];
 
   return (
     <AppShell

@@ -9,6 +9,7 @@ import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
 import { createProgram, updateProgramDetails } from "@/server/actions/program-details";
 import { ProgramSteps } from "./program-steps";
+import { cleanUnitName, OPEN_RULES, UNIT_PRESETS, unitLabel, unitPlural, type OpenRule } from "@/lib/units";
 
 type Option = { id: string; name: string };
 type Source = Option & { days: number; items: number };
@@ -39,7 +40,7 @@ export function ProgramDetailsForm({
   departments: Option[];
   /** published programs that can be copied */
   sources?: Source[];
-  initial?: { name: string; description: string; passMark: number; departmentIds: string[] | null };
+  initial?: { name: string; description: string; passMark: number; departmentIds: string[] | null; unitName: string; openRule: OpenRule };
 }) {
   const router = useRouter();
   const { toast } = useToast();
@@ -47,6 +48,11 @@ export function ProgramDetailsForm({
   const [name, setName] = useState(initial?.name ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
   const [passMark, setPassMark] = useState(initial?.passMark ?? 70);
+  const startUnit = initial?.unitName ?? "Day";
+  const [unitChoice, setUnitChoice] = useState<string>((UNIT_PRESETS as readonly string[]).includes(startUnit) ? startUnit : "custom");
+  const [customUnit, setCustomUnit] = useState((UNIT_PRESETS as readonly string[]).includes(startUnit) ? "" : startUnit);
+  const [openRule, setOpenRule] = useState<OpenRule>(initial?.openRule ?? "daily");
+  const unitName = unitChoice === "custom" ? cleanUnitName(customUnit) : unitChoice;
   const firstDept = initial ? (initial.departmentIds?.[0] ?? "all") : (departments[0]?.id ?? "all");
   const [audience, setAudience] = useState<string>(firstDept);
   const [startFrom, setStartFrom] = useState<"blank" | "copy">("blank");
@@ -58,7 +64,7 @@ export function ProgramDetailsForm({
   const copySource = sources.find((p) => p.id === copyId);
   // keep a department that isn't offered any more (e.g. set by someone else) selectable
   const offered = initial?.departmentIds?.filter((id) => !departments.some((d) => d.id === id)).length ? [...departments, ...initial.departmentIds.filter((id) => !departments.some((d) => d.id === id)).map((id) => ({ id, name: "Another department" }))] : departments;
-  const dirty = name !== (initial?.name ?? "") || description !== (initial?.description ?? "");
+  const dirty = name !== (initial?.name ?? "") || description !== (initial?.description ?? "") || unitName !== startUnit || openRule !== (initial?.openRule ?? "daily");
 
   const submit = (next: boolean) => {
     setError(null);
@@ -66,10 +72,11 @@ export function ProgramDetailsForm({
     start(async () => {
       // an admin can add more departments; keep them unless the trainer picks a different audience
       const extra = audience === firstDept && initial?.departmentIds && initial.departmentIds.length > 1;
-      const base = { name, description, departmentIds: audience === "all" ? null : extra ? initial!.departmentIds : [audience] };
+      if (unitChoice === "custom" && customUnit.trim().length < 2) return setError("Type what the program is split into, e.g. Sprint.");
+      const base = { name, description, unitName, openRule, departmentIds: audience === "all" ? null : extra ? initial!.departmentIds : [audience] };
       const res = creating ? await createProgram({ ...base, start: copying ? copyId : "blank" }) : await updateProgramDetails(mode.programId, { ...base, passMark });
       if (!res.ok) return setError(res.error);
-      toast({ tone: "success", message: creating ? (next ? "Program created. Now name the days and add content." : "Saved as a draft.") : "Details saved." });
+      toast({ tone: "success", message: creating ? (next ? "Program created. Now add content." : "Saved as a draft.") : "Details saved." });
       router.push(creating && !next ? "/train/programs" : res.href);
     });
   };
@@ -143,6 +150,34 @@ export function ProgramDetailsForm({
               <Field label="Short description" hint="Trainees see this on their dashboard.">
                 {(f) => <Textarea {...f} rows={3} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What trainees will be able to do by the end." maxLength={500} />}
               </Field>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Split into" hint="What each part of the program is called.">
+                  {(f) => (
+                    <Select {...f} value={unitChoice} onChange={(e) => setUnitChoice(e.target.value)}>
+                      {UNIT_PRESETS.map((u) => (
+                        <option key={u} value={u}>
+                          {unitPlural(u)}
+                        </option>
+                      ))}
+                      <option value="custom">Something else…</option>
+                    </Select>
+                  )}
+                </Field>
+                {unitChoice === "custom" && (
+                  <Field label="Name of one part" hint={customUnit.trim() ? `Shows as “${unitLabel(unitName, 1)}”.` : "Singular, e.g. Sprint or Class."}>
+                    {(f) => <Input {...f} value={customUnit} onChange={(e) => setCustomUnit(e.target.value)} placeholder="e.g. Sprint" maxLength={20} required />}
+                  </Field>
+                )}
+              </div>
+              <fieldset>
+                <legend className="text-body font-medium text-body">How they open</legend>
+                <div className="mt-2 grid gap-3 sm:grid-cols-3">
+                  {OPEN_RULES.map((o) => (
+                    <RadioCard key={o.value} name="open-rule" checked={openRule === o.value} onChange={() => setOpenRule(o.value)} title={o.label.replace("the previous one", `the previous ${unitName.toLowerCase()}`)} body={o.body.replace("A new one", `A new ${unitName.toLowerCase()}`)} />
+                  ))}
+                </div>
+                {!creating && <p className="mt-2 text-caption text-tertiary">Changes apply to running batches too.</p>}
+              </fieldset>
               {!creating && (
                 <Field label="Pass mark" hint="The average quiz and assignment score a trainee needs. New programs start at 70%.">
                   {(f) => (
@@ -175,15 +210,15 @@ export function ProgramDetailsForm({
         {creating && (
           <Card title="Start from" titleId="start-from" className="self-start">
             <div role="radiogroup" aria-labelledby="start-from" className="flex flex-col gap-3">
-              <RadioCard name="start" checked={startFrom === "blank"} onChange={() => setStartFrom("blank")} title="Blank program" body="Empty days you fill in" />
-              <RadioCard name="start" checked={startFrom === "copy"} onChange={() => setStartFrom("copy")} title="Copy a program" body={sources.length ? "Days and activities of a published program" : "No published programs to copy yet"} />
+              <RadioCard name="start" checked={startFrom === "blank"} onChange={() => setStartFrom("blank")} title="Blank program" body={`Starts with one empty ${unitName.toLowerCase()}`} />
+              <RadioCard name="start" checked={startFrom === "copy"} onChange={() => setStartFrom("copy")} title="Copy a program" body={sources.length ? "Everything in a published program" : "No published programs to copy yet"} />
               {copying && sources.length > 0 && (
                 <Field label="Program to copy">
                   {(f) => (
                     <Select {...f} value={copyId} onChange={(e) => setCopyId(e.target.value)}>
                       {sources.map((p) => (
                         <option key={p.id} value={p.id}>
-                          {`${p.name} · ${p.days} day${p.days === 1 ? "" : "s"}`}
+                          {`${p.name} · ${p.days} part${p.days === 1 ? "" : "s"}`}
                         </option>
                       ))}
                     </Select>

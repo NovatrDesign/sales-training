@@ -12,11 +12,12 @@ import { canJoin, listNames } from "@/lib/audience";
 import { cn } from "@/lib/cn";
 import { formatDay, istInstant, nthWorkingDay } from "@/lib/time";
 import { addToBatch, createBatch } from "@/server/actions/batches";
+import { unitCount } from "@/lib/units";
 
 export type Person = { id: string; name: string; email: string; jobTitle: string | null; departmentId: string | null; department: string | null };
 /** Who a batch can take: its program's audience (null = all employees) and the batch's department. */
 export type Audience = { ids: string[] | null; batchDept: string | null; label: string };
-export type ProgramOption = { id: string; name: string; days: number; items: number; departmentIds: string[] | null };
+export type ProgramOption = { id: string; name: string; unit: string; openRule: "daily" | "after_previous" | "all_open"; days: number; items: number; departmentIds: string[] | null };
 type Option = { id: string; name: string };
 export type BatchOption = Option & { audience: Audience };
 
@@ -301,7 +302,7 @@ export function CreateBatchForm({
                     <Select {...f} value={programId} onChange={(e) => setProgramId(e.target.value)} className="pl-10" required>
                       {programs.map((p) => (
                         <option key={p.id} value={p.id}>
-                          {`${p.name} · ${p.days} day${p.days === 1 ? "" : "s"} · ${p.items} item${p.items === 1 ? "" : "s"}`}
+                          {`${p.name} · ${unitCount(p.days, p.unit)} · ${p.items} item${p.items === 1 ? "" : "s"}`}
                         </option>
                       ))}
                     </Select>
@@ -312,12 +313,21 @@ export function CreateBatchForm({
                 <Field label="Start date" hint={begins && begins !== startDate ? `Weekends are skipped, so it starts ${day(begins)}.` : undefined}>
                   {(f) => <Input {...f} type="date" prefixIcon={<CalendarDays />} min={today} value={startDate} onChange={(e) => setStartDate(e.target.value)} required />}
                 </Field>
-                <Field label="Content unlocks">
+                <Field
+                  label="Content opens"
+                  hint={
+                    program?.openRule === "all_open"
+                      ? "This program opens everything on the start date."
+                      : program?.openRule === "after_previous"
+                        ? `Each ${program.unit.toLowerCase()} opens once the previous one is finished. Due dates follow this daily time.`
+                        : undefined
+                  }
+                >
                   {(f) => (
-                    <Select {...f} value={unlock} onChange={(e) => setUnlock(e.target.value)}>
+                    <Select {...f} value={unlock} onChange={(e) => setUnlock(e.target.value)} disabled={program?.openRule === "all_open"}>
                       {HOURS.map((h) => (
                         <option key={h} value={`day_by_day:${h}`}>
-                          Day by day at {hourLabel(h)}
+                          One {(program?.unit ?? "day").toLowerCase()} a day at {hourLabel(h)}
                         </option>
                       ))}
                       <option value="all_at_once:9">All at once on the start date</option>

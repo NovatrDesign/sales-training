@@ -1,3 +1,4 @@
+import { unitLabel } from "@/lib/units";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -220,7 +221,7 @@ export default async function BatchDetail({ params }: { params: Promise<{ id: st
           <Card title="Schedule" titleId="schedule">
             <ul className="flex flex-col gap-3.5">
               {dayRows.map((d, i) => {
-                const state: { label: string; tone: Tone } = program.freeAccess
+                const state: { label: string; tone: Tone } = program.freeAccess || program.openRule === "all_open"
                   ? { label: "Open", tone: "brand" }
                   : i < currentIdx
                     ? { label: "Done", tone: "success" }
@@ -233,7 +234,7 @@ export default async function BatchDetail({ params }: { params: Promise<{ id: st
                       <CalendarDays className="size-4" aria-hidden />
                     </span>
                     <span className="min-w-0 flex-1 truncate text-body font-semibold text-primary">
-                      Day {String(d.order).padStart(2, "0")} · {d.title}
+                      {unitLabel(program.unitName, d.order)} · {d.title}
                     </span>
                     <Badge tone={state.tone}>{state.label}</Badge>
                   </li>
@@ -246,7 +247,7 @@ export default async function BatchDetail({ params }: { params: Promise<{ id: st
               {[
                 ["Program", program.name],
                 ["Trainer", trainers.sort((x, y) => Number(y.primary) - Number(x.primary)).map((t) => `${t.first} ${t.last.slice(0, 1)}.`).join(", ")],
-                ["Content unlocks", program.freeAccess || batch.unlockRule === "all_at_once" ? "All at once" : `Day by day, ${formatTime(istInstant(batch.startDate, batch.unlockHour))}`],
+                ["Content opens", program.freeAccess || program.openRule === "all_open" ? "All at once" : program.openRule === "after_previous" ? "When the previous one is finished" : batch.unlockRule === "all_at_once" ? "All at once" : `One a day, ${formatTime(istInstant(batch.startDate, batch.unlockHour))}`],
                 ["Pass mark", `${passMark}%`],
               ].map(([k, v]) => (
                 <div key={k} className="flex justify-between gap-4">

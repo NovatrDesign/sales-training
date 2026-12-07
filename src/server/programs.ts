@@ -1,6 +1,7 @@
 import "server-only";
 import { and, asc, count, countDistinct, desc, eq, inArray, or } from "drizzle-orm";
 import { db, schema as s } from "@/db";
+import { unitCount, unitLabel } from "@/lib/units";
 
 export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 export type Program = typeof s.programs.$inferSelect;
@@ -153,11 +154,12 @@ export type Issue = { level: "error" | "warning"; text: string };
 /** Pre-publish checks (Figma 1268:3784). Errors block publishing; warnings don't. */
 export function checkCurriculum(c: Curriculum): { ok: string[]; issues: Issue[] } {
   const items = c.days.flatMap((d) => d.items.map((a) => ({ ...a, dayOrder: d.order })));
-  const dd = (n: number) => `Day ${String(n).padStart(2, "0")}`;
+  const unit = c.program.unitName;
+  const dd = (n: number) => unitLabel(unit, n);
   const ok: string[] = [];
   const issues: Issue[] = [];
-  if (!c.days.length) issues.push({ level: "error", text: "Add at least one day" });
-  else ok.push(`${c.days.length} day${c.days.length === 1 ? "" : "s"}, ${items.length} activit${items.length === 1 ? "y" : "ies"}`);
+  if (!c.days.length) issues.push({ level: "error", text: `Add at least one ${unit.toLowerCase()}` });
+  else ok.push(`${unitCount(c.days.length, unit)}, ${items.length} activit${items.length === 1 ? "y" : "ies"}`);
   const empty = c.days.filter((d) => !d.items.length);
   if (empty.length) issues.push({ level: "error", text: `${empty.map((d) => dd(d.order)).join(", ")} ${empty.length === 1 ? "has" : "have"} no activities` });
   const noVideo = items.filter((a) => a.type === "lecture" && !a.youtubeId && !a.jwMediaId);

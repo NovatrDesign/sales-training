@@ -19,7 +19,7 @@ export function ContinueLearning({ state }: { state: ProgramState }) {
       <Card tone="dark" className="relative overflow-hidden" as="section">
         <p className="text-body text-white/70">Continue learning</p>
         <h2 className="mt-2 text-title-lg font-bold">You&apos;re all caught up</h2>
-        <p className="mt-2 text-body text-white/70">Nothing is open right now. New items appear when the next day unlocks.</p>
+        <p className="mt-2 text-body text-white/70">Nothing is open right now. New items appear when the next part opens.</p>
         <LinkButton href="/learn/studio" variant="inverse" className="mt-6">
           Open Training Studio
         </LinkButton>
@@ -32,7 +32,7 @@ export function ContinueLearning({ state }: { state: ProgramState }) {
   const Icon = CATEGORY[next.category].icon;
   return (
     <section data-tour="continue" aria-labelledby="continue-title" className="relative overflow-hidden rounded-xl bg-brand-950 p-6 text-white">
-      <p className="text-body text-white/70">Continue learning · {dayLabel(next.dayOrder)}</p>
+      <p className="text-body text-white/70">Continue learning · {dayLabel(next.dayOrder, next.unit)}</p>
       <h2 id="continue-title" className="mt-3 text-title-lg font-bold">
         {a.title}
       </h2>
@@ -60,7 +60,7 @@ export function ContinueLearning({ state }: { state: ProgramState }) {
   );
 }
 
-/** Training timeline: days with done, current and upcoming states. */
+/** Training timeline: units (days, modules…) with done, current and upcoming states. */
 export function TrainingTimeline({ state }: { state: ProgramState }) {
   const current = state.currentDay?.day.order;
   return (
@@ -81,11 +81,11 @@ export function TrainingTimeline({ state }: { state: ProgramState }) {
               >
                 <span className={cn("inline-flex items-center gap-1.5 text-caption font-medium", done ? "text-success" : isCurrent ? "text-brand-600" : "text-muted")}>
                   {done ? <Check className="size-3.5" strokeWidth={3} aria-hidden /> : <span className={cn("size-2.5 rounded-full border-2", isCurrent ? "border-brand-600" : "border-divider")} aria-hidden />}
-                  {dayLabel(d.day.order)}
+                  {dayLabel(d.day.order, state.program.unitName)}
                   <span className="sr-only">{done ? "completed" : isCurrent ? "current" : "upcoming"}</span>
                 </span>
                 <span className="line-clamp-2 text-body-strong font-semibold text-primary">{d.day.title}</span>
-                <ProgressBar value={d.percent} tone={done ? "success" : "brand"} height={6} label={`${dayLabel(d.day.order)} progress`} className="mt-auto" />
+                <ProgressBar value={d.percent} tone={done ? "success" : "brand"} height={6} label={`${dayLabel(d.day.order, state.program.unitName)} progress`} className="mt-auto" />
               </Link>
             </li>
           );

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BookOpen, ChevronRight, Eye } from "lucide-react";
 import { ArchiveButton, ProgramTrainers, ReviewButton } from "@/components/admin/program-admin";
+import { OPEN_RULES, unitCount, unitLabel } from "@/lib/units";
 import { DeleteProgramButton } from "@/components/staff/delete-program";
 import { ListFilters } from "@/components/staff/list-filters";
 import { ProgramPreview } from "@/components/staff/program-preview";
@@ -19,7 +20,6 @@ import { requireUser } from "@/server/session";
 export const metadata: Metadata = { title: "Programs" };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const dd = (n: number) => `Day ${String(n).padStart(2, "0")}`;
 type Search = { tab?: string; q?: string; dept?: string; item?: string };
 
 export default async function ProgramsPage({ params, searchParams }: { params: Promise<{ id?: string[] }>; searchParams: Promise<Search> }) {
@@ -118,6 +118,8 @@ async function ProgramView({ id }: { id: string }) {
   const st = PROGRAM_STATUS[p.status];
   const versionLine = d.waiting ? `v${d.waiting.versionNo} waiting for approval` : d.shown ? `${d.shown.status === "draft" ? "Draft" : "Version"} ${d.shown.versionNo}` : "No content yet";
   const owner = d.trainers.find((t) => t.owner);
+  const unit = p.unitName;
+  const dd = (n: number) => unitLabel(unit, n);
 
   return (
     <>
@@ -159,9 +161,9 @@ async function ProgramView({ id }: { id: string }) {
       )}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="flex min-w-0 flex-col gap-6">
-          <Card title="Content" action={<span className="text-caption text-tertiary">{`${d.days.length} day${d.days.length === 1 ? "" : "s"} · ${d.activityCount} activit${d.activityCount === 1 ? "y" : "ies"}`}</span>}>
+          <Card title="Content" action={<span className="text-caption text-tertiary">{`${unitCount(d.days.length, unit)} · ${d.activityCount} activit${d.activityCount === 1 ? "y" : "ies"}`}</span>}>
             {d.days.length ? (
-              <Table head={["Day", "Topics", "Activities", "Status"]} className="-mb-6">
+              <Table head={[unit, "Topics", "Activities", "Status"]} className="-mb-6">
                 {d.days.map((day) => (
                   <tr key={day.id}>
                     <Td className="whitespace-nowrap font-semibold text-primary">{dd(day.order)}</Td>
@@ -177,7 +179,7 @@ async function ProgramView({ id }: { id: string }) {
                 ))}
               </Table>
             ) : (
-              <p className="text-body text-tertiary">No days yet. The owner adds them from their Programs page.</p>
+              <p className="text-body text-tertiary">Nothing added yet. The owner builds it from their Programs page.</p>
             )}
           </Card>
           <Card title="Versions">
@@ -229,7 +231,9 @@ async function ProgramView({ id }: { id: string }) {
               <dt className="text-tertiary">Pass mark</dt>
               <dd className="text-right font-semibold text-primary">{p.passMark}%</dd>
               <dt className="text-tertiary">Length</dt>
-              <dd className="text-right text-secondary">{p.freeAccess ? "Self paced" : `${p.lengthDays} days`}</dd>
+              <dd className="text-right text-secondary">{p.freeAccess ? "Self paced" : unitCount(d.days.length, unit)}</dd>
+              <dt className="text-tertiary">Opens</dt>
+              <dd className="text-right text-secondary">{OPEN_RULES.find((r) => r.value === p.openRule)?.label}</dd>
               <dt className="text-tertiary">Batches</dt>
               <dd className="text-right text-secondary">{d.batches}</dd>
               <dt className="text-tertiary">Learners</dt>

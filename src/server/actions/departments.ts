@@ -76,7 +76,7 @@ export async function createDepartment(input: z.input<typeof createInput>): Prom
       const name = `${p.name} · ${d.name}`;
       const [np] = await tx
         .insert(s.programs)
-        .values({ name, description: p.description, audienceDepartmentIds: [row!.id], ownerId: p.ownerId, passMark: p.passMark, lengthDays: p.lengthDays, freeAccess: p.freeAccess, status: "draft" })
+        .values({ name, description: p.description, audienceDepartmentIds: [row!.id], ownerId: p.ownerId, passMark: p.passMark, lengthDays: p.lengthDays, freeAccess: p.freeAccess, unitName: p.unitName, openRule: p.openRule, status: "draft" })
         .returning({ id: s.programs.id });
       const trainers = await tx.query.programTrainers.findMany({ where: eq(s.programTrainers.programId, p.id) });
       if (trainers.length) await tx.insert(s.programTrainers).values(trainers.map((t) => ({ programId: np!.id, userId: t.userId })));

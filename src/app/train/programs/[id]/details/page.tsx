@@ -18,7 +18,7 @@ export default async function ProgramDetails({ params }: { params: Promise<{ id:
     <ProgramDetailsForm
       mode={{ kind: "edit", programId: id }}
       departments={departments}
-      initial={{ name: program.name, description: program.description ?? "", passMark: program.passMark, departmentIds: program.audienceDepartmentIds }}
+      initial={{ name: program.name, description: program.description ?? "", passMark: program.passMark, departmentIds: program.audienceDepartmentIds, unitName: program.unitName, openRule: program.openRule }}
     />
   );
 }

@@ -1,7 +1,10 @@
 import type { ItemState } from "@/server/learning";
 import { formatDay, formatDuration, formatTime, istYmd } from "@/lib/time";
 
-export const dayLabel = (n: number) => `Day ${String(n).padStart(2, "0")}`;
+import { unitLabel } from "@/lib/units";
+
+/** "Day 03", "Module 03": a unit of the trainee's program. */
+export const dayLabel = (n: number, unit: string) => unitLabel(unit, n);
 
 export function kindLabel(i: Pick<ItemState, "activity">) {
   const a = i.activity;
@@ -36,6 +39,6 @@ export function itemMeta(i: ItemState, now = new Date()) {
   } else if (i.activity.durationSeconds) {
     parts.push(formatDuration(i.activity.durationSeconds));
   }
-  parts.push(dayLabel(i.dayOrder));
+  parts.push(dayLabel(i.dayOrder, i.unit));
   return parts.join(" · ");
 }

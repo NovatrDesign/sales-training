@@ -8,6 +8,7 @@ import { BeforeStart } from "@/components/learn/dashboard/before-start";
 import { FirstRun } from "@/components/learn/dashboard/onboarding";
 import { dayLabel } from "@/components/learn/item-meta";
 import { formatDateTime, formatDay, formatTime, istYmd } from "@/lib/time";
+import { effectiveOpenRule, openingPoint } from "@/lib/units";
 import { getTraineeEnrolments, loadProgramState } from "@/server/learning";
 import { loadPlans } from "@/server/retraining";
 import { requireUser } from "@/server/session";
@@ -40,7 +41,7 @@ export default async function TraineeDashboard() {
       showTour={!!user.welcomeSeenAt && !user.tourDoneAt && state.started}
       firstName={user.firstName}
       programName={state.program.name}
-      days={state.days.length}
+      pace={openingPoint(state.program.unitName, state.days.length, effectiveOpenRule(state.program, state.batch.unlockRule), formatTime(state.startsAt))}
     />
   );
 
@@ -53,6 +54,7 @@ export default async function TraineeDashboard() {
           startLabel={formatDateTime(state.startsAt).replace(", ", " at ")}
           programName={state.program.name}
           batchName={state.batch.name}
+          unit={state.program.unitName}
           days={state.days.map((d) => ({ order: d.day.order, title: d.day.title, items: d.total, unlockLabel: formatDay(d.unlockAt) }))}
         />
         {!user.welcomeSeenAt && firstRun}
@@ -78,7 +80,7 @@ export default async function TraineeDashboard() {
   const planAuthors = plans.length ? await db.query.users.findMany({ where: inArray(s.users.id, plans.map((p) => p.plan.createdBy)) }) : [];
   const trainers = Object.fromEntries(planAuthors.map((u) => [u.id, `${u.firstName} ${u.lastName}`.trim()]));
   const cur = state.currentDay;
-  const subtitle = [state.program.name, cur?.day.weekNumber ? `Week ${cur.day.weekNumber}` : null, cur ? dayLabel(cur.day.order) : null, formatDay(now)].filter(Boolean).join(" · ");
+  const subtitle = [state.program.name, cur?.day.weekNumber ? `Week ${cur.day.weekNumber}` : null, cur ? dayLabel(cur.day.order, state.program.unitName) : null, formatDay(now)].filter(Boolean).join(" · ");
 
   return (
     <>

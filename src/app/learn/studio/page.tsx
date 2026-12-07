@@ -3,6 +3,7 @@ import { Sparkles, BookOpen } from "lucide-react";
 import { CategoryTag } from "@/components/ui/badge";
 import { EmptyState, PageHeader } from "@/components/ui/card";
 import { LinkButton } from "@/components/ui/button";
+import { unitCount, unitLabel, unitPlural } from "@/lib/units";
 import { DayCard } from "@/components/learn/studio/day-card";
 import { kindLabel } from "@/components/learn/item-meta";
 import { CATEGORY_ORDER } from "@/lib/categories";
@@ -27,14 +28,14 @@ export default async function StudioOverview() {
     );
   }
   const cur = state.currentDay;
-  const dd = (n: number) => String(n).padStart(2, "0");
+  const unit = state.program.unitName;
   const avgAssessment = average(state.items.filter((i) => i.activity.type === "assessment" && i.bestScore != null).map((i) => i.bestScore!));
   return (
     <>
       <PageHeader
         title="Training Studio"
-        subtitle={`${state.program.name} · ${state.days.length} days · ${state.stats.total} items. All your training content in one place.`}
-        actions={cur && state.started && <LinkButton href={`/learn/studio/day/${cur.day.order}`}>Resume Day {dd(cur.day.order)}</LinkButton>}
+        subtitle={`${state.program.name} · ${unitCount(state.days.length, unit)} · ${state.stats.total} items. All your training content in one place.`}
+        actions={cur && state.started && <LinkButton href={`/learn/studio/day/${cur.day.order}`}>Resume {unitLabel(unit, cur.day.order)}</LinkButton>}
       />
       <section className="flex flex-wrap items-center justify-between gap-6 rounded-xl bg-brand-950 p-6 text-white" aria-label="Your program">
         <div className="min-w-0">
@@ -42,13 +43,13 @@ export default async function StudioOverview() {
           <h2 className="mt-1.5 text-[22px] font-bold leading-[1.2]">{state.program.name}</h2>
           <p className="mt-2 text-body text-white/80">
             {state.program.description}
-            {cur && ` Day ${dd(cur.day.order)} of ${state.days.length} · ${cur.day.title}`}
+            {cur && ` ${unitLabel(unit, cur.day.order)} of ${state.days.length} · ${cur.day.title}`}
           </p>
         </div>
         <dl className="flex flex-wrap gap-3">
           {[
             [`${state.stats.done} / ${state.stats.total}`, "items done"],
-            [`${state.stats.daysComplete} of ${state.days.length}`, "days complete"],
+            [`${state.stats.daysComplete} of ${state.days.length}`, `${unitPlural(unit).toLowerCase()} complete`],
             [avgAssessment != null ? `${avgAssessment}%` : "–", "avg assessment"],
           ].map(([v, k]) => (
             <div key={k} className="min-w-[100px] rounded-lg bg-white/10 px-4 py-3">
@@ -62,10 +63,10 @@ export default async function StudioOverview() {
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <h2 id="plan-title" className="text-title-md font-semibold text-primary">
-              {state.days.length}-day plan
+              {state.days.length}-{unit.toLowerCase()} plan
             </h2>
             <span className="hidden items-center gap-1.5 text-caption text-tertiary md:inline-flex">
-              <Sparkles className="size-3.5" aria-hidden /> Hover a day to see its schedule
+              <Sparkles className="size-3.5" aria-hidden /> Hover a {unit.toLowerCase()} to see its schedule
             </span>
           </div>
           <ul className="flex flex-wrap gap-2" aria-label="Category legend">
@@ -82,6 +83,7 @@ export default async function StudioOverview() {
               <DayCard
                 d={{
                   order: d.day.order,
+                  unit: state.program.unitName,
                   title: d.day.title,
                   status: d.status,
                   lockReason: d.lockReason,

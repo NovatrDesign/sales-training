@@ -1,3 +1,4 @@
+import { OPEN_RULES, unitCount, unitLabel, unitPlural } from "@/lib/units";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -18,7 +19,6 @@ import { requireUser } from "@/server/session";
 
 export const metadata: Metadata = { title: "Curriculum" };
 
-const dd = (n: number) => `Day ${String(n).padStart(2, "0")}`;
 const isUuid = (v: string) => /^[0-9a-f-]{36}$/i.test(v);
 
 export default async function CurriculumPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ day?: string }> }) {
@@ -27,6 +27,8 @@ export default async function CurriculumPage({ params, searchParams }: { params:
   if (!isUuid(id) || !(await trainerProgramIds(user.id)).includes(id)) notFound();
   const c = await loadCurriculum(id);
   if (!c) notFound();
+  const unit = c.program.unitName;
+  const dd = (n: number) => unitLabel(unit, n);
   const dayParam = Number((await searchParams).day);
   const shown = c.days.filter((d) => !dayParam || d.order === dayParam);
   const items = c.days.flatMap((d) => d.items);
@@ -40,10 +42,11 @@ export default async function CurriculumPage({ params, searchParams }: { params:
   const flat = c.days.flatMap((d) => d.items.map((a) => a.id));
 
   const subtitle = [
-    `${c.days.length} day${c.days.length === 1 ? "" : "s"}`,
+    unitCount(c.days.length, unit),
+    OPEN_RULES.find((r) => r.value === c.program.openRule)?.label,
     `${items.length} item${items.length === 1 ? "" : "s"}`,
     waiting ? `Version ${c.version.versionNo}, waiting for approval` : isDraft ? `Draft of version ${c.version.versionNo}, not published yet` : `Version ${c.version.versionNo}${c.version.publishedAt ? `, published ${formatDay(c.version.publishedAt)}` : ""}`,
-  ].join(" · ");
+  ].filter(Boolean).join(" · ");
 
   return (
     <>
@@ -104,7 +107,7 @@ export default async function CurriculumPage({ params, searchParams }: { params:
       )}
       {neverPublished && !items.length && c.days.length > 0 && (
         <p className="rounded-lg border border-subtle bg-surface px-4 py-3 text-body text-secondary">
-          Name each day with the pencil, then use <span className="font-semibold text-primary">Add item</span> to fill it. Nobody sees the program until an admin approves it.
+          Name each {unit.toLowerCase()} with the pencil, then use <span className="font-semibold text-primary">Add item</span> to fill it. Nobody sees the program until an admin approves it.
         </p>
       )}
       {issues.length > 0 && (items.length > 0 || !c.days.length) && (
@@ -116,8 +119,8 @@ export default async function CurriculumPage({ params, searchParams }: { params:
         </p>
       )}
 
-      <nav aria-label="Days" className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-full bg-mutedbg p-1">
-        {[{ key: 0, label: "All days" }, ...c.days.map((d) => ({ key: d.order, label: dd(d.order) }))].map((t) => {
+      <nav aria-label={unitPlural(unit)} className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-full bg-mutedbg p-1">
+        {[{ key: 0, label: `All ${unitPlural(unit).toLowerCase()}` }, ...c.days.map((d) => ({ key: d.order, label: dd(d.order) }))].map((t) => {
           const on = (dayParam || 0) === t.key;
           return (
             <Link
@@ -198,7 +201,7 @@ export default async function CurriculumPage({ params, searchParams }: { params:
                 ) : (
                   <tr className="border-b border-subtle">
                     <td colSpan={7} className="px-4 py-4 text-body text-tertiary">
-                      No activities on this day yet.
+                      No activities in this {unit.toLowerCase()} yet.
                     </td>
                   </tr>
                 )}
@@ -208,7 +211,7 @@ export default async function CurriculumPage({ params, searchParams }: { params:
         </div>
         {!dayParam && !locked && (
           <div className="px-4 py-4">
-            <AddDay programId={id} next={c.days.length + 1} />
+            <AddDay programId={id} next={c.days.length + 1} unit={unit} />
           </div>
         )}
       </Card>

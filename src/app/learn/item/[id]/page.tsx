@@ -79,7 +79,7 @@ export default async function ItemPage({ params }: Params) {
         <div className="flex flex-wrap items-center gap-2.5">
           <CategoryTag category={item.category}>{item.label}</CategoryTag>
           {videoFirst ? (
-            <span className="text-caption text-muted">{[dayLabel(item.dayOrder), a.durationSeconds && formatDuration(a.durationSeconds)].filter(Boolean).join(" · ")}</span>
+            <span className="text-caption text-muted">{[dayLabel(item.dayOrder, item.unit), a.durationSeconds && formatDuration(a.durationSeconds)].filter(Boolean).join(" · ")}</span>
           ) : (
             <ItemStatusBadge status={item.status} />
           )}
@@ -109,7 +109,7 @@ export default async function ItemPage({ params }: Params) {
         </Link>
         <ChevronRight className="size-3.5" aria-hidden />
         <Link href={`/learn/studio/day/${item.dayOrder}`} className="hover:text-brand-600 hover:underline">
-          {dayLabel(item.dayOrder)}
+          {dayLabel(item.dayOrder, item.unit)}
         </Link>
         <ChevronRight className="size-3.5" aria-hidden />
         <span aria-current="page" className="font-semibold text-primary">
@@ -128,7 +128,7 @@ export default async function ItemPage({ params }: Params) {
               <h2 className="mt-4 text-title-md font-semibold text-primary">This item is locked</h2>
               <p className="mt-1 text-body text-secondary">{item.lockReason}</p>
               <LinkButton href={`/learn/studio/day/${item.dayOrder}`} variant="secondary" className="mt-5">
-                Back to {dayLabel(item.dayOrder)}
+                Back to {dayLabel(item.dayOrder, item.unit)}
               </LinkButton>
             </section>
           ) : (
@@ -147,7 +147,7 @@ export default async function ItemPage({ params }: Params) {
           <section className="rounded-xl border border-subtle bg-surface p-5 lg:p-6" aria-labelledby="next-title">
             <h2 id="next-title" className="flex items-center gap-2.5 text-title-sm font-bold text-primary">
               <span className="h-[18px] w-[3px] rounded-full bg-brand-600" aria-hidden />
-              Up next in {dayLabel(item.dayOrder)}
+              Up next in {dayLabel(item.dayOrder, item.unit)}
             </h2>
             {after.length ? (
               <ol className="mt-3 flex flex-col">
@@ -183,7 +183,7 @@ export default async function ItemPage({ params }: Params) {
               </ol>
             ) : (
               <p className="mt-3 text-body text-secondary">
-                This is the last item in {dayLabel(item.dayOrder)}.{" "}
+                This is the last item in {dayLabel(item.dayOrder, item.unit)}.{" "}
                 <Link href={`/learn/studio/day/${item.dayOrder}`} className="font-semibold text-brand-600 hover:underline">
                   See the whole day
                 </Link>
@@ -460,7 +460,7 @@ async function QaPanel({ item, state, userId }: { item: ItemState; state: Progra
           </div>
         </dl>
         <div className="flex flex-wrap items-center gap-3">
-          {rateable(a) && <RateItem activityId={a.id} title={a.title} context={`${dayLabel(item.dayOrder)} · ${state.program.name}`} kind="session" canRate={item.attended} given={await myRating(userId, a.id)} />}
+          {rateable(a) && <RateItem activityId={a.id} title={a.title} context={`${dayLabel(item.dayOrder, item.unit)} · ${state.program.name}`} kind="session" canRate={item.attended} given={await myRating(userId, a.id)} />}
           <CheckInButton activityId={a.id} state={checkState} attended={item.attended} />
         </div>
       </section>
@@ -485,7 +485,7 @@ async function LectureStatus({ item, state, userId }: { item: ItemState; state: 
       </p>
       <div className="flex flex-wrap items-center gap-3">
         {rateable(a) && (
-          <RateItem activityId={a.id} title={a.title} context={`${dayLabel(item.dayOrder)} · ${state.program.name}`} kind="lecture" canRate={item.completed} given={await myRating(userId, a.id)} />
+          <RateItem activityId={a.id} title={a.title} context={`${dayLabel(item.dayOrder, item.unit)} · ${state.program.name}`} kind="lecture" canRate={item.completed} given={await myRating(userId, a.id)} />
         )}
       </div>
     </div>

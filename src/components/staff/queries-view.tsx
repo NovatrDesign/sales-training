@@ -10,6 +10,7 @@ import { Tabs } from "@/components/ui/tabs";
 import { db, schema as s } from "@/db";
 import { categoryOf, TYPE_LABEL } from "@/lib/categories";
 import { cn } from "@/lib/cn";
+import { unitLabel } from "@/lib/units";
 import { formatDateTime, formatRelative } from "@/lib/time";
 import { loadProgramState } from "@/server/learning";
 import { trainerBatchIds } from "@/server/reviews";
@@ -103,7 +104,7 @@ export async function QueriesView({ user, portal, selectedId, filter }: { user: 
     const linkedIds = messages.map((m) => m.linkedActivityId).filter(Boolean) as string[];
     const linked = linkedIds.length ? await db.query.activities.findMany({ where: inArray(s.activities.id, linkedIds) }) : [];
     const state = await loadProgramState(q.enrolmentId, selected.traineeId);
-    const resources = (state?.items ?? []).map((i) => ({ id: i.activity.id, label: `Day ${String(i.dayOrder).padStart(2, "0")} · ${i.label} · ${i.activity.title}` }));
+    const resources = (state?.items ?? []).map((i) => ({ id: i.activity.id, label: `${unitLabel(i.unit, i.dayOrder)} · ${i.label} · ${i.activity.title}` }));
     const staff = await db.query.users.findMany({
       where: and(inArray(s.users.role, ["trainer", "admin"]), ne(s.users.status, "deactivated"), ne(s.users.id, user.id)),
       orderBy: asc(s.users.firstName),

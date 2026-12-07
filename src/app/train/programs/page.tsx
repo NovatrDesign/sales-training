@@ -4,6 +4,7 @@ import { Badge, type Tone } from "@/components/ui/badge";
 import { LinkButton } from "@/components/ui/button";
 import { EmptyState, PageHeader } from "@/components/ui/card";
 import { DeleteProgramButton } from "@/components/staff/delete-program";
+import { unitCount } from "@/lib/units";
 import { trainerPrograms } from "@/server/programs";
 import { requireUser } from "@/server/session";
 import { trainerCan } from "@/server/permissions";
@@ -56,7 +57,7 @@ export default async function ProgramsPage() {
                 </div>
                 <h2 className="mt-4 text-title-md font-semibold text-primary">{c.program.name}</h2>
                 <p className="mt-1.5 text-body text-tertiary">
-                  {[c.departments.join(", "), c.weeks > 1 ? n(c.weeks, "week") : null, n(c.days, "day"), c.items === 1 ? "1 activity" : `${c.items} activities`, c.program.freeAccess ? "Self paced" : null].filter(Boolean).join(" · ")}
+                  {[c.departments.join(", "), c.weeks > 1 ? n(c.weeks, "week") : null, unitCount(c.days, c.program.unitName), c.items === 1 ? "1 activity" : `${c.items} activities`, c.program.freeAccess ? "Self paced" : null].filter(Boolean).join(" · ")}
                 </p>
                 <p className="mt-3 flex gap-5 text-body font-semibold text-strong">
                   <span>{n(c.batches, "batch").replace("batchs", "batches")}</span>

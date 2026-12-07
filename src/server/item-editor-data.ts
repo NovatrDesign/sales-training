@@ -3,9 +3,9 @@ import { asc, eq } from "drizzle-orm";
 import type { EditorValue } from "@/components/staff/item-editor";
 import { db, schema as s } from "@/db";
 import { istInstant } from "@/lib/time";
+import { unitLabel } from "@/lib/units";
 import { loadCurriculum } from "@/server/programs";
 
-const dd = (n: number) => `Day ${String(n).padStart(2, "0")}`;
 const IST_MS = 330 * 60_000;
 const toIstLocal = (iso: string) => new Date(new Date(iso).getTime() + IST_MS).toISOString().slice(0, 16);
 
@@ -13,7 +13,7 @@ const toIstLocal = (iso: string) => new Date(new Date(iso).getTime() + IST_MS).t
 export async function itemEditorData(programId: string, activityId: string | null, dayOrder: number | null) {
   const c = await loadCurriculum(programId);
   if (!c) return null;
-  const days = c.days.map((d) => ({ id: d.id, label: `${dd(d.order)} · ${d.title}`, order: d.order }));
+  const days = c.days.map((d) => ({ id: d.id, label: `${unitLabel(c.program.unitName, d.order)} · ${d.title}`, order: d.order }));
 
   if (!activityId) {
     const day = c.days.find((d) => d.order === dayOrder) ?? c.days.at(-1);

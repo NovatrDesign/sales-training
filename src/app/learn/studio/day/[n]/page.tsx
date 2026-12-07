@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Check, ChevronLeft, ChevronRight, Lock, Play } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { ActivityRow } from "@/components/learn/activity-row";
+import { unitCount, unitLabel, unitPlural } from "@/lib/units";
 import { DayStatusBadge } from "@/components/learn/status";
 import { CATEGORY, CATEGORY_ORDER } from "@/lib/categories";
 import { getTraineeEnrolments, loadProgramState } from "@/server/learning";
@@ -11,10 +12,13 @@ import { requireUser } from "@/server/session";
 import { cn } from "@/lib/cn";
 
 export async function generateMetadata({ params }: { params: Promise<{ n: string }> }): Promise<Metadata> {
-  return { title: `Day ${String((await params).n).padStart(2, "0")}` };
+  const n = Number((await params).n);
+  const user = await requireUser("trainee");
+  const { active } = await getTraineeEnrolments(user.id);
+  const state = active ? await loadProgramState(active.enrolmentId, user.id) : null;
+  return { title: unitLabel(state?.program.unitName ?? "Day", n) };
 }
 
-const dd = (n: number) => String(n).padStart(2, "0");
 
 export default async function DayView({ params }: { params: Promise<{ n: string }> }) {
   const user = await requireUser("trainee");
@@ -24,6 +28,7 @@ export default async function DayView({ params }: { params: Promise<{ n: string 
   const day = state?.days.find((d) => d.day.order === n);
   if (!state || !day) notFound();
 
+  const unit = state.program.unitName;
   const prev = state.days.find((d) => d.day.order === n - 1);
   const next = state.days.find((d) => d.day.order === n + 1);
   const summary = CATEGORY_ORDER.filter((c) => day.counts[c])
@@ -33,10 +38,10 @@ export default async function DayView({ params }: { params: Promise<{ n: string 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(280px,320px)_minmax(0,1fr)]">
       {/* Left rail: every day, current one expanded */}
-      <nav aria-label="Program days" className="self-start rounded-xl border border-subtle bg-surface p-4 max-lg:order-2 lg:sticky lg:top-[90px]">
+      <nav aria-label={`Program ${unitPlural(unit).toLowerCase()}`} className="self-start rounded-xl border border-subtle bg-surface p-4 max-lg:order-2 lg:sticky lg:top-[90px]">
         <p className="px-2 text-title-sm font-bold text-primary">{state.program.name}</p>
         <p className="mb-3 px-2 text-caption text-muted">
-          {state.days.length} days · {state.stats.total} items
+          {unitCount(state.days.length, unit)} · {state.stats.total} items
         </p>
         <ol className="flex flex-col gap-2">
           {state.days.map((d) => {
@@ -57,7 +62,7 @@ export default async function DayView({ params }: { params: Promise<{ n: string 
                     <Play className="size-4 text-brand-600" aria-label="In progress" />
                   )}
                   <span className="min-w-0 flex-1">
-                    <span className="block text-micro font-medium uppercase text-muted">Day {dd(d.day.order)}</span>
+                    <span className="block text-micro font-medium uppercase text-muted">{unitLabel(unit, d.day.order)}</span>
                     <span className="block truncate text-body font-semibold text-strong">{d.day.title}</span>
                   </span>
                   <span className="rounded-full bg-surface px-2 py-0.5 text-micro font-medium text-secondary">{d.total} items</span>
@@ -104,16 +109,16 @@ export default async function DayView({ params }: { params: Promise<{ n: string 
           <div className="flex justify-between">
             {prev ? (
               <Link href={`/learn/studio/day/${prev.day.order}`} className="inline-flex items-center gap-1 rounded-full bg-surface px-3 py-1.5 text-caption font-semibold text-strong shadow-sm hover:bg-inset">
-                <ChevronLeft className="size-3.5" aria-hidden /> Day {dd(prev.day.order)}
+                <ChevronLeft className="size-3.5" aria-hidden /> {unitLabel(unit, prev.day.order)}
               </Link>
             ) : <span />}
             {next && (
               <Link href={`/learn/studio/day/${next.day.order}`} className="inline-flex items-center gap-1 rounded-full bg-surface px-3 py-1.5 text-caption font-semibold text-strong shadow-sm hover:bg-inset">
-                Day {dd(next.day.order)} <ChevronRight className="size-3.5" aria-hidden />
+                {unitLabel(unit, next.day.order)} <ChevronRight className="size-3.5" aria-hidden />
               </Link>
             )}
           </div>
-          <p className="mt-3 text-micro font-bold uppercase tracking-wide text-warning">Day {dd(n)}</p>
+          <p className="mt-3 text-micro font-bold uppercase tracking-wide text-warning">{unitLabel(unit, n)}</p>
           <h1 className="mt-1 text-[26px] font-bold leading-[1.2] text-primary">{day.day.title}</h1>
           <div className="mt-3 flex flex-wrap items-center gap-3 text-body text-secondary">
             <DayStatusBadge status={day.status} />
@@ -127,7 +132,7 @@ export default async function DayView({ params }: { params: Promise<{ n: string 
             )}
           </div>
         </header>
-        <ol className="flex flex-col gap-3" aria-label={`Day ${dd(n)} items`}>
+        <ol className="flex flex-col gap-3" aria-label={`${unitLabel(unit, n)} items`}>
           {day.items.map((i) => (
             <li key={i.activity.id}>
               <ActivityRow item={i} />

@@ -161,7 +161,7 @@ export function kindOf(
 
 const DUE = [
   { v: 0, label: "No due time" },
-  { v: 4, label: "4 hours after the day unlocks" },
+  { v: 4, label: "4 hours after it opens" },
   { v: 9, label: "9 hours after (same evening)" },
   { v: 24, label: "1 day after" },
   { v: 48, label: "2 days after" },
@@ -273,6 +273,7 @@ export function ItemEditor({
   days,
   initial,
   passMark,
+  unit,
   blobEnabled,
   header,
 }: {
@@ -281,6 +282,8 @@ export function ItemEditor({
   days: { id: string; label: string }[];
   initial: EditorValue;
   passMark: number;
+  /** "Day", "Module"… */
+  unit: string;
   blobEnabled: boolean;
   header: (actions: ReactNode) => ReactNode;
 }) {
@@ -374,7 +377,7 @@ export function ItemEditor({
       <Button onClick={save} loading={pending} disabled={uploading}>
         {editing
           ? "Save"
-          : `Add to ${days.find((d) => d.id === v.dayId)?.label.split(" · ")[0] ?? "day"}`}
+          : `Add to ${days.find((d) => d.id === v.dayId)?.label.split(" · ")[0] ?? unit.toLowerCase()}`}
       </Button>
     </>
   );
@@ -1020,7 +1023,7 @@ export function ItemEditor({
 
         <div className="flex min-w-0 flex-col gap-[26px]">
           <Section title="Settings">
-            <Field label="Day">
+            <Field label={unit}>
               {(f) => (
                 <Select
                   {...f}
@@ -1039,7 +1042,7 @@ export function ItemEditor({
               <>
                 <SwitchRow
                   label="Required"
-                  description="Must be finished to unlock the next day."
+                  description={`Must be finished to open the next ${unit.toLowerCase()}.`}
                   checked={v.required}
                   onChange={(on) => set("required", on)}
                 />
@@ -1149,8 +1152,8 @@ export function ItemEditor({
                   onChange={(on) => set("showAnswers", on)}
                 />
                 <SwitchRow
-                  label="Open after the day's videos"
-                  description="Locked until the trainee finishes the day's lectures."
+                  label={`Open after the ${unit.toLowerCase()}'s videos`}
+                  description={`Locked until the trainee finishes the ${unit.toLowerCase()}'s lectures.`}
                   checked={!!v.lockUntilLecturesDone}
                   onChange={(on) => set("lockUntilLecturesDone", on)}
                 />

@@ -1,3 +1,4 @@
+import { unitLabel } from "@/lib/units";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -64,7 +65,7 @@ export default async function TraineeProfile({ params }: { params: Promise<{ id:
   const overdueAssignments = assignments.filter((i) => i.status === "overdue").length;
   const att = state.scores.attendance;
   const today = istYmd(new Date());
-  const dd = (n: number) => `Day ${String(n).padStart(2, "0")}`;
+  const dd = (n: number) => unitLabel(state.program.unitName, n);
   const revisitable: RetrainItem[] = state.items
     .filter((i) => i.activity.type === "lecture" || i.activity.type === "reading")
     .map((i) => ({

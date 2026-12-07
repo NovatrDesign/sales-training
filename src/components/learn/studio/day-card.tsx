@@ -6,11 +6,14 @@ import { Check, Lock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { ProgressBar } from "@/components/ui/progress";
 import { CATEGORY, CATEGORY_ORDER, type Category } from "@/lib/categories";
+import { unitLabel } from "@/lib/units";
 import { DAY_BADGE, type DayStatus, type ItemStatus } from "@/server/learning-badges";
 import { cn } from "@/lib/cn";
 
 export type DayCardData = {
   order: number;
+  /** "Day", "Module"… */
+  unit: string;
   title: string;
   status: DayStatus;
   lockReason: string | null;
@@ -53,7 +56,7 @@ export function DayCard({ d }: { d: DayCardData }) {
   const locked = d.status === "locked" || d.status === "upcoming";
   const badge = DAY_BADGE[d.status];
   const popId = `day-${d.order}-schedule`;
-  const dd = String(d.order).padStart(2, "0");
+  const name = unitLabel(d.unit, d.order);
 
   return (
     <div className="relative h-full" onMouseEnter={show} onMouseLeave={hide} onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
@@ -69,7 +72,7 @@ export function DayCard({ d }: { d: DayCardData }) {
         )}
       >
         <div className="flex items-center justify-between gap-2">
-          <span className={cn("text-caption font-medium", d.current ? "text-brand-600" : "text-muted")}>Day {dd}</span>
+          <span className={cn("text-caption font-medium", d.current ? "text-brand-600" : "text-muted")}>{name}</span>
           <Badge tone={badge.tone}>
             {d.status === "locked" && <Lock className="size-3" aria-hidden />}
             {badge.label}
@@ -89,7 +92,7 @@ export function DayCard({ d }: { d: DayCardData }) {
           })}
         </ul>
         <div className="mt-auto flex items-center gap-2 pt-5">
-          <ProgressBar value={d.percent} tone={d.status === "completed" ? "success" : "brand"} label={`Day ${dd} progress`} />
+          <ProgressBar value={d.percent} tone={d.status === "completed" ? "success" : "brand"} label={`${name} progress`} />
           <span className="w-9 text-right text-caption text-muted">{d.percent}%</span>
         </div>
       </Link>
@@ -103,7 +106,7 @@ export function DayCard({ d }: { d: DayCardData }) {
           className="absolute left-0 top-[calc(100%+8px)] z-30 w-[min(320px,90vw)] rounded-lg border border-subtle bg-surface p-4 shadow-lg animate-rise"
         >
           <div className="flex items-center justify-between">
-            <span className="text-caption font-medium text-brand-600">Day {dd} schedule</span>
+            <span className="text-caption font-medium text-brand-600">{name} schedule</span>
             <Badge tone={badge.tone}>{badge.label}</Badge>
           </div>
           <p className="mt-2 text-title-md font-semibold text-primary">{d.title}</p>
@@ -135,7 +138,7 @@ export function DayCard({ d }: { d: DayCardData }) {
               );
             })}
           </ol>
-          <p className="mt-3 text-caption font-medium text-brand-600">Click the card to open this day</p>
+          <p className="mt-3 text-caption font-medium text-brand-600">Click the card to open it</p>
         </div>
       )}
     </div>

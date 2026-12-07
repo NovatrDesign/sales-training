@@ -146,7 +146,7 @@ function detail(e: Ev, n: Lookup): string {
       return `${n.name(b.userId)} removed from ${target}`;
     case "program.update": {
       const what = Object.keys(a).filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k]));
-      const label: Record<string, string> = { name: "name", passMark: "pass mark", audienceDepartmentIds: "audience" };
+      const label: Record<string, string> = { name: "name", passMark: "pass mark", audienceDepartmentIds: "audience", unitName: "what it's split into", openRule: "how parts open" };
       return `${target}${what.length ? `: ${what.map((k) => label[k] ?? k).join(", ")} changed` : ""}`;
     }
     case "program.delete":

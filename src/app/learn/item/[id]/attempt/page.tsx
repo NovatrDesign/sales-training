@@ -38,6 +38,7 @@ export default async function AttemptPage({ params }: { params: Promise<{ id: st
     <QuizRunner
       meta={{
         dayOrder: item.dayOrder,
+        unit: item.unit,
         label: item.label,
         category: item.category,
         subtitle: [a.coverage, a.outcome && `Outcome: ${a.outcome}`].filter(Boolean).join(" · "),

@@ -9,6 +9,7 @@ import { audit } from "@/server/audit";
 import { parseProgramSheet, SHEET_LIMITS } from "@/lib/program-sheet";
 import { assertNotArchived, copyVersion, renumber, trainerProgramIds } from "@/server/programs";
 import { actionUser } from "@/server/session";
+import { cleanUnitName, untitledUnit } from "@/lib/units";
 
 type Result = { ok: true; href: string } | { ok: false; error: string };
 
@@ -18,6 +19,9 @@ const details = z.object({
   passMark: z.coerce.number().int().min(40, "Pass mark must be between 40% and 100%.").max(100, "Pass mark must be between 40% and 100%."),
   /** null = all employees */
   departmentIds: z.array(z.string().uuid()).max(20).nullable(),
+  /** "Day", "Module"… (singular) */
+  unitName: z.string().trim().min(2, "Type what the program is split into, e.g. Sprint.").max(20, "Keep that name under 20 characters.").transform(cleanUnitName).default("Day"),
+  openRule: z.enum(["daily", "after_previous", "all_open"]).default("daily"),
 });
 
 /** New programs aren't asked for a pass mark or length: they start at 70% with one empty day. */
@@ -64,14 +68,14 @@ export async function createProgram(input: CreateProgramInput): Promise<Result> 
     const programId = await db.transaction(async (tx) => {
       const [program] = await tx
         .insert(s.programs)
-        .values({ name: d.name, description: d.description || null, passMark: NEW_PASS_MARK, audienceDepartmentIds: departmentIds, ownerId: user.id, lengthDays: source?.days ?? 1, status: "draft" })
+        .values({ name: d.name, description: d.description || null, passMark: NEW_PASS_MARK, audienceDepartmentIds: departmentIds, ownerId: user.id, lengthDays: source?.days ?? 1, unitName: d.unitName, openRule: d.openRule, status: "draft" })
         .returning({ id: s.programs.id });
       const id = program!.id;
       await tx.insert(s.programTrainers).values({ programId: id, userId: user.id });
       const [version] = await tx.insert(s.programVersions).values({ programId: id, versionNo: 1, status: "draft" }).returning({ id: s.programVersions.id });
       if (source) await copyVersion(tx, source.versionId, version!.id);
       else
-        await tx.insert(s.days).values({ versionId: version!.id, order: 1, title: "Untitled day", weekNumber: null });
+        await tx.insert(s.days).values({ versionId: version!.id, order: 1, title: untitledUnit(d.unitName), weekNumber: null });
       return id;
     });
     await audit({ actorId: user.id, action: "program.create", targetType: "program", targetId: programId, after: { name: d.name, start: d.start, days: source?.days ?? 1 } });
@@ -94,15 +98,15 @@ export async function updateProgramDetails(programId: string, input: ProgramDeta
     const before = await db.query.programs.findFirst({ where: eq(s.programs.id, programId) });
     await db
       .update(s.programs)
-      .set({ name: d.name, description: d.description || null, passMark: d.passMark, audienceDepartmentIds: departmentIds, updatedAt: new Date() })
+      .set({ name: d.name, description: d.description || null, passMark: d.passMark, audienceDepartmentIds: departmentIds, unitName: d.unitName, openRule: d.openRule, updatedAt: new Date() })
       .where(eq(s.programs.id, programId));
     await audit({
       actorId: user.id,
       action: "program.update",
       targetType: "program",
       targetId: programId,
-      before: before && { name: before.name, passMark: before.passMark, audienceDepartmentIds: before.audienceDepartmentIds },
-      after: { name: d.name, passMark: d.passMark, audienceDepartmentIds: departmentIds },
+      before: before && { name: before.name, passMark: before.passMark, audienceDepartmentIds: before.audienceDepartmentIds, unitName: before.unitName, openRule: before.openRule },
+      after: { name: d.name, passMark: d.passMark, audienceDepartmentIds: departmentIds, unitName: d.unitName, openRule: d.openRule },
     });
     revalidatePath("/train/programs");
     revalidatePath(`/train/programs/${programId}`);

@@ -157,6 +157,10 @@ export const programs = pgTable("programs", {
   passMark: integer("pass_mark").notNull().default(70),
   lengthDays: integer("length_days").notNull(),
   freeAccess: boolean("free_access").notNull().default(false),
+  /** what the program is split into: "Day", "Module", "Chapter"… (singular, shown as "Module 03") */
+  unitName: text("unit_name").notNull().default("Day"),
+  /** how units open: one per working day, once the previous one is finished, or all at once */
+  openRule: text("open_rule").$type<"daily" | "after_previous" | "all_open">().notNull().default("daily"),
   status: programStatusEnum("status").notNull().default("draft"),
   ...timestamps,
 });

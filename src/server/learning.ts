@@ -6,6 +6,7 @@ import { db, schema as s } from "@/db";
 import { dayUnlockAt, formatDateTime, istYmd, planStart } from "@/lib/time";
 import { categoryOf, TYPE_LABEL, type Category } from "@/lib/categories";
 import { average, overallScore } from "@/lib/scoring";
+import { unitLabel } from "@/lib/units";
 
 /* ───────────────────────── Types ───────────────────────── */
 
@@ -18,6 +19,8 @@ export type ItemState = {
   category: Category;
   /** "Lecture 5" */
   label: string;
+  /** what the program calls its units: "Day", "Module"… */
+  unit: string;
   status: ItemStatus;
   completed: boolean;
   percent: number;
@@ -119,7 +122,9 @@ export async function computeProgramState(enrolmentId: string, userId: string, n
     }
   };
 
-  const free = program.freeAccess;
+  // "All open" programs work like self-paced ones: nothing waits on time or on earlier items.
+  const free = program.freeAccess || program.openRule === "all_open";
+  const unit = program.unitName;
   const today = istYmd(now);
   const days: DayState[] = [];
   let blocker: { label: string } | null = null; // first unfinished required item so far
@@ -127,11 +132,13 @@ export async function computeProgramState(enrolmentId: string, userId: string, n
   // late joiners keep the batch's access but get their own due dates (src/lib/time.ts planStart)
   const ownStart = planStart(batch, enrolment.joinedAt);
   for (const day of dayRows) {
-    const rule = free ? "all_at_once" : batch.unlockRule;
+    // "When the previous one is finished": no waiting on the clock, but due dates keep the working-day plan.
+    const rule = free || program.openRule === "after_previous" ? "all_at_once" : batch.unlockRule;
+    const planRule = program.openRule === "after_previous" ? batch.unlockRule : rule;
     const unlockAt = dayUnlockAt({ startDate: batch.startDate, unlockHour: batch.unlockHour, unlockRule: rule }, day.order);
-    const planAt = ownStart === batch.startDate ? unlockAt : dayUnlockAt({ startDate: ownStart, unlockHour: batch.unlockHour, unlockRule: rule }, day.order);
+    const planAt = dayUnlockAt({ startDate: ownStart, unlockHour: batch.unlockHour, unlockRule: planRule }, day.order);
     const timeLocked = now < unlockAt;
-    const prereqReason = !free && blocker ? `Finish ${blocker.label} to unlock Day ${String(day.order).padStart(2, "0")}` : null;
+    const prereqReason = !free && blocker ? `Finish ${blocker.label} to unlock ${unitLabel(unit, day.order)}` : null;
     const dayActs = acts.filter((a) => a.dayId === day.id);
     const lecturesDone = dayActs.filter((a) => a.type === "lecture").every(isComplete);
 
@@ -171,6 +178,7 @@ export async function computeProgramState(enrolmentId: string, userId: string, n
         dayOrder: day.order,
         category,
         label,
+        unit,
         status,
         completed,
         percent: completed ? 100 : (p?.percent ?? 0),

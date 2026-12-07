@@ -17,7 +17,7 @@ import { cn } from "@/lib/cn";
 
 export type RunnerQuestion = { id: string; kind: "mcq" | "short"; text: string; options: string[] | null; marks: number };
 type Answers = Record<string, number | string>;
-export type RunnerMeta = { dayOrder: number; label: string; category: Category; subtitle: string; others: string[] };
+export type RunnerMeta = { dayOrder: number; unit: string; label: string; category: Category; subtitle: string; others: string[] };
 
 /**
  * QuizRunner (Handoff §4.3, §8): timer in the header (warning colour at 2 minutes, auto-submit at
@@ -85,7 +85,7 @@ export function QuizRunner({ meta, attemptId, title, questions, initial, deadlin
         </Link>
         <ChevronRight className="size-3.5" aria-hidden />
         <Link href={`/learn/studio/day/${meta.dayOrder}`} className="hover:text-brand-600 hover:underline">
-          {dayLabel(meta.dayOrder)}
+          {dayLabel(meta.dayOrder, meta.unit)}
         </Link>
         <ChevronRight className="size-3.5" aria-hidden />
         <span aria-current="page" className="font-semibold text-primary">
@@ -189,7 +189,7 @@ export function QuizRunner({ meta, attemptId, title, questions, initial, deadlin
         <Flag className="mt-0.5 size-4 shrink-0" aria-hidden />
         <span>
           Your score goes to your trainer and shows on your Performance page.
-          {meta.others.length > 0 && ` ${dayLabel(meta.dayOrder)} also has ${meta.others.join(", ")}.`}
+          {meta.others.length > 0 && ` ${dayLabel(meta.dayOrder, meta.unit)} also has ${meta.others.join(", ")}.`}
         </span>
       </p>
 

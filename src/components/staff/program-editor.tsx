@@ -9,6 +9,7 @@ import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
 import { addDay, deleteDay, deleteItem, discardDraft, moveItem, renameDay, submitProgram, withdrawSubmission } from "@/server/actions/programs";
+import { unitLabel } from "@/lib/units";
 
 type R = { ok: true } | { ok: false; error: string };
 
@@ -93,14 +94,15 @@ export function DayTitle({ programId, dayId, label, title, empty }: { programId:
   );
 }
 
-export function AddDay({ programId, next }: { programId: string; next: number }) {
+export function AddDay({ programId, next, unit }: { programId: string; next: number; unit: string }) {
+  const u = unit.toLowerCase();
   const { pending, go } = useAction();
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState("");
   if (!open) {
     return (
       <button type="button" onClick={() => setOpen(true)} className="inline-flex items-center gap-1.5 text-body font-semibold text-brand-600 hover:underline">
-        <Plus className="size-4" aria-hidden /> Add day
+        <Plus className="size-4" aria-hidden /> Add {u}
       </button>
     );
   }
@@ -109,13 +111,13 @@ export function AddDay({ programId, next }: { programId: string; next: number })
       className="flex flex-wrap items-center gap-2"
       onSubmit={(e) => {
         e.preventDefault();
-        go(() => addDay(programId, value), `Day ${String(next).padStart(2, "0")} added.`, () => (setOpen(false), setValue("")));
+        go(() => addDay(programId, value), `${unitLabel(unit, next)} added.`, () => (setOpen(false), setValue("")));
       }}
     >
-      <span className="text-body font-semibold text-primary">Day {String(next).padStart(2, "0")} ·</span>
-      <Input value={value} onChange={(e) => setValue(e.target.value)} placeholder="Day title, e.g. Objection handling" className="h-9 w-80" aria-label="New day title" autoFocus maxLength={120} />
+      <span className="text-body font-semibold text-primary">{unitLabel(unit, next)} ·</span>
+      <Input value={value} onChange={(e) => setValue(e.target.value)} placeholder={`${unit} title, e.g. Objection handling`} className="h-9 w-80" aria-label={`New ${u} title`} autoFocus maxLength={120} />
       <Button type="submit" size="sm" loading={pending}>
-        Add day
+        Add {u}
       </Button>
       <Button type="button" size="sm" variant="tertiary" onClick={() => setOpen(false)}>
         Cancel
@@ -210,7 +212,7 @@ export function SubmitButton({
         <label className="mt-5 block text-body font-medium text-body" htmlFor="change-note">
           Change note for the reviewer (also kept in the audit log)
         </label>
-        <Input id="change-note" className="mt-1.5" value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} placeholder="What changed, e.g. New pricing lecture on Day 03" />
+        <Input id="change-note" className="mt-1.5" value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} placeholder="What changed, e.g. New pricing lecture" />
       </Modal>
     </>
   );
