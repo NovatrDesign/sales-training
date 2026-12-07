@@ -2,11 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
-import { BookOpen, CalendarDays, Check, CircleX, Clock, Lock, MapPin, Target, Timer, Trophy } from "lucide-react";
+import { BookOpen, CalendarDays, Check, ChevronRight, CircleX, Clock, Lock, MapPin, Target, Timer, Trophy } from "lucide-react";
 import { db, schema as s } from "@/db";
 import { Badge, CategoryTag } from "@/components/ui/badge";
 import { Button, LinkButton } from "@/components/ui/button";
-import { ItemStatusBadge, ItemStatusIcon } from "@/components/learn/status";
+import { ItemStatusBadge } from "@/components/learn/status";
 import { AskQueryButton } from "@/components/learn/ask-query";
 import { VideoPlayer } from "@/components/learn/items/video-player";
 import { DocumentViewer } from "@/components/learn/items/document-viewer";
@@ -18,6 +18,7 @@ import { findItemForUser, type ItemState, type ProgramState } from "@/server/lea
 import { fullName, requireUser } from "@/server/session";
 import { formatDateTime, formatDay, formatDuration, formatTime } from "@/lib/time";
 import { cn } from "@/lib/cn";
+import { CATEGORY } from "@/lib/categories";
 import { ASSIGNMENT_PASS_PERCENT } from "@/lib/scoring";
 import { extraAttempts, retakeLock } from "@/server/retraining";
 import { myRating } from "@/server/ratings";
@@ -69,36 +70,53 @@ export default async function ItemPage({ params }: Params) {
   const a = item.activity;
   const day = state.days.find((d) => d.day.order === item.dayOrder)!;
   const blobEnabled = !!process.env.BLOB_READ_WRITE_TOKEN;
-
-  return (
-    <>
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0">
-          <nav aria-label="Breadcrumb" className="mb-2 flex flex-wrap items-center gap-1.5 text-body text-muted">
-            <Link href="/learn/studio" className="hover:text-brand-600 hover:underline">
-              Training Studio
-            </Link>
-            <span aria-hidden>/</span>
-            <Link href={`/learn/studio/day/${item.dayOrder}`} className="hover:text-brand-600 hover:underline">
-              {dayLabel(item.dayOrder)}
-            </Link>
-            <span aria-hidden>/</span>
-            <span className="text-strong">{item.label}</span>
-          </nav>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <CategoryTag category={item.category}>{item.label}</CategoryTag>
+  // Lectures lead with the video and put the title under it (Figma 1244:5020).
+  const videoFirst = a.type === "lecture" && item.status !== "locked";
+  const after = day.items.slice(day.items.findIndex((i) => i.activity.id === a.id) + 1);
+  const titleRow = (
+    <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <CategoryTag category={item.category}>{item.label}</CategoryTag>
+          {videoFirst ? (
+            <span className="text-caption text-muted">{[dayLabel(item.dayOrder), a.durationSeconds && formatDuration(a.durationSeconds)].filter(Boolean).join(" · ")}</span>
+          ) : (
             <ItemStatusBadge status={item.status} />
-            {a.required && <Badge tone="neutral">Required</Badge>}
-          </div>
-          <h1 className="mt-2 text-[26px] font-bold leading-[1.2] text-primary">{a.title}</h1>
+          )}
+          {a.required && <Badge tone="neutral">Required</Badge>}
+        </div>
+        <h1 className="mt-2 text-[26px] font-bold leading-[1.2] text-primary">{a.title}</h1>
+        {!videoFirst && (
           <p className="mt-1.5 text-body text-muted">
             {[kindLabel(item), a.durationSeconds && formatDuration(a.durationSeconds), item.dueAt && `Due ${formatDateTime(item.dueAt)}`].filter(Boolean).join(" · ")}
           </p>
-        </div>
-        {item.status !== "locked" && (
-          <AskQueryButton blobEnabled={blobEnabled} about={{ id: a.id, title: a.title, label: item.label, category: item.category }} />
         )}
       </div>
+      {item.status !== "locked" && (
+        <div className="flex flex-wrap items-center gap-3">
+          <AskQueryButton blobEnabled={blobEnabled} about={{ id: a.id, title: a.title, label: item.label, category: item.category }} />
+          {videoFirst && a.config.allowMarkComplete && !item.completed && <MarkComplete activityId={a.id} completed={item.completed} />}
+        </div>
+      )}
+    </div>
+  );
+
+  return (
+    <>
+      <nav aria-label="Breadcrumb" className="-mb-2 flex flex-wrap items-center gap-1.5 text-body text-muted">
+        <Link href="/learn/studio" className="hover:text-brand-600 hover:underline">
+          Training Studio
+        </Link>
+        <ChevronRight className="size-3.5" aria-hidden />
+        <Link href={`/learn/studio/day/${item.dayOrder}`} className="hover:text-brand-600 hover:underline">
+          {dayLabel(item.dayOrder)}
+        </Link>
+        <ChevronRight className="size-3.5" aria-hidden />
+        <span aria-current="page" className="font-semibold text-primary">
+          {item.label}
+        </span>
+      </nav>
+      {!videoFirst && titleRow}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_330px]">
         <div className="flex min-w-0 flex-col gap-6">
@@ -117,46 +135,59 @@ export default async function ItemPage({ params }: Params) {
             <>
               {coverFirst(a.type) && <AboutCards coverage={a.coverage} outcome={a.outcome} />}
               <ItemBody item={item} state={state} userId={user.id} blobEnabled={blobEnabled} />
+              {videoFirst && titleRow}
+              {videoFirst && <LectureStatus item={item} state={state} userId={user.id} />}
               {!coverFirst(a.type) && <AboutCards coverage={a.coverage} outcome={a.outcome} />}
             </>
           )}
         </div>
 
         <aside className="flex flex-col gap-6">
-          <section className="rounded-xl border border-subtle bg-surface p-5" aria-labelledby="next-title">
-            <h2 id="next-title" className="text-title-sm font-bold text-primary">
+          <section className="rounded-xl border border-subtle bg-surface p-5 lg:p-6" aria-labelledby="next-title">
+            <h2 id="next-title" className="flex items-center gap-2.5 text-title-sm font-bold text-primary">
+              <span className="h-[18px] w-[3px] rounded-full bg-brand-600" aria-hidden />
               Up next in {dayLabel(item.dayOrder)}
             </h2>
-            <ol className="mt-3 flex flex-col gap-1">
-              {day.items.map((i, n) => {
-                const current = i.activity.id === a.id;
-                const inner = (
-                  <>
-                    <ItemStatusIcon status={i.status} index={n + 1} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-body font-medium text-strong">{i.activity.title}</span>
-                      <span className="block text-caption text-muted">
-                        {i.label} · {kindLabel(i)}
+            {after.length ? (
+              <ol className="mt-3 flex flex-col">
+                {after.map((i) => {
+                  const Icon = CATEGORY[i.category].icon;
+                  const qaTime = i.activity.type === "qa" && i.status === "scheduled" && i.activity.config.startsAt ? formatTime(new Date(i.activity.config.startsAt)) : null;
+                  const inner = (
+                    <>
+                      <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg" style={{ background: `var(--cat-${i.category}-bg)`, color: `var(--cat-${i.category}-fg)` }}>
+                        <Icon className="size-4" aria-hidden />
                       </span>
-                    </span>
-                    {i.upNext && !current && <Badge tone="brand-solid">Up next</Badge>}
-                  </>
-                );
-                return (
-                  <li key={i.activity.id}>
-                    {i.status === "locked" || current ? (
-                      <div className={cn("flex items-center gap-3 rounded-md px-2 py-2", current ? "bg-brand-50" : "opacity-60")} aria-current={current ? "page" : undefined} title={i.lockReason ?? undefined}>
-                        {inner}
-                      </div>
-                    ) : (
-                      <Link href={`/learn/item/${i.activity.id}`} className="flex items-center gap-3 rounded-md px-2 py-2 hover:bg-inset">
-                        {inner}
-                      </Link>
-                    )}
-                  </li>
-                );
-              })}
-            </ol>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-micro font-medium text-tertiary">{i.label}</span>
+                        <span className="block truncate text-body font-medium text-primary">{i.activity.title}</span>
+                      </span>
+                      {qaTime ? <Badge tone="info">{qaTime}</Badge> : <ItemStatusBadge status={i.status} upNext={i.upNext} />}
+                    </>
+                  );
+                  return (
+                    <li key={i.activity.id}>
+                      {i.status === "locked" ? (
+                        <div className="flex items-center gap-3 rounded-md px-1 py-2" title={i.lockReason ?? undefined}>
+                          {inner}
+                        </div>
+                      ) : (
+                        <Link href={`/learn/item/${i.activity.id}`} className="-mx-1 flex items-center gap-3 rounded-md px-2 py-2 hover:bg-inset">
+                          {inner}
+                        </Link>
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+            ) : (
+              <p className="mt-3 text-body text-secondary">
+                This is the last item in {dayLabel(item.dayOrder)}.{" "}
+                <Link href={`/learn/studio/day/${item.dayOrder}`} className="font-semibold text-brand-600 hover:underline">
+                  See the whole day
+                </Link>
+              </p>
+            )}
           </section>
         </aside>
       </div>
@@ -185,23 +216,6 @@ async function ItemBody({ item, state, userId, blobEnabled }: { item: ItemState;
           ) : (
             <p className="rounded-xl border border-subtle bg-surface p-6 text-body text-secondary">This lecture doesn&apos;t have a video yet.</p>
           )}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-subtle bg-surface px-5 py-4">
-            <p className="text-body text-secondary">
-              {item.completed ? (
-                <span className="inline-flex items-center gap-1.5 font-semibold text-success">
-                  <Check className="size-4" aria-hidden /> Completed
-                </span>
-              ) : (
-                <>Watch {a.completionPercent}% of the video to complete it. You&apos;ve watched {item.percent}%.</>
-              )}
-            </p>
-            <div className="flex flex-wrap items-center gap-3">
-              {a.config.allowMarkComplete && !item.completed && <MarkComplete activityId={a.id} completed={item.completed} />}
-              {rateable(a) && (
-                <RateItem activityId={a.id} title={a.title} context={`${dayLabel(item.dayOrder)} · ${state.program.name}`} kind="lecture" canRate={item.completed} given={await myRating(userId, a.id)} />
-              )}
-            </div>
-          </div>
         </>
       );
     }
@@ -451,5 +465,28 @@ async function QaPanel({ item, state, userId }: { item: ItemState; state: Progra
       </section>
       <QuestionBoard activityId={a.id} questions={board} />
     </>
+  );
+}
+
+/** Progress and rating under a lecture's title. */
+async function LectureStatus({ item, state, userId }: { item: ItemState; state: ProgramState; userId: string }) {
+  const a = item.activity;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-subtle bg-surface px-5 py-4">
+      <p className="text-body text-secondary">
+        {item.completed ? (
+          <span className="inline-flex items-center gap-1.5 font-semibold text-success">
+            <Check className="size-4" aria-hidden /> Completed
+          </span>
+        ) : (
+          <>Watch {a.completionPercent}% of the video to complete it. You&apos;ve watched {item.percent}%.</>
+        )}
+      </p>
+      <div className="flex flex-wrap items-center gap-3">
+        {rateable(a) && (
+          <RateItem activityId={a.id} title={a.title} context={`${dayLabel(item.dayOrder)} · ${state.program.name}`} kind="lecture" canRate={item.completed} given={await myRating(userId, a.id)} />
+        )}
+      </div>
+    </div>
   );
 }
