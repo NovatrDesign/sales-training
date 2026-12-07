@@ -153,6 +153,10 @@ function detail(e: Ev, n: Lookup): string {
     case "department.create":
     case "department.update":
       return target === "someone no longer here" ? String(a.name ?? "A department") : target;
+    case "department.delete": {
+      const progs = (b.programs as string[] | undefined) ?? [];
+      return `${b.name}${progs.length ? `, taken off ${progs.join(", ")}` : ""}`;
+    }
     case "team.create":
       return `${a.name} in ${n.name(a.departmentId)}`;
     case "team.delete":

@@ -1,10 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq, ne, sql } from "drizzle-orm";
+import { and, eq, isNull, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema as s } from "@/db";
 import { audit } from "@/server/audit";
+import { deleteBlockers } from "@/server/admin-departments";
 import { actionUser } from "@/server/session";
 
 type Result = { ok: true; id?: string } | { ok: false; error: string };
@@ -114,5 +115,45 @@ export async function setProgramAudience(departmentId: string, programId: string
   await audit({ actorId: admin.id, action: "program.update", targetType: "program", targetId: programId, before: { audienceDepartmentIds: before }, after: { audienceDepartmentIds: after } });
   revalidatePath("/train", "layout");
   done(departmentId);
+  return { ok: true };
+}
+
+/**
+ * Delete a department. Only an empty one: nobody in it (deactivated people included, since their
+ * records stay) and no batches, past or present. Its teams go with it, programs stop targeting it,
+ * and monthly report emails for it stop.
+ */
+export async function deleteDepartment(departmentId: string): Promise<Result> {
+  const admin = await actionUser("admin");
+  const id = uuid.safeParse(departmentId);
+  if (!id.success) return { ok: false, error: "This department no longer exists." };
+  const dept = await db.query.departments.findFirst({ where: eq(s.departments.id, id.data) });
+  if (!dept) return { ok: false, error: "This department no longer exists." };
+  const block = await deleteBlockers(dept.id);
+  if (block) return { ok: false, error: `${dept.name} can't be deleted: ${block}` };
+
+  const changed = await db.transaction(async (tx) => {
+    const programs = await tx.query.programs.findMany();
+    const touched = programs.filter((p) => p.audienceDepartmentIds?.includes(dept.id));
+    for (const p of touched) {
+      await tx
+        .update(s.programs)
+        .set({ audienceDepartmentIds: p.audienceDepartmentIds!.filter((x) => x !== dept.id), updatedAt: new Date() })
+        .where(eq(s.programs.id, p.id));
+    }
+    const stopped = await tx
+      .update(s.reportSchedules)
+      .set({ stoppedAt: new Date(), stoppedBy: admin.id })
+      .where(and(or(sql`${s.reportSchedules.params}->>'report' = ${dept.id}`, sql`${s.reportSchedules.params}->>'dept' = ${dept.id}`), isNull(s.reportSchedules.stoppedAt)))
+      .returning({ id: s.reportSchedules.id });
+    const teams = await tx.delete(s.teams).where(eq(s.teams.departmentId, dept.id)).returning({ name: s.teams.name });
+    await tx.delete(s.departments).where(eq(s.departments.id, dept.id));
+    return { programs: touched.map((p) => p.name), teams: teams.map((t) => t.name), stoppedReports: stopped.length };
+  });
+  await audit({ actorId: admin.id, action: "department.delete", targetType: "department", targetId: dept.id, before: { name: dept.name, headUserId: dept.headUserId, ...changed } });
+  revalidatePath("/train", "layout");
+  revalidatePath("/admin/programs", "layout");
+  revalidatePath("/admin/reports", "layout");
+  done();
   return { ok: true };
 }

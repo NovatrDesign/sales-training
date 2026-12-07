@@ -1,5 +1,5 @@
 import "server-only";
-import { asc, eq, ne } from "drizzle-orm";
+import { and, asc, eq, ne } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { enrolmentRows } from "@/server/staff";
 
@@ -113,4 +113,23 @@ export async function departmentDetail(id: string, now = new Date()) {
 export async function headOptions() {
   const rows = await db.query.users.findMany({ where: ne(s.users.status, "deactivated"), orderBy: [asc(s.users.firstName), asc(s.users.lastName)], columns: { id: true, firstName: true, lastName: true, email: true } });
   return rows.map((u) => ({ id: u.id, label: `${full(u)} · ${u.email}` }));
+}
+
+/** Why a department can't be deleted yet, or null when it's empty (people of any status, or batches). */
+export async function deleteBlockers(id: string): Promise<string | null> {
+  const [people, deactivated, batches] = await Promise.all([
+    db.$count(s.users, eq(s.users.departmentId, id)),
+    db.$count(s.users, and(eq(s.users.departmentId, id), eq(s.users.status, "deactivated"))),
+    db.$count(s.batches, eq(s.batches.departmentId, id)),
+  ]);
+  const parts: string[] = [];
+  if (people) parts.push(`${people} ${people === 1 ? "person is" : "people are"} still in it${deactivated ? ` (${deactivated} deactivated)` : ""}. Move them to another department in Users and roles`);
+  if (batches) parts.push(`${batches} ${batches === 1 ? "batch belongs" : "batches belong"} to it. Batches keep their department for reports, so a department that has run one stays`);
+  return parts.length ? parts.join(". ") + "." : null;
+}
+
+/** Programs that target only this department; they'd be left with no audience. */
+export async function soleAudiencePrograms(id: string) {
+  const programs = await db.query.programs.findMany({ columns: { name: true, audienceDepartmentIds: true, status: true } });
+  return programs.filter((p) => p.status !== "archived" && p.audienceDepartmentIds?.length === 1 && p.audienceDepartmentIds[0] === id).map((p) => p.name);
 }

@@ -1,13 +1,13 @@
 "use client";
 
-import { Pencil, Plus, X } from "lucide-react";
+import { Pencil, Plus, Trash2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Button, IconButton } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
-import { addTeam, createDepartment, removeTeam, setProgramAudience, updateDepartment } from "@/server/actions/departments";
+import { addTeam, createDepartment, deleteDepartment, removeTeam, setProgramAudience, updateDepartment } from "@/server/actions/departments";
 
 type Head = { id: string; label: string };
 
@@ -356,5 +356,74 @@ export function UnassignProgram({ departmentId, programId, name }: { departmentI
     >
       <X className="size-4" aria-hidden />
     </IconButton>
+  );
+}
+
+/**
+ * Delete a department (only an empty one). When something still blocks it, the modal says what and
+ * how to fix it instead of offering the button.
+ */
+export function DeleteDepartmentButton({ id, name, blocker, programsLeftEmpty, teams }: { id: string; name: string; blocker: string | null; programsLeftEmpty: string[]; teams: number }) {
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const router = useRouter();
+  const { toast } = useToast();
+  return (
+    <>
+      <Button variant="secondary" icon={<Trash2 className="size-4" aria-hidden />} onClick={() => (setError(null), setOpen(true))}>
+        Delete
+      </Button>
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        title={blocker ? `${name} can't be deleted yet` : `Delete ${name}?`}
+        description={blocker ? undefined : "This can't be undone. The audit log keeps a record of it."}
+        footer={
+          blocker ? (
+            <Button variant="secondary" onClick={() => setOpen(false)}>
+              Close
+            </Button>
+          ) : (
+            <>
+              <Button variant="secondary" onClick={() => setOpen(false)} disabled={pending}>
+                Keep it
+              </Button>
+              <Button
+                variant="destructive"
+                loading={pending}
+                onClick={() =>
+                  start(async () => {
+                    const res = await deleteDepartment(id);
+                    if (!res.ok) return setError(res.error);
+                    setOpen(false);
+                    toast({ tone: "success", message: `${name} was deleted.` });
+                    router.push("/admin/departments");
+                  })
+                }
+              >
+                Delete department
+              </Button>
+            </>
+          )
+        }
+      >
+        {blocker ? (
+          <p className="text-body text-secondary">{blocker}</p>
+        ) : (
+          <ul className="flex list-disc flex-col gap-2 pl-5 text-body text-secondary">
+            {teams > 0 && <li>{teams === 1 ? "Its team is" : `Its ${teams} teams are`} deleted too.</li>}
+            <li>Programs stop targeting it, and monthly report emails for it stop.</li>
+            {programsLeftEmpty.length > 0 && (
+              <li className="font-medium text-warning">
+                {programsLeftEmpty.join(", ")} {programsLeftEmpty.length === 1 ? "is" : "are"} only for {name}, so {programsLeftEmpty.length === 1 ? "it" : "they"} will have no audience. Trainers can&apos;t add anyone to
+                {programsLeftEmpty.length === 1 ? " its" : " their"} batches until you pick departments for {programsLeftEmpty.length === 1 ? "it" : "them"}.
+              </li>
+            )}
+          </ul>
+        )}
+        <Alert error={error} />
+      </Modal>
+    </>
   );
 }

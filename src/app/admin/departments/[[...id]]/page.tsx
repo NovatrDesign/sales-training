@@ -3,13 +3,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BarChart3, Building2, ChevronRight, Globe2 } from "lucide-react";
 import { LinkButton } from "@/components/ui/button";
-import { AddDepartmentButton, AssignProgramButton, EditDepartmentButton, TeamList, UnassignProgram } from "@/components/admin/department-forms";
+import { AddDepartmentButton, AssignProgramButton, DeleteDepartmentButton, EditDepartmentButton, TeamList, UnassignProgram } from "@/components/admin/department-forms";
 import { Table, Td } from "@/components/staff/table";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Card, EmptyState, PageHeader } from "@/components/ui/card";
 import { ProgressBar } from "@/components/ui/progress";
-import { departmentDetail, departmentsOverview, headOptions } from "@/server/admin-departments";
+import { deleteBlockers, departmentDetail, departmentsOverview, headOptions, soleAudiencePrograms } from "@/server/admin-departments";
 import { requireUser } from "@/server/session";
 
 export const metadata: Metadata = { title: "Departments" };
@@ -73,7 +73,7 @@ async function DepartmentList() {
 }
 
 async function DepartmentView({ id }: { id: string }) {
-  const [d, heads] = await Promise.all([departmentDetail(id), headOptions()]);
+  const [d, heads, blocker, leftEmpty] = await Promise.all([departmentDetail(id), headOptions(), deleteBlockers(id), soleAudiencePrograms(id)]);
   if (!d) notFound();
   const sub = [d.head ? `Head: ${d.head.name}` : "No head yet", plural(d.teams.length, "team"), plural(d.peopleCount, "person", "people")].join(" · ");
   return (
@@ -89,6 +89,7 @@ async function DepartmentView({ id }: { id: string }) {
             </LinkButton>
             <EditDepartmentButton id={d.dept.id} name={d.dept.name} headUserId={d.dept.headUserId} heads={heads} />
             <AssignProgramButton departmentId={d.dept.id} options={d.assignable} />
+            <DeleteDepartmentButton id={d.dept.id} name={d.dept.name} blocker={blocker} programsLeftEmpty={leftEmpty} teams={d.teams.length} />
           </>
         }
       />

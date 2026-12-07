@@ -180,8 +180,10 @@ Other rules implemented from the PRD:
   hundreds of trainees but will want caching beyond a few thousand.
 - **Program audience**: only trainees in a program's departments can be added to its batches
   (trainees with no department count as the batch's department). Changing a program's audience or
-  a trainee's department later doesn't remove anyone already enrolled. Departments can't be
-  deleted yet, and "Copy programs from another department" from the design isn't built.
+  a trainee's department later doesn't remove anyone already enrolled. A department can be
+  deleted only when it's empty: nobody in it (deactivated people included) and no batches ever
+  run in it. Its teams go with it, programs stop targeting it, and its monthly report emails
+  stop. "Copy programs from another department" from the design isn't built.
 - **Role permissions are fixed**: each role page lists what that role can do, but the
   permissions can't be edited. The `role_permissions` table is not used yet.
 - **Scheduled reminders** run once a day by default (see Environment), so "due in 2 hours"
