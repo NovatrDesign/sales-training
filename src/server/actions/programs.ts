@@ -201,6 +201,47 @@ export async function moveItem(programId: string, activityId: string, dir: "up" 
   });
 }
 
+/**
+ * Drag and drop: put an item into a unit (and optionally one of its sections) at a position among
+ * that group's other items, as staff see them. Ids may be the published ones the page showed.
+ */
+export async function placeItem(programId: string, activityId: string, dayId: string, sectionId: string | null, index: number): Promise<Result> {
+  return run(async () => {
+    const user = await access(programId);
+    const { version, map } = await ensureDraft(programId, user.id);
+    const ids = { a: map.get(uuid.parse(activityId)) ?? activityId, day: map.get(uuid.parse(dayId)) ?? dayId, section: sectionId ? (map.get(uuid.parse(sectionId)) ?? sectionId) : null };
+    const at = z.number().int().min(0).parse(index);
+    const dayRows = await db.query.days.findMany({ where: eq(s.days.versionId, version.id) });
+    if (!dayRows.some((d) => d.id === ids.day)) throw new Error("That part isn't in this program any more.");
+    const a = await db.query.activities.findFirst({ where: and(eq(s.activities.id, ids.a), inArray(s.activities.dayId, dayRows.map((d) => d.id))) });
+    if (!a) throw new Error("That item isn't in this program.");
+    if (ids.section) {
+      const sec = await db.query.sections.findFirst({ where: and(eq(s.sections.id, ids.section), eq(s.sections.dayId, ids.day)) });
+      if (!sec) throw new Error("That section isn't in this program any more.");
+    }
+    const group = (await db.query.activities.findMany({ where: eq(s.activities.dayId, ids.day), orderBy: asc(s.activities.order) })).filter((x) => x.sectionId === ids.section && x.id !== a.id);
+    group.splice(Math.min(at, group.length), 0, a);
+    // only the order inside the group matters here; renumber() makes it day-wide again
+    for (const [i, x] of group.entries()) await db.update(s.activities).set(x.id === a.id ? { dayId: ids.day, sectionId: ids.section, order: i + 1 } : { order: i + 1 }).where(eq(s.activities.id, x.id));
+    await renumber(version.id);
+    return done(programId);
+  });
+}
+
+/** Drag and drop: put a section at a position among its unit's sections. */
+export async function placeSection(programId: string, sectionId: string, index: number): Promise<Result> {
+  return run(async () => {
+    const user = await access(programId);
+    const { version, section } = await draftSection(programId, user.id, uuid.parse(sectionId));
+    const at = z.number().int().min(0).parse(index);
+    const all = (await db.query.sections.findMany({ where: eq(s.sections.dayId, section.dayId), orderBy: asc(s.sections.order) })).filter((x) => x.id !== section.id);
+    all.splice(Math.min(at, all.length), 0, section);
+    for (const [i, x] of all.entries()) if (x.order !== i + 1) await db.update(s.sections).set({ order: i + 1 }).where(eq(s.sections.id, x.id));
+    await renumber(version.id);
+    return done(programId);
+  });
+}
+
 export async function deleteItem(programId: string, activityId: string): Promise<Result> {
   return run(async () => {
     const user = await access(programId);

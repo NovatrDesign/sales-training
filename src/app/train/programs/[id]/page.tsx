@@ -4,11 +4,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
-import { AlertTriangle, CalendarDays, Clock, Eye, Pencil, Plus, Undo2 } from "lucide-react";
+import { AlertTriangle, Clock, Eye, Pencil, Plus, Undo2 } from "lucide-react";
 import { db, schema as s } from "@/db";
 import { LinkButton } from "@/components/ui/button";
 import { ProgramSteps } from "@/components/staff/program-steps";
-import { AddDay, AddSection, DayTitle, DiscardDraft, ItemActions, SectionTitle, SubmitButton, WithdrawButton } from "@/components/staff/program-editor";
+import { AddDay, AddSection, DiscardDraft, SubmitButton, WithdrawButton } from "@/components/staff/program-editor";
+import { CurriculumDnd, DayHeaderRow, EmptySectionRow, ItemRow, SectionHeaderRow } from "@/components/staff/curriculum-rows";
 import { Badge, CategoryTag } from "@/components/ui/badge";
 import { Card, PageHeader } from "@/components/ui/card";
 import { categoryOf, TYPE_LABEL } from "@/lib/categories";
@@ -19,6 +20,8 @@ import { PermissionNotice } from "@/components/staff/permission-notice";
 import { requireStaff } from "@/server/session";
 
 export const metadata: Metadata = { title: "Curriculum" };
+
+const COLS = 8;
 
 const isUuid = (v: string) => /^[0-9a-f-]{36}$/i.test(v);
 
@@ -139,11 +142,12 @@ export default async function CurriculumPage({ params, searchParams }: { params:
       </nav>
 
       <Card padding={0} className="overflow-hidden">
+        <CurriculumDnd programId={id}>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[960px] text-left text-body">
+          <table className="w-full min-w-[1000px] text-left text-body">
             <thead className="border-b border-subtle text-caption font-semibold text-tertiary">
               <tr>
-                <th className="w-24 px-4 py-3">
+                <th className="w-[104px] px-4 py-3">
                   <span className="sr-only">Order</span>
                 </th>
                 <th className="w-12 px-2 py-3">#</th>
@@ -152,105 +156,140 @@ export default async function CurriculumPage({ params, searchParams }: { params:
                 <th className="w-20 px-3 py-3">Video</th>
                 <th className="px-3 py-3">Key coverage</th>
                 <th className="px-3 py-3">Outcome</th>
+                <th className="w-20 py-3 pr-4">
+                  <span className="sr-only">Actions</span>
+                </th>
               </tr>
             </thead>
-            {shown.map((d) => (
-              <tbody key={d.id}>
-                <tr className="border-b border-subtle bg-brand-25">
-                  <td colSpan={7} className="px-4 py-2.5">
-                    <span className="flex items-center gap-2">
-                      <CalendarDays className="size-4 text-brand-600" aria-hidden />
-                      {locked ? (
-                        <span className="text-body font-semibold text-brand-600">
-                          {dd(d.order)} · <span className="text-primary">{d.title}</span>
-                        </span>
-                      ) : (
-                        <DayTitle programId={id} dayId={d.id} label={dd(d.order)} title={d.title} description={d.description} empty={!d.items.length} unit={unit} />
-                      )}
-                      {d.weekNumber && <Badge tone="neutral">Week {d.weekNumber}</Badge>}
-                      {!locked && (
-                        <span className="ml-auto flex items-center gap-4">
-                          <AddSection programId={id} dayId={d.id} unit={unit} />
-                          <Link href={`/train/programs/${id}/items/new?day=${d.order}`} className="inline-flex items-center gap-1 text-body font-semibold text-brand-600 hover:underline">
-                            <Plus className="size-4" aria-hidden /> Add item
-                          </Link>
-                        </span>
-                      )}
-                    </span>
-                  </td>
-                </tr>
-                {d.items.length || d.sections.length ? (
-                  [{ section: null as (typeof d.sections)[number] | null, items: d.items.filter((a) => !a.sectionId) }, ...d.sections.map((x) => ({ section: x, items: d.items.filter((a) => a.sectionId === x.id) }))].map(({ section, items: groupItems }, gi) => (
-                    <Fragment key={section?.id ?? "loose"}>
-                      {section && (
-                        <tr className="border-b border-subtle bg-inset">
-                          <td colSpan={7} className="py-2 pl-12 pr-4">
-                            <span className="flex items-center gap-2">
-                              <span className="text-caption font-semibold uppercase tracking-wide text-tertiary">Section {gi}</span>
-                              {locked ? (
-                                <span className="text-body font-semibold text-primary">{section.title}</span>
-                              ) : (
-                                <SectionTitle programId={id} sectionId={section.id} title={section.title} first={gi === 1} last={gi === d.sections.length} count={groupItems.length} />
-                              )}
-                              {!locked && (
-                                <Link href={`/train/programs/${id}/items/new?day=${d.order}&section=${section.id}`} className="ml-auto inline-flex items-center gap-1 text-body font-semibold text-brand-600 hover:underline">
-                                  <Plus className="size-4" aria-hidden /> Add item
-                                </Link>
-                              )}
-                            </span>
-                          </td>
-                        </tr>
-                      )}
-                      {section && !groupItems.length && (
-                        <tr className="border-b border-subtle">
-                          <td colSpan={7} className="py-3 pl-12 pr-4 text-body text-tertiary">
+            {shown.map((d) => {
+              const loose = d.items.filter((a) => !a.sectionId);
+              const groups = d.sections.map((x) => ({ section: x, items: d.items.filter((a) => a.sectionId === x.id) }));
+              const hasSections = groups.length > 0;
+              return (
+                <tbody key={d.id}>
+                  <DayHeaderRow
+                    dayId={d.id}
+                    label={dd(d.order)}
+                    title={d.title}
+                    description={d.description}
+                    itemCount={d.items.length}
+                    unit={unit}
+                    locked={locked}
+                    branches={d.items.length > 0 || hasSections}
+                    cols={COLS}
+                    extra={d.weekNumber ? <Badge tone="neutral">Week {d.weekNumber}</Badge> : undefined}
+                    links={
+                      <>
+                        <AddSection programId={id} dayId={d.id} unit={unit} />
+                        <Link href={`/train/programs/${id}/items/new?day=${d.order}`} className="inline-flex items-center gap-1 text-body font-semibold text-brand-600 hover:underline">
+                          <Plus className="size-4" aria-hidden /> Add item
+                        </Link>
+                      </>
+                    }
+                  />
+                  {!d.items.length && !hasSections && (
+                    <tr className="border-b border-subtle">
+                      <td colSpan={COLS} className="px-4 py-4 text-body text-tertiary">
+                        No activities in this {unit.toLowerCase()} yet.
+                      </td>
+                    </tr>
+                  )}
+                  {loose.map((a, i) => (
+                    <ItemRow
+                      key={a.id}
+                      activityId={a.id}
+                      title={a.title}
+                      dayId={d.id}
+                      sectionId={null}
+                      index={i}
+                      locked={locked}
+                      missing={!a.coverage?.trim() || !a.outcome?.trim()}
+                      dayLine={!hasSections && i === loose.length - 1 ? "end" : "through"}
+                      sectionLine={null}
+                    >
+                      <ItemCells a={a} n={flat.indexOf(a.id) + 1} programId={id} />
+                    </ItemRow>
+                  ))}
+                  {groups.map(({ section, items: groupItems }, gi) => {
+                    const lastSection = gi === groups.length - 1;
+                    return (
+                      <Fragment key={section.id}>
+                        <SectionHeaderRow
+                          sectionId={section.id}
+                          dayId={d.id}
+                          number={gi + 1}
+                          title={section.title}
+                          index={gi}
+                          itemCount={groupItems.length}
+                          locked={locked}
+                          dayLine={lastSection ? "end" : "through"}
+                          hasItems
+                          cols={COLS}
+                          links={
+                            <Link href={`/train/programs/${id}/items/new?day=${d.order}&section=${section.id}`} className="inline-flex items-center gap-1 text-body font-semibold text-brand-600 hover:underline">
+                              <Plus className="size-4" aria-hidden /> Add item
+                            </Link>
+                          }
+                        />
+                        {!groupItems.length && (
+                          <EmptySectionRow dayLine={lastSection ? "none" : "through"} cols={COLS}>
                             No activities in this section yet.
-                          </td>
-                        </tr>
-                      )}
-                      {groupItems.map((a) => {
-                        const idx = flat.indexOf(a.id);
-                        const missing = !a.coverage?.trim() || !a.outcome?.trim();
-                        return (
-                          <tr key={a.id} className={cn("border-b border-subtle align-top", missing && "bg-[#fffcf5]")}>
-                            <td className="px-4 py-3">
-                              {!locked && <ItemActions programId={id} activityId={a.id} title={a.title} first={idx === 0} last={idx === flat.length - 1} />}
-                            </td>
-                            <td className="px-2 py-3.5 text-tertiary">{idx + 1}</td>
-                            <td className="px-3 py-3.5">
-                              <CategoryTag category={categoryOf(a.type)}>{`${TYPE_LABEL[a.type === "reading" ? "lecture" : a.type]} ${a.typeIndex}`}</CategoryTag>
-                            </td>
-                            <td className="px-3 py-3.5 font-semibold text-primary">
-                              <Link href={`/train/programs/${id}/items/${a.id}`} className="hover:text-brand-600 hover:underline">
-                                {a.title}
-                              </Link>
-                              {a.type === "assessment" && <span className="block text-caption font-normal text-tertiary">{a.questions} question{a.questions === 1 ? "" : "s"}</span>}
-                            </td>
-                            <td className="px-3 py-3.5 text-secondary">{a.type === "lecture" ? (a.youtubeId ? "YouTube" : a.jwMediaId ? "JW Player" : <span className="text-error">Missing</span>) : "–"}</td>
-                            <td className={cn("px-3 py-3.5", a.coverage?.trim() ? "text-secondary" : "text-[#b54708]")}>{a.coverage?.trim() || "Missing"}</td>
-                            <td className={cn("px-3 py-3.5", a.outcome?.trim() ? "text-secondary" : "text-[#b54708]")}>{a.outcome?.trim() || "Missing"}</td>
-                          </tr>
-                        );
-                      })}
-                    </Fragment>
-                  ))
-                ) : (
-                  <tr className="border-b border-subtle">
-                    <td colSpan={7} className="px-4 py-4 text-body text-tertiary">
-                      No activities in this {unit.toLowerCase()} yet.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            ))}
+                          </EmptySectionRow>
+                        )}
+                        {groupItems.map((a, i) => (
+                          <ItemRow
+                            key={a.id}
+                            activityId={a.id}
+                            title={a.title}
+                            dayId={d.id}
+                            sectionId={section.id}
+                            index={i}
+                            locked={locked}
+                            missing={!a.coverage?.trim() || !a.outcome?.trim()}
+                            dayLine={lastSection ? "none" : "through"}
+                            sectionLine={i === groupItems.length - 1 ? "end" : "through"}
+                          >
+                            <ItemCells a={a} n={flat.indexOf(a.id) + 1} programId={id} />
+                          </ItemRow>
+                        ))}
+                      </Fragment>
+                    );
+                  })}
+                </tbody>
+              );
+            })}
           </table>
         </div>
+        </CurriculumDnd>
         {!dayParam && !locked && (
           <div className="px-4 py-4">
             <AddDay programId={id} next={c.days.length + 1} unit={unit} />
           </div>
         )}
       </Card>
+    </>
+  );
+}
+
+type Item = NonNullable<Awaited<ReturnType<typeof loadCurriculum>>>["days"][number]["items"][number];
+
+/** The data cells of an item row (the grip and hover actions come from ItemRow). */
+function ItemCells({ a, n, programId }: { a: Item; n: number; programId: string }) {
+  return (
+    <>
+      <td className="px-2 py-3.5 text-tertiary">{n}</td>
+      <td className="px-3 py-3.5">
+        <CategoryTag category={categoryOf(a.type)}>{`${TYPE_LABEL[a.type === "reading" ? "lecture" : a.type]} ${a.typeIndex}`}</CategoryTag>
+      </td>
+      <td className="px-3 py-3.5 font-semibold text-primary">
+        <Link href={`/train/programs/${programId}/items/${a.id}`} className="hover:text-brand-600 hover:underline">
+          {a.title}
+        </Link>
+        {a.type === "assessment" && <span className="block text-caption font-normal text-tertiary">{a.questions} question{a.questions === 1 ? "" : "s"}</span>}
+      </td>
+      <td className="px-3 py-3.5 text-secondary">{a.type === "lecture" ? (a.youtubeId ? "YouTube" : a.jwMediaId ? "JW Player" : <span className="text-error">Missing</span>) : "–"}</td>
+      <td className={cn("px-3 py-3.5", a.coverage?.trim() ? "text-secondary" : "text-[#b54708]")}>{a.coverage?.trim() || "Missing"}</td>
+      <td className={cn("px-3 py-3.5", a.outcome?.trim() ? "text-secondary" : "text-[#b54708]")}>{a.outcome?.trim() || "Missing"}</td>
     </>
   );
 }

@@ -167,6 +167,10 @@ Other rules implemented from the PRD:
   first. Trainers add, rename, reorder and remove sections on the curriculum page; removing one
   keeps its items in the part. Trainees see the same grouping. An unnamed part shows as
   "Untitled module" (following the part name), and its rename box opens empty.
+- **Curriculum editing**: items and sections are moved by dragging their grip handle (or focusing
+  it and pressing ↑/↓). Drop an item on a row to put it above or below, or on a day or section
+  header to put it first there. Sections are drawn as branches off their day. Edit and delete
+  show when a row is hovered (always shown on touch screens).
 - **New programs** aren't asked for a pass mark or length: they start at 70% with one empty day.
   The pass mark can be changed later on the program's Details page; days are added on the
   curriculum page.
