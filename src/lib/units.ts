@@ -6,10 +6,10 @@ export const UNIT_PRESETS = ["Day", "Module", "Chapter", "Session", "Lesson", "W
 
 export type OpenRule = "daily" | "after_previous" | "all_open";
 
-export const OPEN_RULES: { value: OpenRule; label: string; body: string }[] = [
-  { value: "daily", label: "One per working day", body: "A new one opens each working day of the batch." },
-  { value: "after_previous", label: "When the previous one is finished", body: "Trainees move on as soon as they finish. Due dates still follow working days." },
-  { value: "all_open", label: "All open from the start", body: "Everything is open on the batch's first day, in any order." },
+export const OPEN_RULES: { value: OpenRule; label: string; body: (unit: string) => string }[] = [
+  { value: "daily", label: "On a schedule", body: (u) => `${u} 1 opens on the batch's first working day, ${u} 2 on the next, and so on.` },
+  { value: "after_previous", label: "At their own pace", body: (u) => `The next ${u.toLowerCase()} opens as soon as they finish the current one.` },
+  { value: "all_open", label: "All at once", body: (u) => `Every ${u.toLowerCase()} is open from the first day, in any order.` },
 ];
 
 const pad = (n: number) => String(n).padStart(2, "0");

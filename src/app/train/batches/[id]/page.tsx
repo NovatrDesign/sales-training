@@ -266,7 +266,7 @@ export default async function BatchDetail({ params }: { params: Promise<{ id: st
               {[
                 ["Program", program.name],
                 ["Trainer", trainers.sort((x, y) => Number(y.primary) - Number(x.primary)).map((t) => `${t.first} ${t.last.slice(0, 1)}.`).join(", ")],
-                ["Content opens", program.freeAccess || program.openRule === "all_open" ? "All at once" : program.openRule === "after_previous" ? "When the previous one is finished" : batch.unlockRule === "all_at_once" ? "All at once" : `One a day, ${formatTime(istInstant(batch.startDate, batch.unlockHour))}`],
+                ["Content opens", program.freeAccess || program.openRule === "all_open" ? "All at once" : program.openRule === "after_previous" ? "At their own pace" : batch.unlockRule === "all_at_once" ? "All at once" : `One a day, ${formatTime(istInstant(batch.startDate, batch.unlockHour))}`],
                 ["Pass mark", `${passMark}%`],
               ].map(([k, v]) => (
                 <div key={k} className="flex justify-between gap-4">

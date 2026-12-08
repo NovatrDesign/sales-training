@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, Input, Select, Textarea } from "@/components/ui/form";
@@ -16,12 +17,15 @@ type Source = Option & { days: number; items: number };
 
 const PASS_MARKS = [50, 55, 60, 65, 70, 75, 80, 85, 90];
 
-function RadioCard({ name, checked, onChange, title, body, className }: { name: string; checked: boolean; onChange: () => void; title: string; body?: string; className?: string }) {
+function RadioCard({ name, checked, onChange, title, body, badge, disabled, className }: { name: string; checked: boolean; onChange: () => void; title: string; body?: string; badge?: string; disabled?: boolean; className?: string }) {
   return (
-    <label className={cn("flex cursor-pointer items-start gap-3 rounded-lg border px-4 py-3", checked ? "border-brand-500 bg-brand-25" : "border-input hover:bg-inset", className)}>
-      <input type="radio" name={name} checked={checked} onChange={onChange} className="mt-0.5 size-4 shrink-0 accent-[var(--brand-600)]" />
+    <label className={cn("flex items-start gap-3 rounded-lg border px-4 py-3", disabled ? "cursor-not-allowed border-input opacity-60" : "cursor-pointer", !disabled && (checked ? "border-brand-500 bg-brand-25" : "border-input hover:bg-inset"), className)}>
+      <input type="radio" name={name} checked={checked} onChange={onChange} disabled={disabled} className="mt-0.5 size-4 shrink-0 accent-[var(--brand-600)]" />
       <span className="min-w-0">
-        <span className="block text-body font-semibold text-primary">{title}</span>
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-body font-semibold text-primary">
+          {title}
+          {badge && <span className="rounded-full bg-brand-50 px-2 py-0.5 text-caption font-medium text-brand-700">{badge}</span>}
+        </span>
         {body && <span className="mt-0.5 block text-caption text-tertiary">{body}</span>}
       </span>
     </label>
@@ -142,8 +146,45 @@ export function ProgramDetailsForm({
         </p>
       )}
 
-      <div className={cn("grid gap-[26px]", creating && "lg:grid-cols-[minmax(0,1fr)_340px]")}>
+      <div className="flex min-w-0 flex-col gap-[26px]">
         <div className="flex min-w-0 flex-col gap-[26px]">
+          {creating && (
+            <Card title="How do you want to start?" titleId="start-from">
+              <div role="radiogroup" aria-labelledby="start-from" className="grid gap-3 sm:grid-cols-3">
+                <RadioCard name="start" checked={startFrom === "blank"} onChange={() => setStartFrom("blank")} title="From scratch" body={`Add ${unitPlural(unitName).toLowerCase()} and content yourself.`} />
+                <RadioCard
+                  name="start"
+                  checked={startFrom === "copy"}
+                  onChange={() => setStartFrom("copy")}
+                  disabled={!sources.length}
+                  title="Copy a program"
+                  body={sources.length ? "Reuse everything from a published program." : "Nothing to copy yet. Publish a program first."}
+                />
+                <a href="/train/programs/import" className="flex items-start gap-3 rounded-lg border border-input px-4 py-3 hover:bg-inset">
+                  <Upload className="mt-0.5 size-4 shrink-0 text-brand-600" aria-hidden />
+                  <span className="min-w-0">
+                    <span className="block text-body font-semibold text-primary">Upload a spreadsheet</span>
+                    <span className="mt-0.5 block text-caption text-tertiary">Add the whole program at once from an .xlsx file.</span>
+                  </span>
+                </a>
+              </div>
+              {copying && sources.length > 0 && (
+                <div className="mt-4 sm:max-w-[420px]">
+                  <Field label="Program to copy">
+                    {(f) => (
+                      <Select {...f} value={copyId} onChange={(e) => setCopyId(e.target.value)}>
+                        {sources.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {`${p.name} · ${p.days} part${p.days === 1 ? "" : "s"}`}
+                          </option>
+                        ))}
+                      </Select>
+                    )}
+                  </Field>
+                </div>
+              )}
+            </Card>
+          )}
           <Card title="Program details" titleId="program-details">
             <div className="flex flex-col gap-4">
               <Field label="Program name">{(f) => <Input {...f} value={name} onChange={(e) => setName(e.target.value)} placeholder="CRM Basics" maxLength={80} required />}</Field>
@@ -170,13 +211,13 @@ export function ProgramDetailsForm({
                 )}
               </div>
               <fieldset>
-                <legend className="text-body font-medium text-body">How they open</legend>
+                <legend className="text-body font-medium text-body">When do trainees get each {unitName.toLowerCase()}?</legend>
                 <div className="mt-2 grid gap-3 sm:grid-cols-3">
                   {OPEN_RULES.map((o) => (
-                    <RadioCard key={o.value} name="open-rule" checked={openRule === o.value} onChange={() => setOpenRule(o.value)} title={o.label.replace("the previous one", `the previous ${unitName.toLowerCase()}`)} body={o.body.replace("A new one", `A new ${unitName.toLowerCase()}`)} />
+                    <RadioCard key={o.value} name="open-rule" checked={openRule === o.value} onChange={() => setOpenRule(o.value)} title={o.label} badge={o.value === "daily" ? "Default" : undefined} body={o.body(unitName)} />
                   ))}
                 </div>
-                {!creating && <p className="mt-2 text-caption text-tertiary">Changes apply to running batches too.</p>}
+                <p className="mt-2 text-caption text-tertiary">{creating ? "You can change this later." : "Changes apply to running batches too."}</p>
               </fieldset>
               {!creating && (
                 <Field label="Pass mark" hint="The average quiz and assignment score a trainee needs. New programs start at 70%.">
@@ -206,29 +247,6 @@ export function ProgramDetailsForm({
             )}
           </Card>
         </div>
-
-        {creating && (
-          <Card title="Start from" titleId="start-from" className="self-start">
-            <div role="radiogroup" aria-labelledby="start-from" className="flex flex-col gap-3">
-              <RadioCard name="start" checked={startFrom === "blank"} onChange={() => setStartFrom("blank")} title="Blank program" body={`Starts with one empty ${unitName.toLowerCase()}`} />
-              <RadioCard name="start" checked={startFrom === "copy"} onChange={() => setStartFrom("copy")} title="Copy a program" body={sources.length ? "Everything in a published program" : "No published programs to copy yet"} />
-              {copying && sources.length > 0 && (
-                <Field label="Program to copy">
-                  {(f) => (
-                    <Select {...f} value={copyId} onChange={(e) => setCopyId(e.target.value)}>
-                      {sources.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {`${p.name} · ${p.days} part${p.days === 1 ? "" : "s"}`}
-                        </option>
-                      ))}
-                    </Select>
-                  )}
-                </Field>
-              )}
-              <RadioCard name="start" checked={false} onChange={() => router.push("/train/programs/import")} title="Import from a sheet (.xlsx)" body="One row per activity" />
-            </div>
-          </Card>
-        )}
       </div>
     </form>
   );
