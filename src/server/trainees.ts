@@ -22,6 +22,11 @@ export function statusOf(r: EnrolmentRow): TraineeStatus {
   return r.attention ?? "on_track";
 }
 
+/** Which of a person's enrolments to lead with: a running batch first, else the most recent. */
+export function mainEnrolment<T extends Pick<EnrolmentRow, "started" | "status" | "batchStart">>(rows: T[]): T {
+  return [...rows].sort((a, b) => Number(b.started && b.status !== "completed") - Number(a.started && a.status !== "completed") || b.batchStart.localeCompare(a.batchStart))[0]!;
+}
+
 /** Every trainee in the trainer's batches, with progress, overall score and status (PRD 6.2). */
 export async function trainerTrainees(trainerId: string) {
   const batchIds = await trainerBatchIds(trainerId);

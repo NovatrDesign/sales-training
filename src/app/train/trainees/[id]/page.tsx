@@ -18,21 +18,23 @@ import { loadProgramState } from "@/server/learning";
 import { loadPlans } from "@/server/retraining";
 import { fullName, requireUser } from "@/server/session";
 import { trainerCan } from "@/server/permissions";
-import { STATUS_LABEL, statusOf, traineeForTrainer } from "@/server/trainees";
+import { mainEnrolment, STATUS_LABEL, statusOf, traineeForTrainer } from "@/server/trainees";
+import { cn } from "@/lib/cn";
 
 export const metadata: Metadata = { title: "Trainee" };
 
 const isUuid = (v: string) => /^[0-9a-f-]{36}$/i.test(v);
 
-export default async function TraineeProfile({ params }: { params: Promise<{ id: string }> }) {
+export default async function TraineeProfile({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ e?: string }> }) {
   const trainer = await requireUser("trainer");
   const { id } = await params;
+  const { e } = await searchParams;
   if (!isUuid(id)) notFound();
   const found = await traineeForTrainer(trainer.id, id);
   if (!found) notFound();
   const { user, rows } = found;
-  // the running batch first, else the most recent one
-  const row = [...rows].sort((a, b) => Number(b.started && b.status !== "completed") - Number(a.started && a.status !== "completed") || b.batchStart.localeCompare(a.batchStart))[0]!;
+  // the batch picked in the tabs (or the list), else the running batch, else the most recent one
+  const row = rows.find((r) => r.enrolmentId === e) ?? mainEnrolment(rows);
   const state = await loadProgramState(row.enrolmentId, user.id);
   if (!state) notFound();
   const name = fullName(user);
@@ -143,6 +145,29 @@ export default async function TraineeProfile({ params }: { params: Promise<{ id:
           />
         )}
       </section>
+
+      {rows.length > 1 && (
+        <nav aria-label={`${user.firstName}'s batches`} className="-mb-2 flex flex-wrap gap-2">
+          {[...rows]
+            .sort((a, b) => b.batchStart.localeCompare(a.batchStart))
+            .map((r) => {
+              const on = r.enrolmentId === row.enrolmentId;
+              return (
+                <Link
+                  key={r.enrolmentId}
+                  href={`/train/trainees/${user.id}?e=${r.enrolmentId}`}
+                  aria-current={on ? "page" : undefined}
+                  className={cn("flex flex-col rounded-lg border px-4 py-2.5 text-left", on ? "border-brand-500 bg-brand-50" : "border-subtle bg-surface hover:border-brand-300")}
+                >
+                  <span className={cn("text-body font-semibold", on ? "text-brand-600" : "text-primary")}>{r.batchName}</span>
+                  <span className="text-caption text-tertiary">
+                    {r.programName} · {r.percent}% · {STATUS_LABEL[statusOf(r)].label}
+                  </span>
+                </Link>
+              );
+            })}
+        </nav>
+      )}
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard
