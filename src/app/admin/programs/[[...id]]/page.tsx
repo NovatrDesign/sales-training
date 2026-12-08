@@ -157,11 +157,8 @@ async function ProgramView({ id }: { id: string }) {
                 Preview
               </LinkButton>
             )}
-            {(p.status === "draft" || p.status === "unpublished") && d.batches === 0 ? (
-              <DeleteProgramButton programId={p.id} name={p.name} afterHref="/admin/programs" />
-            ) : (
-              <ArchiveButton programId={p.id} name={p.name} archived={p.status === "archived"} />
-            )}
+            {(p.status !== "draft" || d.batches > 0) && <ArchiveButton programId={p.id} name={p.name} archived={p.status === "archived"} />}
+            <DeleteProgramButton programId={p.id} name={p.name} afterHref="/admin/programs" />
             {d.waiting && <ReviewButton programId={p.id} name={p.name} waiting={d.waiting} />}
           </>
         }

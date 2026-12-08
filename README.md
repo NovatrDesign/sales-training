@@ -169,7 +169,13 @@ Other rules implemented from the PRD:
   "Untitled module" (following the part name), and its rename box opens empty.
 - **New programs** aren't asked for a pass mark or length: they start at 70% with one empty day.
   The pass mark can be changed later on the program's Details page; days are added on the
-  curriculum page. Draft or unpublished programs that no batch has used can be deleted.
+  curriculum page.
+- **Deleting a program** works whatever its status (admins: any program; trainers with "create
+  programs": the ones they're on). If batches have run it, the confirm box says how many batches and
+  trainees are affected and asks for the program's name; the batches and every trainee record in them
+  (progress, scores, submissions, attendance, queries, remarks, retraining plans, ratings) go too,
+  and monthly reports about it stop. Files trainees uploaded stay in storage. Archive instead to hide
+  a program but keep its records.
 - **Settings** (admin): when unanswered queries also
   show in the admin queue, whether password sign-in is on (it can't be turned off until Google
   sign-in is set up), and how long sessions last (from each person's next sign-in). Every change

@@ -72,7 +72,7 @@ export default async function ProgramsPage() {
                   <LinkButton href={`/train/programs/${c.program.id}/preview`} variant="secondary">
                     Preview
                   </LinkButton>
-                  {may["programs.create"] && (c.program.status === "draft" || c.program.status === "unpublished") && c.batches === 0 && <DeleteProgramButton programId={c.program.id} name={c.program.name} />}
+                  {may["programs.create"] && <DeleteProgramButton programId={c.program.id} name={c.program.name} />}
                 </div>
               </li>
             );
