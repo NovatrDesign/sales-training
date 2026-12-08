@@ -93,7 +93,7 @@ export function ProgramDetailsForm({
       }}
       className="flex flex-col gap-[26px]"
     >
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="min-w-0">
         <div className="min-w-0">
           <nav aria-label="Breadcrumb" className="mb-2 flex items-center gap-1.5 text-body text-muted">
             <a href="/train/programs" className="hover:text-brand-600 hover:underline">
@@ -115,36 +115,9 @@ export function ProgramDetailsForm({
             {creating ? "Start with the basics. You can change everything before it’s published." : "Pass mark and audience changes apply to running batches too."}
           </p>
         </div>
-        <div className="flex items-center gap-3">
-          {creating ? (
-            <>
-              <Button type="button" variant="secondary" loading={pending && !goingNext} disabled={pending} onClick={() => submit(false)}>
-                Save draft
-              </Button>
-              <Button type="submit" loading={pending && goingNext} disabled={pending || (copying && !copyId)}>
-                Next: structure
-              </Button>
-            </>
-          ) : (
-            <>
-              <Button type="button" variant="secondary" onClick={() => (!dirty || window.confirm("Discard your changes?")) && router.push(`/train/programs/${mode.programId}`)}>
-                Cancel
-              </Button>
-              <Button type="submit" loading={pending}>
-                Save
-              </Button>
-            </>
-          )}
-        </div>
       </div>
 
       {creating && <ProgramSteps current={1} />}
-
-      {error && (
-        <p role="alert" className="rounded-md border border-[#fda29b] bg-[#fef3f2] px-4 py-3 text-body font-medium text-error">
-          {error}
-        </p>
-      )}
 
       <div className="flex min-w-0 flex-col gap-[26px]">
         <div className="flex min-w-0 flex-col gap-[26px]">
@@ -247,6 +220,34 @@ export function ProgramDetailsForm({
             )}
           </Card>
         </div>
+      </div>
+
+      {error && (
+        <p role="alert" className="rounded-md border border-[#fda29b] bg-[#fef3f2] px-4 py-3 text-body font-medium text-error">
+          {error}
+        </p>
+      )}
+
+      <div className="flex flex-wrap items-center justify-end gap-3">
+        {creating ? (
+          <>
+            <Button type="button" variant="secondary" loading={pending && !goingNext} disabled={pending} onClick={() => submit(false)}>
+              Save draft
+            </Button>
+            <Button type="submit" loading={pending && goingNext} disabled={pending || (copying && !copyId)}>
+              Next: structure
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button type="button" variant="secondary" onClick={() => (!dirty || window.confirm("Discard your changes?")) && router.push(`/train/programs/${mode.programId}`)}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={pending}>
+              Save
+            </Button>
+          </>
+        )}
       </div>
     </form>
   );
