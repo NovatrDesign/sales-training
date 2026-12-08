@@ -97,7 +97,7 @@ export default async function TrainerProfile() {
             <StatCard label="Queries answered" value={answered} sub={`aim: within ${reply}`} href="/train/queries" />
             <StatCard
               label="Average rating"
-              value={rating.average != null ? <span className="inline-flex items-center gap-2">{starsLabel(rating.average)} <Stars value={rating.average} size={18} /></span> : "–"}
+              value={rating.average != null ? <span className="flex flex-wrap items-center gap-x-2 gap-y-1">{starsLabel(rating.average)} <Stars value={rating.average} size={16} /></span> : "–"}
               sub={rating.count ? `from ${rating.count} rating${rating.count === 1 ? "" : "s"} · anonymous` : "no ratings yet"}
               href="/train/reports"
             />

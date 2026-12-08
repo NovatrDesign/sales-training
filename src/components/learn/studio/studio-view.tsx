@@ -169,6 +169,9 @@ export async function StudioView({ userId, selected }: { userId: string; selecte
     const sub = !st.started ? `Starts ${formatDay(st.startsAt).slice(4)}` : e.freeAccess ? (/self.?paced/i.test(e.batchName) ? e.batchName : `${e.batchName} · self paced`) : [e.batchName, where].filter(Boolean).join(" · ");
     return [{ enrolmentId: e.enrolmentId, name: e.programName, sub, status, percent: st.stats.percent, active: e.enrolmentId === active!.enrolmentId }];
   });
+  // Running programs first, finished ones next, ones that haven't started last.
+  const rank = { Ongoing: 0, Completed: 1, Upcoming: 2 } as const;
+  cards.sort((a, b) => rank[a.status] - rank[b.status]);
 
   const unit = state.program.unitName;
   const { groups, weeks, short, eyebrow } = names(state);
