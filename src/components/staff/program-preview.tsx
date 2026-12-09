@@ -178,7 +178,7 @@ async function Body({ a, passMark }: { a: Activity; passMark: number | null }) {
       return cf.fileUrl && OFFICE_EXT.test(cf.fileUrl) ? (
         <OfficeViewer key={a.id} src={await officeViewerFor(cf.fileUrl)} fileUrl={cf.fileUrl} title={a.title} />
       ) : cf.fileUrl ? (
-        <DocumentViewer key={a.id} preview activityId={a.id} fileUrl={cf.fileUrl} pages={cf.pages ?? 0} outline={cf.outline ?? []} startPage={1} title={a.title} />
+        <DocumentViewer key={a.id} preview activityId={a.id} fileUrl={cf.fileUrl} pages={cf.pages ?? 0} outline={cf.outline ?? []} startPage={1} title={a.title} shape={cf.format === "slides" ? "slides" : "page"} />
       ) : (
         <Missing>No file uploaded yet. Upload it in the editor before publishing.</Missing>
       );

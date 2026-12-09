@@ -175,6 +175,12 @@ Other rules implemented from the PRD:
   The pass mark can be changed later on the program's Details page, or set to "No pass mark":
   then scores show without pass or fail, and no below-pass-mark alerts or retraining prompts
   are raised. Key coverage and outcome are optional on every item.
+- **Item pages** all follow the lecture layout: the content first (video, document viewer, quiz,
+  assignment…), then its tag, title and "Raise a query", then for videos and documents a status
+  card ("Completed" or how to complete it, and "Rate this lecture"), then key coverage and outcome,
+  with "Up next" on the right. Slides show in a 16:9 frame and PDFs in a 4:3 one, each with a full
+  screen button; sections are a menu in the viewer's toolbar. PDFs and slides can be rated like
+  videos.
 - **Item icons** follow the material: video for lectures, a slides icon for slide decks (or a
   .ppt/.pptx file), a document icon for PDFs, a book for readings.
 - **PowerPoint and other Office files** open inside the LMS in Microsoft's Office viewer. The

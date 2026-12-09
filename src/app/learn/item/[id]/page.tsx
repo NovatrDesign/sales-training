@@ -31,8 +31,6 @@ import { RateItem } from "@/components/learn/items/rating";
 type Params = { params: Promise<{ id: string }> };
 
 /** Tasks show what they cover before the steps; lectures and readings after the content (Figma 1244:5203, 1244:5020). */
-const coverFirst = (type: string) => type === "assignment" || type === "activity";
-
 /** "Key coverage" and "Outcome" cards. Ones the trainer hasn't written are left out. */
 function AboutCards({ coverage, outcome }: { coverage: string | null; outcome: string | null }) {
   const cards = [
@@ -73,36 +71,33 @@ export default async function ItemPage({ params }: Params) {
   const a = item.activity;
   const day = state.days.find((d) => d.day.order === item.dayOrder)!;
   const blobEnabled = !!process.env.BLOB_READ_WRITE_TOKEN;
-  // Lectures lead with the video and put the title under it (Figma 1244:5020).
-  const videoFirst = a.type === "lecture" && item.status !== "locked";
-  // documents get the page's full width; "Up next" moves under them
-  const wide = a.type === "reading" && item.status !== "locked";
+  // Every item follows the lecture layout (Figma 1244:5020): the content first, then its title,
+  // a status card for videos and documents, then key coverage and outcome; "Up next" on the right.
+  const locked = item.status === "locked";
+  const statusCard = !locked && (a.type === "lecture" || a.type === "reading");
   const after = day.items.slice(day.items.findIndex((i) => i.activity.id === a.id) + 1);
   const titleRow = (
     <div className="flex flex-wrap items-start justify-between gap-4">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2.5">
           <CategoryTag category={item.category} icon={iconOf(a)}>{item.label}</CategoryTag>
-          {videoFirst ? (
-            <span className="text-caption text-muted">{[dayLabel(item.dayOrder, item.unit), a.durationSeconds && formatDuration(a.durationSeconds)].filter(Boolean).join(" · ")}</span>
-          ) : (
-            <ItemStatusBadge status={item.status} />
-          )}
+          <span className="text-caption text-muted">
+            {[
+              dayLabel(item.dayOrder, item.unit),
+              a.type !== "lecture" && kindLabel(item),
+              a.durationSeconds && formatDuration(a.durationSeconds),
+              a.config.pages && `${a.config.pages} pages`,
+              item.dueAt && `Due ${formatDateTime(item.dueAt)}`,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </span>
+          {!statusCard && <ItemStatusBadge status={item.status} />}
           {a.required && <Badge tone="neutral">Required</Badge>}
         </div>
         <h1 className="mt-2 text-[26px] font-bold leading-[1.2] text-primary">{a.title}</h1>
-        {!videoFirst && (
-          <p className="mt-1.5 text-body text-muted">
-            {[kindLabel(item), a.durationSeconds && formatDuration(a.durationSeconds), item.dueAt && `Due ${formatDateTime(item.dueAt)}`].filter(Boolean).join(" · ")}
-          </p>
-        )}
       </div>
-      {item.status !== "locked" && (
-        <div className="flex flex-wrap items-center gap-3">
-          <AskQueryButton blobEnabled={blobEnabled} about={{ id: a.id, title: a.title, label: item.label, category: item.category }} />
-          {videoFirst && a.config.allowMarkComplete && !item.completed && <MarkComplete activityId={a.id} completed={item.completed} />}
-        </div>
-      )}
+      {!locked && <AskQueryButton blobEnabled={blobEnabled} about={{ id: a.id, title: a.title, label: item.label, category: item.category }} />}
     </div>
   );
 
@@ -121,11 +116,9 @@ export default async function ItemPage({ params }: Params) {
           {item.label}
         </span>
       </nav>
-      {!videoFirst && titleRow}
-
-      <div className={cn("grid gap-6", !wide && "lg:grid-cols-[minmax(0,1fr)_330px]")}>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_330px]">
         <div className="flex min-w-0 flex-col gap-6">
-          {item.status === "locked" ? (
+          {locked ? (
             <section className="flex flex-col items-center rounded-xl border border-subtle bg-surface px-6 py-14 text-center">
               <span className="inline-flex size-12 items-center justify-center rounded-full bg-mutedbg text-tertiary">
                 <Lock className="size-5" aria-hidden />
@@ -138,17 +131,14 @@ export default async function ItemPage({ params }: Params) {
               </LinkButton>
             </section>
           ) : (
-            <>
-              {coverFirst(a.type) && <AboutCards coverage={a.coverage} outcome={a.outcome} />}
-              <ItemBody item={item} state={state} userId={user.id} blobEnabled={blobEnabled} />
-              {videoFirst && titleRow}
-              {videoFirst && <LectureStatus item={item} state={state} userId={user.id} />}
-              {!coverFirst(a.type) && <AboutCards coverage={a.coverage} outcome={a.outcome} />}
-            </>
+            <ItemBody item={item} state={state} userId={user.id} blobEnabled={blobEnabled} />
           )}
+          {titleRow}
+          {statusCard && <LectureStatus item={item} state={state} userId={user.id} />}
+          {!locked && <AboutCards coverage={a.coverage} outcome={a.outcome} />}
         </div>
 
-        <aside className={cn("gap-6", wide ? "grid lg:grid-cols-2" : "flex flex-col")}>
+        <aside className="flex flex-col gap-6">
           {a.type === "assignment" && item.status !== "locked" && <HowReviewed item={item} state={state} />}
           <section className="rounded-xl border border-subtle bg-surface p-5 lg:p-6" aria-labelledby="next-title">
             <h2 id="next-title" className="flex items-center gap-2.5 text-title-sm font-bold text-primary">
@@ -232,13 +222,10 @@ async function ItemBody({ item, state, userId, blobEnabled }: { item: ItemState;
           {a.config.fileUrl && OFFICE_EXT.test(a.config.fileUrl) ? (
             <OfficeViewer src={await officeViewerFor(a.config.fileUrl)} fileUrl={a.config.fileUrl} title={a.title} />
           ) : a.config.fileUrl ? (
-            <DocumentViewer activityId={a.id} fileUrl={a.config.fileUrl} pages={a.config.pages ?? 0} outline={a.config.outline ?? []} startPage={item.positionSeconds || 1} title={a.title} />
+            <DocumentViewer activityId={a.id} fileUrl={a.config.fileUrl} pages={a.config.pages ?? 0} outline={a.config.outline ?? []} startPage={item.positionSeconds || 1} title={a.title} shape={a.config.format === "slides" ? "slides" : "page"} />
           ) : (
             <p className="rounded-xl border border-subtle bg-surface p-6 text-body text-secondary">This document hasn&apos;t been uploaded yet.</p>
           )}
-          <div className="flex justify-end">
-            <MarkComplete activityId={a.id} completed={item.completed} />
-          </div>
         </>
       );
     case "assignment": {
@@ -487,11 +474,14 @@ async function LectureStatus({ item, state, userId }: { item: ItemState; state: 
           <span className="inline-flex items-center gap-1.5 font-semibold text-success">
             <Check className="size-4" aria-hidden /> Completed
           </span>
+        ) : a.type === "reading" ? (
+          <>Mark it complete once you&apos;ve gone through it.</>
         ) : (
           <>Watch {a.completionPercent}% of the video to complete it. You&apos;ve watched {item.percent}%.</>
         )}
       </p>
       <div className="flex flex-wrap items-center gap-3">
+        {!item.completed && (a.type === "reading" || a.config.allowMarkComplete) && <MarkComplete activityId={a.id} completed={false} />}
         {rateable(a) && (
           <RateItem activityId={a.id} title={a.title} context={`${dayLabel(item.dayOrder, item.unit)} · ${state.program.name}`} kind="lecture" canRate={item.completed} given={await myRating(userId, a.id)} />
         )}
