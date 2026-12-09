@@ -1,3 +1,4 @@
+import { iconKeyOf } from "@/lib/categories";
 import { unitLabel } from "@/lib/units";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -74,7 +75,7 @@ export default async function TraineeProfile({ params, searchParams }: { params:
     .map((i) => ({
       id: i.activity.id,
       title: `${i.label} · ${i.activity.title}`,
-      meta: [dd(i.dayOrder), i.activity.type === "lecture" ? "Video" : "Reading", i.activity.durationSeconds ? formatDuration(i.activity.durationSeconds) : null, i.activity.config.pages ? `${i.activity.config.pages} pages` : null]
+      meta: [dd(i.dayOrder), ({ video: "Video", slides: "Slides", pdf: "PDF" } as Record<string, string>)[iconKeyOf(i.activity)] ?? "Reading", i.activity.durationSeconds ? formatDuration(i.activity.durationSeconds) : null, i.activity.config.pages ? `${i.activity.config.pages} pages` : null]
         .filter(Boolean)
         .join(" · "),
       dayOrder: i.dayOrder,

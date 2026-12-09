@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { ChevronRight, CircleCheck } from "lucide-react";
-import { CATEGORY, type Category } from "@/lib/categories";
+import { ITEM_ICON, type IconKey } from "@/lib/categories";
 import { EmptyState } from "@/components/ui/card";
 
-type Row = { id: string; title: string; meta: string; category: Category; badge: ReactNode };
+type Row = { id: string; title: string; meta: string; icon: IconKey; badge: ReactNode };
 
 export function PendingList({ rows }: { rows: Row[] }) {
   const [all, setAll] = useState(false);
@@ -16,7 +16,7 @@ export function PendingList({ rows }: { rows: Row[] }) {
     <>
       <ul className="-mx-2 flex flex-col">
         {shown.map((r) => {
-          const Icon = CATEGORY[r.category].icon;
+          const Icon = ITEM_ICON[r.icon];
           return (
             <li key={r.id}>
               <Link href={`/learn/item/${r.id}`} className="flex items-center gap-4 rounded-lg px-2 py-3.5 hover:bg-inset">

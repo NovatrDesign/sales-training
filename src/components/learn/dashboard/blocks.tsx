@@ -3,7 +3,7 @@ import { ChevronRight, Check, FileText, Play } from "lucide-react";
 import { Card, CardLink } from "@/components/ui/card";
 import { LinkButton } from "@/components/ui/button";
 import { ProgressBar, ProgressRing } from "@/components/ui/progress";
-import { iconOf } from "@/lib/categories";
+import { iconKeyOf, iconOf } from "@/lib/categories";
 import { formatDuration } from "@/lib/time";
 import type { ProgramState } from "@/server/learning";
 import { ItemStatusBadge } from "../status";
@@ -106,7 +106,7 @@ export function TodayAndPending({ state, now }: { state: ProgramState; now: Date
     id: i.activity.id,
     title: i.activity.title,
     meta: itemMeta(i, now),
-    category: i.category,
+    icon: iconKeyOf(i.activity),
     badge: <ItemStatusBadge status={i.status} />,
   }));
   return (

@@ -3,8 +3,9 @@
 import {
   Briefcase,
   Check,
-  CircleHelp,
+  ClipboardCheck,
   ClipboardList,
+  ListChecks,
   FileText,
   MapPin,
   MonitorPlay,
@@ -98,19 +99,19 @@ const KINDS: {
   {
     key: "quiz",
     label: "Quiz",
-    icon: <CircleHelp className="size-4" />,
+    icon: <ListChecks className="size-4" />,
     type: "assessment",
   },
   {
     key: "assessment",
     label: "Assessment",
-    icon: <ClipboardList className="size-4" />,
+    icon: <ClipboardCheck className="size-4" />,
     type: "assessment",
   },
   {
     key: "assignment",
     label: "Assignment",
-    icon: <FileText className="size-4" />,
+    icon: <ClipboardList className="size-4" />,
     type: "assignment",
   },
   {

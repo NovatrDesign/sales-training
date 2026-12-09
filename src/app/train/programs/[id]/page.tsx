@@ -12,7 +12,7 @@ import { AddDay, AddSection, DiscardDraft, SubmitButton, WithdrawButton } from "
 import { CurriculumDnd, DayHeaderRow, EmptySectionRow, ItemRow, SectionHeaderRow } from "@/components/staff/curriculum-rows";
 import { Badge, CategoryTag } from "@/components/ui/badge";
 import { Card, PageHeader } from "@/components/ui/card";
-import { categoryOf, iconOf, TYPE_LABEL } from "@/lib/categories";
+import { categoryOf, iconOf, materialOf, TYPE_LABEL } from "@/lib/categories";
 import { cn } from "@/lib/cn";
 import { formatDateTime, formatDay } from "@/lib/time";
 import { checkCurriculum, loadCurriculum, programIdsFor } from "@/server/programs";
@@ -153,7 +153,7 @@ export default async function CurriculumPage({ params, searchParams }: { params:
                 <th className="w-12 px-2 py-3">#</th>
                 <th className="w-36 px-3 py-3">Category</th>
                 <th className="px-3 py-3">Topic</th>
-                <th className="w-20 px-3 py-3">Video</th>
+                <th className="w-24 px-3 py-3">Type</th>
                 <th className="px-3 py-3">Key coverage</th>
                 <th className="px-3 py-3">Outcome</th>
                 <th className="w-20 py-3 pr-4">
@@ -285,7 +285,7 @@ function ItemCells({ a, n, programId }: { a: Item; n: number; programId: string 
         </Link>
         {a.type === "assessment" && <span className="block text-caption font-normal text-tertiary">{a.questions} question{a.questions === 1 ? "" : "s"}</span>}
       </td>
-      <td className="px-3 py-3.5 text-secondary">{a.type === "lecture" ? (a.youtubeId ? "YouTube" : a.jwMediaId ? "JW Player" : <span className="text-error">Missing</span>) : "–"}</td>
+      <td className="px-3 py-3.5 text-secondary">{materialOf(a) ?? (a.type === "lecture" ? <span className="text-error">Missing</span> : "–")}</td>
       <td className="px-3 py-3.5 text-secondary">{a.coverage?.trim() || "–"}</td>
       <td className="px-3 py-3.5 text-secondary">{a.outcome?.trim() || "–"}</td>
     </>
