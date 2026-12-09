@@ -178,7 +178,7 @@ export function VideoPlayer({ activityId, provider, mediaId, startAt, initialPer
 
   return (
     <div className="overflow-hidden rounded-xl bg-[#0c111d]">
-      <div className="relative aspect-video w-full [&_iframe]:absolute [&_iframe]:inset-0 [&_iframe]:size-full" ref={host}>
+      <div className="relative aspect-video max-h-[max(16rem,calc(100dvh-29.5rem))] w-full [&_iframe]:absolute [&_iframe]:inset-0 [&_iframe]:size-full" ref={host}>
         {error && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-6 text-center text-white">
             <PlayCircle className="size-8 opacity-60" aria-hidden />

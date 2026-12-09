@@ -130,7 +130,7 @@ export function DocumentViewer({ activityId, fileUrl, pages, outline, startPage,
       }}
       className="group relative overflow-hidden rounded-xl bg-[#1f2024] focus-visible:shadow-[var(--ring-focus)] focus-visible:outline-none [&:fullscreen]:rounded-none"
     >
-      <div ref={stage} className={cn("flex w-full overflow-auto", full ? "h-screen" : shape === "slides" ? "aspect-video" : "aspect-[4/3]")}>
+      <div ref={stage} className={cn("flex w-full overflow-auto", full ? "h-screen" : "aspect-video max-h-[max(16rem,calc(100dvh-29.5rem))]")}>
         <canvas ref={canvas} className={cn("mx-auto my-auto block shadow-[0_2px_12px_rgba(0,0,0,0.35)]", (!doc || failed) && "hidden")} aria-hidden />
         {!doc && !failed && (
           <p className="m-auto flex items-center gap-2 text-body text-white/70">

@@ -180,7 +180,9 @@ Other rules implemented from the PRD:
   card ("Completed" or how to complete it, and "Rate this lecture"), then key coverage and outcome,
   with "Up next" on the right. PDFs and PDF slides are drawn by the app (pdf.js) in the same dark
   rounded frame as the video, with page, zoom, sections, full screen and download controls over
-  it: slides show whole in 16:9, portrait pages fill the width and scroll. PowerPoint files use
+  it: slides show whole in 16:9, portrait pages fill the width and scroll. Videos, PDFs and slides all
+  use a 16:9 frame whose height is capped to the screen, so the title, status card, Key coverage
+  and Outcome stay in view without scrolling the page. PowerPoint files use
   the Office viewer in a 16:9 frame. PDFs and slides can be rated like
   videos.
 - **Item icons** follow the material: video for lectures, a slides icon for slide decks (or a

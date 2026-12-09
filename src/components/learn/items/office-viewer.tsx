@@ -24,7 +24,7 @@ export function OfficeViewer({ src, fileUrl, title }: { src: string | null; file
         </span>
       </div>
       {src ? (
-        <iframe src={src} title={title} className="block aspect-video w-full flex-1 bg-mutedbg [:fullscreen_&]:aspect-auto [:fullscreen_&]:h-full" allowFullScreen />
+        <iframe src={src} title={title} className="block aspect-video max-h-[max(16rem,calc(100dvh-29.5rem))] w-full flex-1 bg-mutedbg [:fullscreen_&]:aspect-auto [:fullscreen_&]:max-h-none [:fullscreen_&]:h-full" allowFullScreen />
       ) : (
         <p className="px-6 py-16 text-center text-body text-secondary">
           The slide viewer needs the LMS to be on the internet, so it can&apos;t show slides on this test server. Use Download to open the file.
