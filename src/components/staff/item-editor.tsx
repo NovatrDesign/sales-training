@@ -34,6 +34,7 @@ import { uploadFile } from "@/lib/upload-client";
 import { ACCEPT_ATTR } from "@/lib/uploads";
 import { saveItem, type ItemInput } from "@/server/actions/programs";
 import { RadioCard } from "./radio-card";
+import { DEFAULT_WEIGHTS } from "@/lib/scoring";
 
 type Kind =
   | "video"
@@ -64,6 +65,22 @@ export type EditorValue = Omit<
   rubric: { label: string; maxPoints: number }[];
   steps: string[];
   fileName?: string | null;
+};
+
+const W = DEFAULT_WEIGHTS;
+/** What each type is for, shown under the type picker. */
+const HINTS: Record<Kind, string> = {
+  video: "A YouTube or JW Player video. Done when the trainee watches enough of it.",
+  pdf: "A PDF the trainee reads in the LMS.",
+  slides: "A slide deck (PDF or PowerPoint) the trainee views in the LMS.",
+  reading: "A document the trainee reads in the LMS.",
+  quiz: `A short check after a lecture or at the end of a day. Quizzes count ${W.quizzes}% of the overall score; assessments count ${W.assessments}%.`,
+  assessment: `A bigger test at the end of a module or the program. Assessments count ${W.assessments}% of the overall score; quizzes count ${W.quizzes}%.`,
+  assignment: `Work the trainee submits and a trainer scores against a rubric. Counts ${W.assignments}% of the overall score.`,
+  tool: "The trainee tries a tool and confirms they've done it.",
+  inperson: "An activity done in person, marked done by the trainee.",
+  qa: "A live session at a set time. Attendance is recorded.",
+  floor: "A floor readiness check before the trainee starts on the job.",
 };
 
 const KINDS: {
@@ -423,6 +440,9 @@ export function ItemEditor({
                   </button>
                 ))}
               </div>
+              <p className="mt-3 text-caption text-tertiary" aria-live="polite">
+                {HINTS[kind]}
+              </p>
             </Section>
           )}
 
@@ -1151,7 +1171,8 @@ export function ItemEditor({
                   )}
                 </Field>
                 <p className="text-caption text-tertiary">
-                  {passMark == null ? "No pass mark for this program." : `Pass mark: ${passMark}% (set for the whole program).`}
+                  {passMark == null ? "No pass mark for this program." : `Pass mark: ${passMark}% (set for the whole program).`}{" "}
+                  {v.assessmentKind === "assessment" ? `Assessments count ${W.assessments}% of the overall score; quizzes ${W.quizzes}%.` : `Quizzes count ${W.quizzes}% of the overall score; assessments ${W.assessments}%.`}
                 </p>
                 <SwitchRow
                   label="Shuffle questions"
