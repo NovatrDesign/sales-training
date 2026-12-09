@@ -1,76 +1,201 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Download, Maximize2, Minus, Plus } from "lucide-react";
-import { IconButton } from "@/components/ui/button";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ChevronLeft, ChevronRight, Download, FileWarning, Loader2, Maximize2, Minimize2, Minus, Plus } from "lucide-react";
+import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import { saveReadingPage } from "@/server/actions/learn";
 import { cn } from "@/lib/cn";
 
-/** DocumentViewer (Handoff §4.3): page counter, zoom, sections, full screen, Download. Remembers the last page. */
+function Ctl({ label, onClick, disabled, children }: { label: string; onClick: () => void; disabled?: boolean; children: ReactNode }) {
+  return (
+    <button type="button" aria-label={label} title={label} onClick={onClick} disabled={disabled} className="inline-flex size-8 items-center justify-center rounded-full text-white hover:bg-white/15 focus-visible:shadow-[var(--ring-focus)] focus-visible:outline-none disabled:opacity-35">
+      {children}
+    </button>
+  );
+}
+
+/**
+ * DocumentViewer: draws the PDF's pages itself (pdf.js), in the same rounded frame as the video
+ * player, with page, zoom, sections, full screen and download controls over it. Slides use a
+ * 16:9 frame, other documents 4:3. Remembers the last page the trainee was on.
+ */
 export function DocumentViewer({ activityId, fileUrl, pages, outline, startPage, title, preview = false, shape = "page" }: { activityId: string; fileUrl: string; pages: number; outline: { title: string; page: number }[]; startPage: number; title: string; preview?: boolean; shape?: "slides" | "page" }) {
-  const [page, setPage] = useState(Math.min(Math.max(1, startPage || 1), pages || 1));
+  const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [total, setTotal] = useState(pages || 0);
+  const [page, setPage] = useState(Math.max(1, startPage || 1));
   const [zoom, setZoom] = useState(100);
+  const [full, setFull] = useState(false);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  const box = useRef<HTMLDivElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+
+  // load the document
+  useEffect(() => {
+    let cancelled = false;
+    let loaded: PDFDocumentProxy | null = null;
+    setDoc(null);
+    setFailed(false);
+    (async () => {
+      try {
+        const pdfjs = await import("pdfjs-dist");
+        pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
+        loaded = await pdfjs.getDocument({ url: fileUrl, withCredentials: true }).promise;
+        if (cancelled) return void loaded.destroy();
+        setDoc(loaded);
+        setTotal(loaded.numPages);
+        setPage((p) => Math.min(Math.max(1, p), loaded!.numPages));
+      } catch {
+        if (!cancelled) setFailed(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+      void loaded?.destroy();
+    };
+  }, [fileUrl]);
+
+  // keep the frame's size, to fit pages to it
+  useEffect(() => {
+    const el = stage.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setSize({ w: e!.contentRect.width, h: e!.contentRect.height }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  // draw the current page, fitted to the frame, then zoomed
+  useEffect(() => {
+    if (!doc || !canvas.current || !size.w || !size.h) return;
+    let task: RenderTask | null = null;
+    let cancelled = false;
+    (async () => {
+      const pg = await doc.getPage(page);
+      if (cancelled) return;
+      const base = pg.getViewport({ scale: 1 });
+      const pad = 24;
+      // slides (and landscape pages) show whole; portrait pages fill the width and scroll
+      const whole = shape === "slides" || base.width >= base.height;
+      const fit = whole ? Math.min((size.w - pad * 2) / base.width, (size.h - pad * 2) / base.height) : (size.w - pad * 2) / base.width;
+      const dpr = window.devicePixelRatio || 1;
+      const vp = pg.getViewport({ scale: fit * (zoom / 100) * dpr });
+      const c = canvas.current!;
+      c.width = Math.floor(vp.width);
+      c.height = Math.floor(vp.height);
+      c.style.width = `${Math.floor(vp.width / dpr)}px`;
+      c.style.height = `${Math.floor(vp.height / dpr)}px`;
+      task = pg.render({ canvas: c, canvasContext: c.getContext("2d")!, viewport: vp });
+      await task.promise.catch(() => {});
+    })();
+    return () => {
+      cancelled = true;
+      task?.cancel();
+    };
+  }, [doc, page, zoom, size, shape]);
+
+  useEffect(() => {
+    stage.current?.scrollTo({ top: 0 });
+  }, [page]);
+
+  // remember the page
   const saved = useRef(page);
   useEffect(() => {
     const t = setTimeout(() => {
-      if (!preview && saved.current !== page) {
+      if (!preview && doc && saved.current !== page) {
         saved.current = page;
         void saveReadingPage(activityId, page).catch(() => {});
       }
     }, 1500);
     return () => clearTimeout(t);
-  }, [page, activityId, preview]);
+  }, [page, activityId, preview, doc]);
 
-  const go = (p: number) => setPage(Math.min(Math.max(1, p), pages || 1));
-  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const on = () => setFull(document.fullscreenElement === box.current);
+    document.addEventListener("fullscreenchange", on);
+    return () => document.removeEventListener("fullscreenchange", on);
+  }, []);
+
+  const go = (p: number) => setPage(Math.min(Math.max(1, p), total || 1));
+  const section = [...outline].reverse().find((o) => o.page <= page);
+
   return (
-    <div>
-      <div ref={box} className="flex flex-col overflow-hidden rounded-xl border border-subtle bg-surface">
-        <div className="flex flex-wrap items-center gap-2 border-b border-divider px-3 py-2">
-          <IconButton label="Previous page" onClick={() => go(page - 1)} disabled={page <= 1}>
-            <ChevronLeft className="size-4" />
-          </IconButton>
-          <span className="text-body text-secondary" aria-live="polite">
-            Page <span className="font-semibold text-strong">{page}</span> of {pages || "?"}
-          </span>
-          <IconButton label="Next page" onClick={() => go(page + 1)} disabled={!!pages && page >= pages}>
-            <ChevronRight className="size-4" />
-          </IconButton>
-          <span className="mx-2 h-5 w-px bg-divider" aria-hidden />
-          <IconButton label="Zoom out" onClick={() => setZoom((z) => Math.max(50, z - 25))}>
-            <Minus className="size-4" />
-          </IconButton>
-          <span className="w-12 text-center text-body text-secondary">{zoom}%</span>
-          <IconButton label="Zoom in" onClick={() => setZoom((z) => Math.min(200, z + 25))}>
-            <Plus className="size-4" />
-          </IconButton>
-          {outline.length > 0 && (
-            <>
-              <span className="mx-2 h-5 w-px bg-divider" aria-hidden />
-              <select
-                aria-label="Jump to section"
-                value={[...outline].reverse().find((o) => o.page <= page)?.page ?? ""}
-                onChange={(e) => go(Number(e.target.value))}
-                className="h-[33px] max-w-[200px] truncate rounded-md border border-input bg-surface px-2 text-body text-strong"
-              >
-                {!outline.some((o) => o.page <= page) && <option value="">Sections</option>}
-                {outline.map((o) => (
-                  <option key={o.page + o.title} value={o.page}>
-                    {o.title} · p{o.page}
-                  </option>
-                ))}
-              </select>
-            </>
-          )}
-          <IconButton label="Full screen" className="ml-auto" onClick={() => (document.fullscreenElement ? void document.exitFullscreen() : void box.current?.requestFullscreen?.())}>
-            <Maximize2 className="size-4" />
-          </IconButton>
-          <a href={fileUrl} download className="inline-flex h-[33px] items-center gap-2 rounded-md border border-input px-3 text-body font-semibold text-strong hover:bg-inset">
-            <Download className="size-4" aria-hidden /> Download
-          </a>
-        </div>
-        <iframe key={`${page}-${zoom}`} src={`${fileUrl}#page=${page}&zoom=${zoom}&toolbar=0&navpanes=0`} title={title} className={cn("block w-full flex-1 bg-mutedbg [:fullscreen_&]:aspect-auto [:fullscreen_&]:h-full", shape === "slides" ? "aspect-video" : "aspect-[4/3]")} />
+    <div
+      ref={box}
+      tabIndex={0}
+      aria-label={`${title}, page ${page} of ${total || "?"}`}
+      onKeyDown={(e) => {
+        if (e.key === "ArrowRight" || e.key === "PageDown") (e.preventDefault(), go(page + 1));
+        if (e.key === "ArrowLeft" || e.key === "PageUp") (e.preventDefault(), go(page - 1));
+      }}
+      className="group relative overflow-hidden rounded-xl bg-[#1f2024] focus-visible:shadow-[var(--ring-focus)] focus-visible:outline-none [&:fullscreen]:rounded-none"
+    >
+      <div ref={stage} className={cn("flex w-full overflow-auto", full ? "h-screen" : shape === "slides" ? "aspect-video" : "aspect-[4/3]")}>
+        <canvas ref={canvas} className={cn("mx-auto my-auto block shadow-[0_2px_12px_rgba(0,0,0,0.35)]", (!doc || failed) && "hidden")} aria-hidden />
+        {!doc && !failed && (
+          <p className="m-auto flex items-center gap-2 text-body text-white/70">
+            <Loader2 className="size-4 animate-spin" aria-hidden /> Loading document…
+          </p>
+        )}
+        {failed && (
+          <div className="m-auto flex max-w-sm flex-col items-center gap-3 px-6 text-center text-white/80">
+            <FileWarning className="size-6" aria-hidden />
+            <p className="text-body">This document couldn&apos;t be shown here.</p>
+            <a href={fileUrl} download className="inline-flex h-9 items-center gap-2 rounded-md bg-white px-3 text-body font-semibold text-strong">
+              <Download className="size-4" aria-hidden /> Download it
+            </a>
+          </div>
+        )}
       </div>
+
+      {doc && (
+        <div className="absolute inset-x-0 bottom-3 flex justify-center px-3">
+          <div className="flex max-w-full flex-wrap items-center gap-0.5 rounded-full bg-black/70 px-1.5 py-1 text-white shadow-lg backdrop-blur">
+            <Ctl label="Previous page" onClick={() => go(page - 1)} disabled={page <= 1}>
+              <ChevronLeft className="size-4" />
+            </Ctl>
+            <span className="min-w-[64px] px-1 text-center text-caption font-medium tabular-nums" aria-live="polite">
+              {page} / {total}
+            </span>
+            <Ctl label="Next page" onClick={() => go(page + 1)} disabled={page >= total}>
+              <ChevronRight className="size-4" />
+            </Ctl>
+            <span className="mx-1 h-4 w-px bg-white/25" aria-hidden />
+            <Ctl label="Zoom out" onClick={() => setZoom((z) => Math.max(50, z - 25))} disabled={zoom <= 50}>
+              <Minus className="size-4" />
+            </Ctl>
+            <span className="w-11 text-center text-caption tabular-nums">{zoom}%</span>
+            <Ctl label="Zoom in" onClick={() => setZoom((z) => Math.min(250, z + 25))} disabled={zoom >= 250}>
+              <Plus className="size-4" />
+            </Ctl>
+            {outline.length > 0 && (
+              <>
+                <span className="mx-1 h-4 w-px bg-white/25" aria-hidden />
+                <select
+                  aria-label="Jump to section"
+                  value={section?.page ?? ""}
+                  onChange={(e) => go(Number(e.target.value))}
+                  className="h-8 max-w-[170px] truncate rounded-full bg-transparent px-2 text-caption text-white hover:bg-white/15 [&>option]:text-strong"
+                >
+                  {!section && <option value="">Sections</option>}
+                  {outline.map((o) => (
+                    <option key={o.page + o.title} value={o.page}>
+                      {o.title}
+                    </option>
+                  ))}
+                </select>
+              </>
+            )}
+            <span className="mx-1 h-4 w-px bg-white/25" aria-hidden />
+            <Ctl label={full ? "Exit full screen" : "Full screen"} onClick={() => (document.fullscreenElement ? void document.exitFullscreen() : void box.current?.requestFullscreen?.())}>
+              {full ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
+            </Ctl>
+            <a href={fileUrl} download aria-label="Download" title="Download" className="inline-flex size-8 items-center justify-center rounded-full text-white hover:bg-white/15">
+              <Download className="size-4" />
+            </a>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

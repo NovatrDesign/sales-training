@@ -178,8 +178,10 @@ Other rules implemented from the PRD:
 - **Item pages** all follow the lecture layout: the content first (video, document viewer, quiz,
   assignment…), then its tag, title and "Raise a query", then for videos and documents a status
   card ("Completed" or how to complete it, and "Rate this lecture"), then key coverage and outcome,
-  with "Up next" on the right. Slides show in a 16:9 frame and PDFs in a 4:3 one, each with a full
-  screen button; sections are a menu in the viewer's toolbar. PDFs and slides can be rated like
+  with "Up next" on the right. PDFs and PDF slides are drawn by the app (pdf.js) in the same dark
+  rounded frame as the video, with page, zoom, sections, full screen and download controls over
+  it: slides show whole in 16:9, portrait pages fill the width and scroll. PowerPoint files use
+  the Office viewer in a 16:9 frame. PDFs and slides can be rated like
   videos.
 - **Item icons** follow the material: video for lectures, a slides icon for slide decks (or a
   .ppt/.pptx file), a document icon for PDFs, a book for readings.
