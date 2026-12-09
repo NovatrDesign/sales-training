@@ -80,9 +80,10 @@ const HINTS: Record<Kind, string> = {
   tool: "The trainee tries a tool and confirms they've done it.",
   inperson: "An activity done in person, marked done by the trainee.",
   qa: "A live session at a set time. Attendance is recorded.",
-  floor: "A floor readiness check before the trainee starts on the job.",
+  floor: "An older activity type, kept for items made before it was retired. Works like an in-person activity.",
 };
 
+/** Every type an item can be. "floor" is kept for older items but no longer offered in the picker. */
 const KINDS: {
   key: Kind;
   label: string;
@@ -421,7 +422,7 @@ export function ItemEditor({
                 role="radiogroup"
                 aria-label="Activity type"
               >
-                {KINDS.map((k) => (
+                {KINDS.filter((k) => k.key !== "floor").map((k) => (
                   <button
                     key={k.key}
                     type="button"

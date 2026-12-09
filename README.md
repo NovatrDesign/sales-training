@@ -192,6 +192,9 @@ Other rules implemented from the PRD:
   (1–5 stars) and "what should we improve?". One answer per trainee per batch. Results are
   anonymous and show in the trainer's batch report and the admin department report. Trainers
   can be notified (off by email by default).
+- **Floor readiness** is no longer offered as an item type: it behaved exactly like an
+  in-person activity. Items already made with it keep working and keep their tag; spreadsheet
+  rows typed "Floor readiness" import as in-person activities.
 - **Trainer ratings by module**: the trainer profile breaks the lecture and session ratings from
   their batches down by program and unit, with their score from end-of-training feedback.
 - **Migrations 0015 and 0016** (optional pass mark; assessment access and feedback tables) run on

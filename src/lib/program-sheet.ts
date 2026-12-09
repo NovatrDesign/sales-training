@@ -66,8 +66,9 @@ const TYPES: Record<string, Pick<SheetItem, "type" | "format" | "assessmentKind"
   "in-person activity": { type: "activity" },
   activity: { type: "activity" },
   "role play": { type: "activity" },
-  "floor readiness": { type: "floor" },
-  floor: { type: "floor" },
+  // retired type: old sheets still import, as in-person activities
+  "floor readiness": { type: "activity" },
+  floor: { type: "activity" },
 };
 
 const norm = (v: unknown) => String(v ?? "").replace(/\s+/g, " ").trim();
@@ -122,7 +123,7 @@ export function parseProgramSheet(rows: string[][]): SheetPlan {
     if (!typeCell && !title) return; // a row that only names the day
     if (/^(q ?& ?a|qa|q and a|live session)/.test(typeCell)) return void errors.push({ row: n, text: "Q&A sessions need a date and time per batch; add them in the editor after importing." });
     const t = TYPES[typeCell];
-    if (!t) return void errors.push({ row: n, text: `Unknown type “${get(row, "type")}”. Use Video, PDF, Slides, Reading, Quiz, Assessment, Assignment, Tool testing, In-person or Floor readiness.` });
+    if (!t) return void errors.push({ row: n, text: `Unknown type “${get(row, "type")}”. Use Video, PDF, Slides, Reading, Quiz, Assessment, Assignment, Tool testing or In-person.` });
     if (title.length < 2) return void errors.push({ row: n, text: "Every activity needs a title." });
 
     const item: SheetItem = {
