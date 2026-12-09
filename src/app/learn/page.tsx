@@ -14,7 +14,9 @@ import { loadPlans } from "@/server/retraining";
 import { requireUser } from "@/server/session";
 import { RetrainingPlans } from "@/components/learn/dashboard/retraining";
 import { db, schema as s } from "@/db";
-import { inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
+import { feedbackDue } from "@/server/feedback";
+import { TrainingFeedbackForm } from "@/components/learn/dashboard/feedback-form";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -77,6 +79,7 @@ export default async function TraineeDashboard() {
   events.sort((a, b) => a.ymd.localeCompare(b.ymd));
 
   const plans = await loadPlans(active.enrolmentId, { activeOnly: true });
+  const askFeedback = feedbackDue(state, now) && !(await db.query.trainingFeedback.findFirst({ where: eq(s.trainingFeedback.enrolmentId, active.enrolmentId), columns: { id: true } }));
   const planAuthors = plans.length ? await db.query.users.findMany({ where: inArray(s.users.id, plans.map((p) => p.plan.createdBy)) }) : [];
   const trainers = Object.fromEntries(planAuthors.map((u) => [u.id, `${u.firstName} ${u.lastName}`.trim()]));
   const cur = state.currentDay;
@@ -98,6 +101,7 @@ export default async function TraineeDashboard() {
       />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,766fr)_minmax(0,330fr)]">
         <div className="flex min-w-0 flex-col gap-6">
+          {askFeedback && <TrainingFeedbackForm enrolmentId={active.enrolmentId} programName={state.program.name} />}
           <RetrainingPlans plans={plans} trainers={trainers} />
           <ContinueLearning state={state} />
           <TrainingTimeline state={state} />

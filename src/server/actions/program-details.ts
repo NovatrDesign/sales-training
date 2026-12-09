@@ -16,7 +16,7 @@ type Result = { ok: true; href: string } | { ok: false; error: string };
 const details = z.object({
   name: z.string().trim().min(3, "Give the program a name.").max(80, "Keep the name under 80 characters."),
   description: z.string().trim().max(500, "Keep the description under 500 characters."),
-  passMark: z.coerce.number().int().min(40, "Pass mark must be between 40% and 100%.").max(100, "Pass mark must be between 40% and 100%."),
+  passMark: z.number().int().min(40, "Pass mark must be between 40% and 100%.").max(100, "Pass mark must be between 40% and 100%.").nullable(),
   /** null = all employees */
   departmentIds: z.array(z.string().uuid()).max(20).nullable(),
   /** "Day", "Module"… (singular) */

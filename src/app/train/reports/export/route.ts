@@ -60,7 +60,7 @@ export async function GET(req: Request) {
         ...r.weeks.map((w) => [`Week ${w.week}`, w.title, w.days, w.open ? w.percent : null, pct(w.quizAvg), pct(w.assignmentAvg)]),
         [],
         ["Overall score", pct(r.state.scores.overall)],
-        ["Pass mark", r.passMark],
+        ["Pass mark", r.passMark ?? "none"],
         ["Progress %", r.row.percent],
         ["Attendance %", pct(r.state.scores.attendance.percent)],
         ["Status", STATUS_LABEL[r.status].label],

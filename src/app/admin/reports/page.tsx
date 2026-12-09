@@ -17,6 +17,7 @@ import { ProgressBar } from "@/components/ui/progress";
 import { filterRows, monthOptions, monthWindow, overviewStats, PERIODS, reportFilterOptions, reportRows } from "@/server/admin-reports";
 import { requireUser } from "@/server/session";
 import { STATUS_LABEL } from "@/server/trainees";
+import { passes } from "@/lib/pass-mark";
 
 export const metadata: Metadata = { title: "Reports" };
 
@@ -79,7 +80,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
       <div className="grid gap-[26px] sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Trainees in scope" value={st.trainees} sub={st.enrolments !== st.trainees ? `${st.enrolments} enrolments` : undefined} />
-        <StatCard label="Avg score" value={st.avgScore ?? "–"} sub={st.passMark != null ? `pass mark ${st.passMark}` : "pass marks vary by program"} />
+        <StatCard label="Avg score" value={st.avgScore ?? "–"} sub={st.passMark != null ? `pass mark ${st.passMark}` : st.passMarkVaries ? "pass marks vary by program" : "no pass mark"} />
         <StatCard label="Completed" value={st.completed} sub={<span className={st.completed ? "text-success" : ""}>{st.completedLabel}</span>} />
         <StatCard label="Below pass" value={st.below} sub={<span className={st.below ? "text-error" : ""}>{st.retraining ? `${st.retraining} in retraining` : "scored under the pass mark"}</span>} />
       </div>
@@ -124,7 +125,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                         <span className="text-caption">{r.percent}%</span>
                       </span>
                     </Td>
-                    <Td className={r.score != null && r.score < r.passMark ? "font-semibold text-error" : "font-semibold text-primary"}>{r.score ?? "–"}</Td>
+                    <Td className={passes(r.score, r.passMark) === false ? "font-semibold text-error" : "font-semibold text-primary"}>{r.score ?? "–"}</Td>
                     <Td>
                       <Badge tone={s.tone}>{s.label}</Badge>
                     </Td>

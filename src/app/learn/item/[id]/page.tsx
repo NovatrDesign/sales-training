@@ -10,6 +10,9 @@ import { ItemStatusBadge } from "@/components/learn/status";
 import { AskQueryButton } from "@/components/learn/ask-query";
 import { VideoPlayer } from "@/components/learn/items/video-player";
 import { DocumentViewer } from "@/components/learn/items/document-viewer";
+import { RequestStart } from "@/components/learn/items/request-start";
+import { OfficeViewer } from "@/components/learn/items/office-viewer";
+import { OFFICE_EXT, officeViewerFor } from "@/server/file-links";
 import { MarkComplete } from "@/components/learn/items/mark-complete";
 import { AssignmentView } from "@/components/learn/items/assignment-view";
 import { CheckInButton, QuestionBoard, StartAttemptButton, ToolConfirm } from "@/components/learn/items/interactive";
@@ -18,7 +21,7 @@ import { findItemForUser, type ItemState, type ProgramState } from "@/server/lea
 import { fullName, requireUser } from "@/server/session";
 import { formatDateTime, formatDay, formatDuration, formatTime } from "@/lib/time";
 import { cn } from "@/lib/cn";
-import { CATEGORY } from "@/lib/categories";
+import { iconOf } from "@/lib/categories";
 import { ASSIGNMENT_PASS_PERCENT } from "@/lib/scoring";
 import { extraAttempts, retakeLock } from "@/server/retraining";
 import { myRating } from "@/server/ratings";
@@ -72,12 +75,14 @@ export default async function ItemPage({ params }: Params) {
   const blobEnabled = !!process.env.BLOB_READ_WRITE_TOKEN;
   // Lectures lead with the video and put the title under it (Figma 1244:5020).
   const videoFirst = a.type === "lecture" && item.status !== "locked";
+  // documents get the page's full width; "Up next" moves under them
+  const wide = a.type === "reading" && item.status !== "locked";
   const after = day.items.slice(day.items.findIndex((i) => i.activity.id === a.id) + 1);
   const titleRow = (
     <div className="flex flex-wrap items-start justify-between gap-4">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2.5">
-          <CategoryTag category={item.category}>{item.label}</CategoryTag>
+          <CategoryTag category={item.category} icon={iconOf(a)}>{item.label}</CategoryTag>
           {videoFirst ? (
             <span className="text-caption text-muted">{[dayLabel(item.dayOrder, item.unit), a.durationSeconds && formatDuration(a.durationSeconds)].filter(Boolean).join(" · ")}</span>
           ) : (
@@ -118,7 +123,7 @@ export default async function ItemPage({ params }: Params) {
       </nav>
       {!videoFirst && titleRow}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_330px]">
+      <div className={cn("grid gap-6", !wide && "lg:grid-cols-[minmax(0,1fr)_330px]")}>
         <div className="flex min-w-0 flex-col gap-6">
           {item.status === "locked" ? (
             <section className="flex flex-col items-center rounded-xl border border-subtle bg-surface px-6 py-14 text-center">
@@ -127,6 +132,7 @@ export default async function ItemPage({ params }: Params) {
               </span>
               <h2 className="mt-4 text-title-md font-semibold text-primary">This item is locked</h2>
               <p className="mt-1 text-body text-secondary">{item.lockReason}</p>
+              {(item.approval === "needed" || item.approval === "requested") && <RequestStart activityId={a.id} requested={item.approval === "requested"} />}
               <LinkButton href={`/learn/studio/day/${item.dayOrder}`} variant="secondary" className="mt-5">
                 Back to {dayLabel(item.dayOrder, item.unit)}
               </LinkButton>
@@ -142,7 +148,7 @@ export default async function ItemPage({ params }: Params) {
           )}
         </div>
 
-        <aside className="flex flex-col gap-6">
+        <aside className={cn("gap-6", wide ? "grid lg:grid-cols-2" : "flex flex-col")}>
           {a.type === "assignment" && item.status !== "locked" && <HowReviewed item={item} state={state} />}
           <section className="rounded-xl border border-subtle bg-surface p-5 lg:p-6" aria-labelledby="next-title">
             <h2 id="next-title" className="flex items-center gap-2.5 text-title-sm font-bold text-primary">
@@ -152,7 +158,7 @@ export default async function ItemPage({ params }: Params) {
             {after.length ? (
               <ol className="mt-3 flex flex-col">
                 {after.map((i) => {
-                  const Icon = CATEGORY[i.category].icon;
+                  const Icon = iconOf(i.activity);
                   const qaTime = i.activity.type === "qa" && i.status === "scheduled" && i.activity.config.startsAt ? formatTime(new Date(i.activity.config.startsAt)) : null;
                   const inner = (
                     <>
@@ -223,7 +229,9 @@ async function ItemBody({ item, state, userId, blobEnabled }: { item: ItemState;
     case "reading":
       return (
         <>
-          {a.config.fileUrl ? (
+          {a.config.fileUrl && OFFICE_EXT.test(a.config.fileUrl) ? (
+            <OfficeViewer src={await officeViewerFor(a.config.fileUrl)} fileUrl={a.config.fileUrl} title={a.title} />
+          ) : a.config.fileUrl ? (
             <DocumentViewer activityId={a.id} fileUrl={a.config.fileUrl} pages={a.config.pages ?? 0} outline={a.config.outline ?? []} startPage={item.positionSeconds || 1} title={a.title} />
           ) : (
             <p className="rounded-xl border border-subtle bg-surface p-6 text-body text-secondary">This document hasn&apos;t been uploaded yet.</p>
@@ -315,7 +323,7 @@ async function AssessmentPanel({ item, state }: { item: ItemState; state: Progra
           {[
             ["Questions", String(questions.length)],
             ["Time limit", a.config.timeLimitMinutes ? `${a.config.timeLimitMinutes} min` : "None"],
-            ["Pass mark", `${passMark}%`],
+            ["Pass mark", passMark == null ? "None" : `${passMark}%`],
             ["Attempts left", `${Math.max(0, left)} of ${allowed}`],
           ].map(([k, v]) => (
             <div key={k} className="rounded-lg bg-inset px-4 py-3">
@@ -368,7 +376,7 @@ async function AssessmentPanel({ item, state }: { item: ItemState; state: Progra
             {latest.score != null ? (
               <div className="text-right">
                 <p className="text-display font-bold text-primary">{latest.score}%</p>
-                <Badge tone={latest.score >= passMark ? "success" : "error"}>{latest.score >= passMark ? "Passed" : "Below pass"}</Badge>
+                {passMark != null && <Badge tone={latest.score >= passMark ? "success" : "error"}>{latest.score >= passMark ? "Passed" : "Below pass"}</Badge>}
               </div>
             ) : (
               <Badge tone="warning">Waiting for your trainer to mark short answers</Badge>

@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { EmptyState, PageHeader } from "@/components/ui/card";
 import { DayStatusBadge } from "@/components/learn/status";
 import { kindLabel } from "@/components/learn/item-meta";
-import { CATEGORY } from "@/lib/categories";
+import { iconOf } from "@/lib/categories";
 import { formatDay, formatDuration, formatTime } from "@/lib/time";
 import { unitCount, unitLabel } from "@/lib/units";
 import { STATUS_BADGE } from "@/server/learning-badges";
@@ -85,7 +85,7 @@ function ItemChip({ i }: { i: ItemState }) {
 
 function ActivityItem({ i, letter }: { i: ItemState; letter: string }) {
   const locked = i.status === "locked";
-  const Icon = locked ? Lock : CATEGORY[i.category].icon;
+  const Icon = locked ? Lock : iconOf(i.activity);
   const body = (
     <>
       <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600">

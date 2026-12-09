@@ -1,0 +1,1 @@
+ALTER TABLE "programs" ALTER COLUMN "pass_mark" DROP NOT NULL;

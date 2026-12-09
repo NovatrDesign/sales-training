@@ -15,6 +15,10 @@ import { requireUser } from "@/server/session";
 import { trainerCan } from "@/server/permissions";
 import { trainerBatches } from "@/server/staff";
 import { STATUS_LABEL } from "@/server/trainees";
+import { passes, passMarkText, scoreTone } from "@/lib/pass-mark";
+
+import { FeedbackCard } from "@/components/staff/feedback-card";
+import { feedbackSummary } from "@/server/feedback";
 
 export const metadata: Metadata = { title: "Batch report" };
 
@@ -31,7 +35,7 @@ export default async function BatchReportPage({ params, searchParams }: { params
   if (!r) notFound();
   const printing = sp.print === "1";
   const byName = sp.sort === "name";
-  const [people, batches, remarks, ratings] = await Promise.all([reportPeople(user.id), trainerBatches(user.id), sp.remarks !== "0" ? remarksFor(r.rows.map((x) => x.enrolmentId)) : [], batchRatingCard(id)]);
+  const [people, batches, remarks, ratings, feedback] = await Promise.all([reportPeople(user.id), trainerBatches(user.id), sp.remarks !== "0" ? remarksFor(r.rows.map((x) => x.enrolmentId)) : [], batchRatingCard(id), feedbackSummary([id])]);
   const rows = [...r.rows].sort((a, b) => (byName ? a.name.localeCompare(b.name) : (a.score ?? 101) - (b.score ?? 101) || a.percent - b.percent));
   const s = r.stats;
   const targets: ExportTarget[] = batches.map((b) => ({ value: `batch:${b.id}`, label: `Batch report · ${b.name}`, page: `/train/reports/batch/${b.id}` }));
@@ -52,8 +56,12 @@ export default async function BatchReportPage({ params, searchParams }: { params
 
       <div className="grid gap-[26px] sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Completion" value={pc(s.completion)} sub={s.expected != null ? <span className={(s.completion ?? 0) + 5 < s.expected ? "text-error" : "text-success"}>expected {s.expected}%</span> : "not started yet"} />
-        <StatCard label="Average score" value={pc(s.avgScore)} sub={<span className={s.avgScore == null ? "" : s.avgScore >= r.passMark ? "text-success" : "text-error"}>pass mark {r.passMark}%</span>} />
-        <StatCard label="Passing so far" value={`${s.passed} / ${s.trainees}`} sub={<span className={s.below ? "text-error" : ""}>{s.below ? `${s.below} below pass` : s.scored ? "everyone with a score is passing" : "no scores yet"}</span>} />
+        <StatCard label="Average score" value={pc(s.avgScore)} sub={<span className={scoreTone(s.avgScore, r.passMark)}>{passMarkText(r.passMark)}</span>} />
+        {r.passMark == null ? (
+          <StatCard label="Scored so far" value={`${s.scored} / ${s.trainees}`} sub="no pass mark for this program" />
+        ) : (
+          <StatCard label="Passing so far" value={`${s.passed} / ${s.trainees}`} sub={<span className={s.below ? "text-error" : ""}>{s.below ? `${s.below} below pass` : s.scored ? "everyone with a score is passing" : "no scores yet"}</span>} />
+        )}
         <StatCard label="Attendance" value={pc(s.attendance)} sub="live Q&A sessions" />
       </div>
 
@@ -94,7 +102,7 @@ export default async function BatchReportPage({ params, searchParams }: { params
                     <Td>
                       {x.assignmentsDone} of {x.assignmentsTotal}
                     </Td>
-                    <Td className={x.score != null && x.score < r.passMark ? "font-semibold text-error" : "font-semibold text-primary"}>{x.score ?? "–"}</Td>
+                    <Td className={passes(x.score, r.passMark) === false ? "font-semibold text-error" : "font-semibold text-primary"}>{x.score ?? "–"}</Td>
                     <Td className="text-right">
                       <Badge tone={st.tone}>{st.label}</Badge>
                     </Td>
@@ -114,7 +122,7 @@ export default async function BatchReportPage({ params, searchParams }: { params
                 {r.hardest.map((h) => (
                   <li key={h.id} className="flex items-center justify-between gap-3 text-body">
                     <span className="min-w-0 font-medium text-strong">{h.label}</span>
-                    <Badge tone={h.avg! < r.passMark ? "error" : "warning"}>avg {h.avg}%</Badge>
+                    <Badge tone={passes(h.avg, r.passMark) === false ? "error" : "warning"}>avg {h.avg}%</Badge>
                   </li>
                 ))}
               </ul>
@@ -191,6 +199,7 @@ export default async function BatchReportPage({ params, searchParams }: { params
               <p className="text-body text-tertiary">Trainees can rate each lecture and live session once they finish it. Ratings never show who gave them.</p>
             )}
           </Card>
+          <FeedbackCard f={feedback} of={r.rows.length} />
           {sp.remarks !== "0" && remarks.length > 0 && (
             <Card title="Recent remarks" titleId="remarks">
               <ul className="flex flex-col gap-3">

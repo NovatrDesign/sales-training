@@ -6,6 +6,7 @@ import { formatMonth, istYmd, nthWorkingDay } from "@/lib/time";
 import { loadProgramStates } from "@/server/learning";
 import { enrolmentRows } from "@/server/staff";
 import { statusOf, type TraineeStatus } from "@/server/trainees";
+import { passes } from "@/lib/pass-mark";
 
 const DAY = 86_400_000;
 
@@ -26,7 +27,7 @@ export type ReportRow = {
   percent: number;
   expected: number;
   score: number | null;
-  passMark: number;
+  passMark: number | null;
   status: TraineeStatus;
   enrolmentStatus: string;
   completedAt: Date | null;
@@ -154,9 +155,10 @@ export function overviewStats(rows: ReportRow[], month: string | undefined) {
     enrolments: rows.length,
     avgScore: average(scored.map((r) => r.score!)),
     passMark: passMarks.length === 1 ? passMarks[0]! : null,
+    passMarkVaries: passMarks.length > 1,
     completed: completed.length,
     completedLabel: w ? `in ${w.label}` : "all time",
-    below: scored.filter((r) => r.score! < r.passMark).length,
+    below: scored.filter((r) => passes(r.score, r.passMark) === false).length,
     retraining: rows.filter((r) => r.status === "retraining").length,
   };
 }
@@ -249,6 +251,7 @@ export async function departmentReport(deptId: string, period: Period, batchId: 
       expected: average(started.map((r) => r.expected)),
       avgScore: average(scored.map((r) => r.score!)),
       passMark: passMarks.length === 1 ? passMarks[0]! : null,
+      passMarkVaries: passMarks.length > 1,
       retraining: retraining.size,
       retrainingPct: users.size ? Math.round((retraining.size / users.size) * 100) : 0,
     },

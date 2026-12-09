@@ -49,7 +49,7 @@ export function AssignRetrainingButton({
   shortName: string;
   items: RetrainItem[];
   retakes: RetakeOption[];
-  passMark: number;
+  passMark: number | null;
   defaultDue: string;
   today: string;
 }) {
@@ -63,7 +63,7 @@ export function AssignRetrainingButton({
   const [picked, setPicked] = useState<string[]>([]);
   const [showAll, setShowAll] = useState(false);
   const [due, setDue] = useState(defaultDue);
-  const [mark, setMark] = useState(passMark);
+  const [mark, setMark] = useState(passMark ?? 70);
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const chosen = retakes.find((r) => r.id === assessmentId) ?? null;

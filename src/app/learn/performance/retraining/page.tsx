@@ -117,8 +117,8 @@ export default async function RetrainingPage() {
                     {v.retake.pending
                       ? "Submitted. Waiting for your trainer to mark it."
                       : v.retake.score != null
-                        ? `Best retake ${v.retake.score}% · needs ${v.plan.retakePassMark ?? passMark}%`
-                        : `Pass mark ${v.plan.retakePassMark ?? passMark}%${stepsLeft ? ` · unlocks after the step${stepsLeft > 1 ? "s" : ""} above` : ""}`}
+                        ? `Best retake ${v.retake.score}% · needs ${v.plan.retakePassMark ?? passMark ?? 0}%`
+                        : `${(v.plan.retakePassMark ?? passMark) != null ? `Pass mark ${v.plan.retakePassMark ?? passMark}%` : "Retake"}${stepsLeft ? ` · unlocks after the step${stepsLeft > 1 ? "s" : ""} above` : ""}`}
                   </span>
                 </span>
                 {v.retake.passed ? (
@@ -159,7 +159,7 @@ export default async function RetrainingPage() {
                       <span className="min-w-0 truncate">
                         {act?.title ?? "Assessment"} · attempt {t.attempt}
                       </span>
-                      <Badge tone={t.score == null ? "warning" : t.score >= passMark ? "success" : "error"}>{t.score == null ? "Being marked" : `${t.score}%`}</Badge>
+                      <Badge tone={t.score == null ? "warning" : passMark == null ? "neutral" : t.score >= passMark ? "success" : "error"}>{t.score == null ? "Being marked" : `${t.score}%`}</Badge>
                     </li>
                   );
                 })}

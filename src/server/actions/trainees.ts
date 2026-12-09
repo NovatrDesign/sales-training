@@ -66,7 +66,7 @@ export async function assignRetraining(input: z.input<typeof planInput>): Promis
     const a = inProgram.get(d.assessmentId);
     if (!a || a.activity.type !== "assessment") return { ok: false, error: "Pick an assessment to retake." };
     const passMark = state.batch.passMarkOverride ?? state.program.passMark;
-    reason = a.bestScore != null ? `${a.activity.title}: ${a.bestScore}% (pass mark ${passMark}%)` : a.activity.title;
+    reason = a.bestScore != null ? `${a.activity.title}: ${a.bestScore}%${passMark == null ? "" : ` (pass mark ${passMark}%)`}` : a.activity.title;
     const clash = await db.query.retrainingPlans.findFirst({
       where: and(eq(s.retrainingPlans.enrolmentId, row.e.id), eq(s.retrainingPlans.assessmentId, d.assessmentId), eq(s.retrainingPlans.status, "active")),
     });

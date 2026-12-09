@@ -28,6 +28,8 @@ export type ItemState = {
   percent: number;
   positionSeconds: number;
   lockReason: string | null;
+  /** assessments staff open: "batch" waits for the batch to be opened; "needed"/"requested" for this trainee */
+  approval: "batch" | "needed" | "requested" | null;
   dueAt: Date | null;
   upNext: boolean;
   submission: typeof s.submissions.$inferSelect | null;
@@ -92,6 +94,7 @@ type StateData = {
   subs: (typeof s.submissions.$inferSelect)[];
   attempts: (typeof s.assessmentAttempts.$inferSelect)[];
   attend: (typeof s.attendance.$inferSelect)[];
+  access: (typeof s.assessmentAccess.$inferSelect)[];
 };
 
 /**
@@ -108,7 +111,7 @@ async function fetchStateData(pairs: { enrolmentId: string; userId: string }[]):
     .from(s.batches)
     .innerJoin(s.enrolments, eq(s.enrolments.batchId, s.batches.id))
     .where(inArray(s.enrolments.id, ids));
-  const [heads, dayRows, acts, secs, progress, subs, attempts, attend] = await Promise.all([
+  const [heads, dayRows, acts, secs, progress, subs, attempts, attend, access] = await Promise.all([
     db
       .select({ enrolment: s.enrolments, batch: s.batches, version: s.programVersions, program: s.programs })
       .from(s.enrolments)
@@ -135,6 +138,12 @@ async function fetchStateData(pairs: { enrolmentId: string; userId: string }[]):
     db.query.submissions.findMany({ where: inArray(s.submissions.enrolmentId, ids), orderBy: desc(s.submissions.attempt) }),
     db.query.assessmentAttempts.findMany({ where: and(inArray(s.assessmentAttempts.enrolmentId, ids), isNotNull(s.assessmentAttempts.submittedAt)) }),
     db.query.attendance.findMany({ where: inArray(s.attendance.enrolmentId, ids) }),
+    db
+      .select({ x: s.assessmentAccess })
+      .from(s.assessmentAccess)
+      .innerJoin(s.enrolments, eq(s.enrolments.batchId, s.assessmentAccess.batchId))
+      .where(inArray(s.enrolments.id, ids))
+      .then((r) => [...new Map(r.map((y) => [y.x.id, y.x])).values()]),
   ]);
   const owner = new Map(pairs.map((p) => [p.enrolmentId, p.userId]));
   for (const h of heads) {
@@ -151,6 +160,7 @@ async function fetchStateData(pairs: { enrolmentId: string; userId: string }[]):
       subs: subs.filter((x) => x.enrolmentId === id),
       attempts: attempts.filter((x) => x.enrolmentId === id),
       attend: attend.filter((x) => x.enrolmentId === id),
+      access: access.filter((x) => x.batchId === h.batch.id && (x.enrolmentId == null || x.enrolmentId === id)),
     });
   }
   return out;
@@ -168,7 +178,7 @@ export async function computeProgramState(enrolmentId: string, userId: string, n
   return d ? buildProgramState(d, now) : null;
 }
 
-function buildProgramState({ enrolment, batch, version, program, dayRows, acts, secs, progress, subs, attempts, attend }: StateData, now: Date) {
+function buildProgramState({ enrolment, batch, version, program, dayRows, acts, secs, progress, subs, attempts, attend, access }: StateData, now: Date) {
   const progressBy = new Map(progress.map((p) => [p.activityId, p]));
   const subBy = new Map<string, typeof s.submissions.$inferSelect>();
   for (const sub of subs) if (!subBy.has(sub.activityId)) subBy.set(sub.activityId, sub); // latest attempt
@@ -227,6 +237,18 @@ function buildProgramState({ enrolment, batch, version, program, dayRows, acts, 
       if (timeLocked) lockReason = `Unlocks ${formatDateTime(unlockAt).replace(", ", " at ")}`;
       else if (prereqReason) lockReason = prereqReason;
       else if (!free && a.lockUntilLecturesDone && !lecturesDone && !completed) lockReason = "Watch the lectures first";
+      // assessments a trainer or admin opens (for the batch, or per trainee on request)
+      const openBy = a.type === "assessment" ? (a.config.openBy ?? "auto") : "auto";
+      let approval: ItemState["approval"] = null;
+      if (openBy !== "auto" && !completed && !lockReason) {
+        const mine = access.filter((x) => x.activityId === a.id);
+        const open = mine.some((x) => x.status === "approved" && (x.enrolmentId == null || x.enrolmentId === enrolment.id));
+        if (!open) {
+          if (openBy === "trainee") approval = mine.some((x) => x.enrolmentId === enrolment.id && x.status === "requested") ? "requested" : "needed";
+          else approval = "batch";
+          lockReason = approval === "requested" ? "Waiting for your trainer to open it for you" : approval === "needed" ? "Your trainer opens this for you. Ask when you're ready." : "Your trainer opens this assessment when it's time";
+        }
+      }
 
       let status: ItemStatus;
       if (completed) status = "completed";
@@ -261,6 +283,7 @@ function buildProgramState({ enrolment, batch, version, program, dayRows, acts, 
         percent: completed ? 100 : (p?.percent ?? 0),
         positionSeconds: p?.positionSeconds ?? 0,
         lockReason,
+        approval,
         dueAt,
         upNext: false,
         submission: sub,

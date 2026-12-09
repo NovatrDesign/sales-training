@@ -90,7 +90,6 @@ function dayStatus(items: Act[]): { label: string; tone: "success" | "warning" |
     (a) => (a.type === "lecture" && !a.youtubeId && !a.jwMediaId) || (a.type === "reading" && !(a.config as { fileUrl?: string }).fileUrl) || (a.type === "assessment" && !a.questions),
   );
   if (missing) return { label: "Missing content", tone: "error" };
-  if (items.some((a) => !a.coverage?.trim() || !a.outcome?.trim())) return { label: "No outcome", tone: "warning" };
   return { label: "Ready", tone: "success" };
 }
 

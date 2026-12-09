@@ -134,7 +134,6 @@ export function ItemRow({
   sectionId,
   index,
   locked,
-  missing,
   dayLine,
   sectionLine,
   children,
@@ -146,7 +145,6 @@ export function ItemRow({
   /** position among the items of its group (the unit's loose items, or its section) */
   index: number;
   locked: boolean;
-  missing: boolean;
   /** the unit's branch: passes this row, ends at it, or is already over */
   dayLine: "through" | "end" | "none";
   /** the section's branch, for items inside a section */
@@ -172,7 +170,7 @@ export function ItemRow({
   if (inSection) trunks.push({ x: TREE.section, end: sectionLine === "end" });
   const gripLeft = inSection ? 68 : 36;
   return (
-    <tr ref={row} {...(locked ? {} : props)} className={cn("group border-b border-subtle align-top", missing && "bg-[#fffcf5]", marker(over))}>
+    <tr ref={row} {...(locked ? {} : props)} className={cn("group border-b border-subtle align-top", marker(over))}>
       <td className="relative w-[104px] py-3" style={{ paddingLeft: gripLeft }}>
         <Lines trunks={trunks} elbow={{ from: inSection ? TREE.section : TREE.day, to: gripLeft + (locked ? 8 : 0), y }} />
         {locked ? (

@@ -20,6 +20,7 @@ import { fullName, requireUser } from "@/server/session";
 import { trainerCan } from "@/server/permissions";
 import { mainEnrolment, STATUS_LABEL, statusOf, traineeForTrainer } from "@/server/trainees";
 import { cn } from "@/lib/cn";
+import { passes, passMarkText, scoreTone } from "@/lib/pass-mark";
 
 export const metadata: Metadata = { title: "Trainee" };
 
@@ -81,7 +82,7 @@ export default async function TraineeProfile({ params, searchParams }: { params:
     }));
   const retakes: RetakeOption[] = state.items
     .filter((i) => i.activity.type === "assessment")
-    .map((i) => ({ id: i.activity.id, title: i.activity.title, dayOrder: i.dayOrder, score: i.bestScore, below: i.bestScore != null && i.bestScore < passMark }))
+    .map((i) => ({ id: i.activity.id, title: i.activity.title, dayOrder: i.dayOrder, score: i.bestScore, below: passes(i.bestScore, passMark) === false }))
     .sort((a, b) => Number(b.below) - Number(a.below));
   const activePlans = plans.filter((p) => p.plan.status === "active");
   const pastPlans = plans.filter((p) => p.plan.status !== "active").slice(0, 3);
@@ -94,8 +95,8 @@ export default async function TraineeProfile({ params, searchParams }: { params:
       if (pending) {
         results.push({ key: i.activity.id, title: i.activity.title, score: "–", result: { label: "To review", tone: "warning" }, href: `/train/reviews/${pending.id}`, action: "Review" });
       } else if (i.bestScore != null) {
-        const passed = i.bestScore >= passMark;
-        results.push({ key: i.activity.id, title: i.activity.title, score: `${i.bestScore}%`, result: { label: passed ? "Passed" : "Below pass", tone: passed ? "success" : "error" }, href: null, action: "" });
+        const passed = passes(i.bestScore, passMark);
+        results.push({ key: i.activity.id, title: i.activity.title, score: `${i.bestScore}%`, result: passed == null ? { label: "Scored", tone: "neutral" } : { label: passed ? "Passed" : "Below pass", tone: passed ? "success" : "error" }, href: null, action: "" });
       }
     } else if (i.activity.type === "assignment" && i.submission && i.submission.status !== "draft") {
       const sub = i.submission;
@@ -173,7 +174,7 @@ export default async function TraineeProfile({ params, searchParams }: { params:
         <StatCard
           label="Overall score"
           value={state.scores.overall ?? "–"}
-          sub={state.scores.overall == null ? "no scores yet" : <span className={state.scores.overall >= passMark ? "text-success" : "text-error"}>pass mark {passMark}</span>}
+          sub={state.scores.overall == null ? "no scores yet" : <span className={scoreTone(state.scores.overall, passMark)}>{passMarkText(passMark)}</span>}
         />
         <StatCard
           label="Progress"

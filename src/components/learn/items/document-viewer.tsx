@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Download, Minus, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, Maximize2, Minus, Plus } from "lucide-react";
 import { IconButton } from "@/components/ui/button";
 import { saveReadingPage } from "@/server/actions/learn";
 import { cn } from "@/lib/cn";
@@ -22,9 +22,10 @@ export function DocumentViewer({ activityId, fileUrl, pages, outline, startPage,
   }, [page, activityId, preview]);
 
   const go = (p: number) => setPage(Math.min(Math.max(1, p), pages || 1));
+  const box = useRef<HTMLDivElement>(null);
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_220px]">
-      <div className="overflow-hidden rounded-xl border border-subtle bg-surface">
+    <div className={cn("grid gap-4", outline.length > 0 && "lg:grid-cols-[minmax(0,1fr)_220px]")}>
+      <div ref={box} className="flex flex-col overflow-hidden rounded-xl border border-subtle bg-surface">
         <div className="flex flex-wrap items-center gap-2 border-b border-divider px-3 py-2">
           <IconButton label="Previous page" onClick={() => go(page - 1)} disabled={page <= 1}>
             <ChevronLeft className="size-4" />
@@ -43,11 +44,14 @@ export function DocumentViewer({ activityId, fileUrl, pages, outline, startPage,
           <IconButton label="Zoom in" onClick={() => setZoom((z) => Math.min(200, z + 25))}>
             <Plus className="size-4" />
           </IconButton>
-          <a href={fileUrl} download className="ml-auto inline-flex h-[33px] items-center gap-2 rounded-md border border-input px-3 text-body font-semibold text-strong hover:bg-inset">
+          <IconButton label="Full screen" className="ml-auto" onClick={() => (document.fullscreenElement ? void document.exitFullscreen() : void box.current?.requestFullscreen?.())}>
+            <Maximize2 className="size-4" />
+          </IconButton>
+          <a href={fileUrl} download className="inline-flex h-[33px] items-center gap-2 rounded-md border border-input px-3 text-body font-semibold text-strong hover:bg-inset">
             <Download className="size-4" aria-hidden /> Download
           </a>
         </div>
-        <iframe key={`${page}-${zoom}`} src={`${fileUrl}#page=${page}&zoom=${zoom}&toolbar=0&navpanes=0`} title={title} className="block h-[70vh] min-h-[420px] w-full bg-mutedbg" />
+        <iframe key={`${page}-${zoom}`} src={`${fileUrl}#page=${page}&zoom=${zoom}&toolbar=0&navpanes=0`} title={title} className="block h-[calc(100vh-220px)] min-h-[480px] w-full flex-1 bg-mutedbg [:fullscreen_&]:h-full" />
       </div>
       {outline.length > 0 && (
         <nav aria-label="Outline" className="self-start rounded-xl border border-subtle bg-surface p-3">

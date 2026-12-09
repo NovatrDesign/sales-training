@@ -48,7 +48,7 @@ export default async function AssessmentResultPage({ params }: { params: Promise
         <StatCard
           label="Your score"
           value={marked ? `${latest.score}%` : "Being marked"}
-          sub={marked ? <span className={latest.score! >= passMark ? "text-success" : "text-error"}>{latest.score! >= passMark ? "Passed" : "Below pass"} · pass mark {passMark}%</span> : "your trainer marks short answers"}
+          sub={marked ? (passMark == null ? "no pass mark" : <span className={latest.score! >= passMark ? "text-success" : "text-error"}>{latest.score! >= passMark ? "Passed" : "Below pass"} · pass mark {passMark}%</span>) : "your trainer marks short answers"}
         />
         <StatCard
           label="Batch average"
@@ -140,7 +140,7 @@ export default async function AssessmentResultPage({ params }: { params: Promise
                 {r.attempts.map((t) => (
                   <li key={t.id} className="flex items-center justify-between gap-3 text-body text-body">
                     Attempt {t.attempt}
-                    <Badge tone={t.score == null ? "warning" : t.score >= passMark ? "success" : "error"}>{t.score == null ? "Being marked" : `${t.score}%`}</Badge>
+                    <Badge tone={t.score == null ? "warning" : passMark == null ? "neutral" : t.score >= passMark ? "success" : "error"}>{t.score == null ? "Being marked" : `${t.score}%`}</Badge>
                   </li>
                 ))}
               </ul>

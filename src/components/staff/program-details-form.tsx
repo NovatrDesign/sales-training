@@ -7,30 +7,15 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, Input, Select, Textarea } from "@/components/ui/form";
 import { useToast } from "@/components/ui/toast";
-import { cn } from "@/lib/cn";
 import { createProgram, updateProgramDetails } from "@/server/actions/program-details";
 import { ProgramSteps } from "./program-steps";
+import { RadioCard } from "./radio-card";
 import { cleanUnitName, OPEN_RULES, UNIT_PRESETS, unitLabel, unitPlural, type OpenRule } from "@/lib/units";
 
 type Option = { id: string; name: string };
 type Source = Option & { days: number; items: number };
 
 const PASS_MARKS = [50, 55, 60, 65, 70, 75, 80, 85, 90];
-
-function RadioCard({ name, checked, onChange, title, body, badge, disabled, className }: { name: string; checked: boolean; onChange: () => void; title: string; body?: string; badge?: string; disabled?: boolean; className?: string }) {
-  return (
-    <label className={cn("flex items-start gap-3 rounded-lg border px-4 py-3", disabled ? "cursor-not-allowed border-input opacity-60" : "cursor-pointer", !disabled && (checked ? "border-brand-500 bg-brand-25" : "border-input hover:bg-inset"), className)}>
-      <input type="radio" name={name} checked={checked} onChange={onChange} disabled={disabled} className="mt-0.5 size-4 shrink-0 accent-[var(--brand-600)]" />
-      <span className="min-w-0">
-        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-body font-semibold text-primary">
-          {title}
-          {badge && <span className="rounded-full bg-brand-50 px-2 py-0.5 text-caption font-medium text-brand-700">{badge}</span>}
-        </span>
-        {body && <span className="mt-0.5 block text-caption text-tertiary">{body}</span>}
-      </span>
-    </label>
-  );
-}
 
 /** "New program" › Details (Figma 1268:3015), also used to edit an existing program's details. */
 export function ProgramDetailsForm({
@@ -44,14 +29,14 @@ export function ProgramDetailsForm({
   departments: Option[];
   /** published programs that can be copied */
   sources?: Source[];
-  initial?: { name: string; description: string; passMark: number; departmentIds: string[] | null; unitName: string; openRule: OpenRule };
+  initial?: { name: string; description: string; passMark: number | null; departmentIds: string[] | null; unitName: string; openRule: OpenRule };
 }) {
   const router = useRouter();
   const { toast } = useToast();
   const [pending, start] = useTransition();
   const [name, setName] = useState(initial?.name ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
-  const [passMark, setPassMark] = useState(initial?.passMark ?? 70);
+  const [passMark, setPassMark] = useState<number | null>(initial === undefined ? 70 : initial.passMark);
   const startUnit = initial?.unitName ?? "Day";
   const [unitChoice, setUnitChoice] = useState<string>((UNIT_PRESETS as readonly string[]).includes(startUnit) ? startUnit : "custom");
   const [customUnit, setCustomUnit] = useState((UNIT_PRESETS as readonly string[]).includes(startUnit) ? "" : startUnit);
@@ -193,10 +178,11 @@ export function ProgramDetailsForm({
                 <p className="mt-2 text-caption text-tertiary">{creating ? "You can change this later." : "Changes apply to running batches too."}</p>
               </fieldset>
               {!creating && (
-                <Field label="Pass mark" hint="The average quiz and assignment score a trainee needs. New programs start at 70%.">
+                <Field label="Pass mark (optional)" hint={passMark == null ? "Scores are shown without pass or fail, and nobody is flagged for a low score." : "The average quiz and assignment score a trainee needs. Choose “No pass mark” if this program doesn't need one."}>
                   {(f) => (
-                    <Select {...f} value={passMark} onChange={(e) => setPassMark(Number(e.target.value))} className="sm:max-w-[240px]">
-                      {[...new Set([...PASS_MARKS, passMark])].sort((a, b) => a - b).map((n) => (
+                    <Select {...f} value={passMark ?? ""} onChange={(e) => setPassMark(e.target.value === "" ? null : Number(e.target.value))} className="sm:max-w-[240px]">
+                      <option value="">No pass mark</option>
+                      {[...new Set([...PASS_MARKS, ...(passMark == null ? [] : [passMark])])].sort((a, b) => a - b).map((n) => (
                         <option key={n} value={n}>
                           {n}%
                         </option>

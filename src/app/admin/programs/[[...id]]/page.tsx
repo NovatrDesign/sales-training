@@ -244,7 +244,7 @@ async function ProgramView({ id }: { id: string }) {
             </ul>
             <dl className="mt-5 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2.5 text-body">
               <dt className="text-tertiary">Pass mark</dt>
-              <dd className="text-right font-semibold text-primary">{p.passMark}%</dd>
+              <dd className="text-right font-semibold text-primary">{p.passMark == null ? "None" : `${p.passMark}%`}</dd>
               <dt className="text-tertiary">Length</dt>
               <dd className="text-right text-secondary">{p.freeAccess ? "Self paced" : unitCount(d.days.length, unit)}</dd>
               <dt className="text-tertiary">Opens</dt>

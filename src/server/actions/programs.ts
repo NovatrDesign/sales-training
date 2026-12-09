@@ -384,6 +384,7 @@ const itemInput = z.object({
   shuffle: z.boolean().optional(),
   showAnswers: z.boolean().optional(),
   lockUntilLecturesDone: z.boolean().optional(),
+  openBy: z.enum(["auto", "batch", "trainee"]).optional(),
   questions: z.array(question).max(100).optional(),
   // qa
   startsAt: z.string().max(40).optional(),
@@ -456,6 +457,7 @@ export async function saveItem(input: ItemInput): Promise<{ ok: true; href: stri
         config.attempts = d.attempts ?? 1;
         config.shuffle = !!d.shuffle;
         config.showAnswers = !!d.showAnswers;
+        if (d.openBy && d.openBy !== "auto") config.openBy = d.openBy;
         row.lockUntilLecturesDone = !!d.lockUntilLecturesDone;
         for (const q of d.questions ?? []) if (q.kind === "mcq" && q.correct >= q.options.length) return { ok: false, error: `Mark the correct option for “${q.text}”.` };
         break;

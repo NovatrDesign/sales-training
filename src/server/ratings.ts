@@ -154,3 +154,65 @@ export async function ratingExportRows(batchIds: string[]): Promise<(string | nu
   }
   return rows;
 }
+
+export type ModuleRatings = {
+  programId: string;
+  programName: string;
+  unitName: string;
+  /** the trainer's score from end-of-training feedback in their batches of this program */
+  feedback: Summary;
+  modules: { order: number; title: string; average: number; count: number }[];
+};
+
+/**
+ * A trainer's ratings broken down by program and module (unit): lecture and session ratings given in
+ * batches they run, averaged per unit. Units with the same number across program versions merge.
+ */
+export async function trainerRatingsByModule(trainerId: string): Promise<ModuleRatings[]> {
+  const rows = await db
+    .select({
+      programId: s.programs.id,
+      programName: s.programs.name,
+      unitName: s.programs.unitName,
+      order: s.days.order,
+      title: s.days.title,
+      avg: avg(s.ratings.stars),
+      n: count(),
+    })
+    .from(s.ratings)
+    .innerJoin(s.batchTrainers, and(eq(s.batchTrainers.batchId, s.ratings.batchId), eq(s.batchTrainers.userId, trainerId)))
+    .innerJoin(s.activities, eq(s.activities.id, s.ratings.activityId))
+    .innerJoin(s.days, eq(s.days.id, s.activities.dayId))
+    .innerJoin(s.programVersions, eq(s.programVersions.id, s.days.versionId))
+    .innerJoin(s.programs, eq(s.programs.id, s.programVersions.programId))
+    .groupBy(s.programs.id, s.programs.name, s.programs.unitName, s.days.order, s.days.title);
+  const fb = await db
+    .select({ programId: s.programVersions.programId, avg: avg(s.trainingFeedback.trainer), n: count() })
+    .from(s.trainingFeedback)
+    .innerJoin(s.batchTrainers, and(eq(s.batchTrainers.batchId, s.trainingFeedback.batchId), eq(s.batchTrainers.userId, trainerId)))
+    .innerJoin(s.batches, eq(s.batches.id, s.trainingFeedback.batchId))
+    .innerJoin(s.programVersions, eq(s.programVersions.id, s.batches.programVersionId))
+    .groupBy(s.programVersions.programId);
+
+  const out = new Map<string, ModuleRatings>();
+  const sums = new Map<string, { title: string; total: number; n: number }>();
+  for (const r of rows) {
+    if (!out.has(r.programId)) out.set(r.programId, { programId: r.programId, programName: r.programName, unitName: r.unitName, feedback: summary(fb.find((f) => f.programId === r.programId)), modules: [] });
+    const key = `${r.programId}:${r.order}`;
+    const cur = sums.get(key) ?? { title: r.title, total: 0, n: 0 };
+    cur.total += Number(r.avg) * r.n;
+    cur.n += r.n;
+    sums.set(key, cur);
+  }
+  for (const [key, v] of sums) {
+    const [programId, order] = key.split(":");
+    out.get(programId!)!.modules.push({ order: Number(order), title: v.title, average: Math.round((v.total / v.n) * 10) / 10, count: v.n });
+  }
+  // programs with feedback but no item ratings yet
+  for (const f of fb) {
+    if (out.has(f.programId)) continue;
+    const p = await db.query.programs.findFirst({ where: eq(s.programs.id, f.programId), columns: { name: true, unitName: true } });
+    if (p) out.set(f.programId, { programId: f.programId, programName: p.name, unitName: p.unitName, feedback: summary(f), modules: [] });
+  }
+  return [...out.values()].map((p) => ({ ...p, modules: p.modules.sort((a, b) => a.order - b.order) })).sort((a, b) => a.programName.localeCompare(b.programName));
+}

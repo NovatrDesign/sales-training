@@ -97,6 +97,7 @@ export async function itemEditorData(programId: string, activityId: string | nul
     shuffle: !!cf.shuffle,
     showAnswers: !!cf.showAnswers,
     lockUntilLecturesDone: a.lockUntilLecturesDone,
+    openBy: cf.openBy ?? "auto",
     questions: qs.map((q) =>
       q.kind === "mcq" ? { kind: "mcq" as const, text: q.text, options: q.options ?? ["", ""], correct: q.correct ?? 0, marks: q.marks } : { kind: "short" as const, text: q.text, modelAnswer: q.modelAnswer ?? "", marks: q.marks },
     ),

@@ -1,4 +1,4 @@
-import { CircleHelp, FileText, MessageSquare, Users, Video, Briefcase, type LucideIcon } from "lucide-react";
+import { BookOpen, Briefcase, CircleHelp, FileText, MessageSquare, Presentation, Users, Video, type LucideIcon } from "lucide-react";
 
 /** Content categories (Handoff §2.3). Colours are CSS vars --cat-<key>-bg / -fg. */
 export type Category = "lecture" | "assignment" | "assessment" | "qa" | "activity" | "floor";
@@ -28,3 +28,17 @@ export const TYPE_LABEL: Record<ActivityType, string> = {
   activity: "Activity",
   floor: "Floor readiness",
 };
+
+/**
+ * The icon for one item, by what it holds: a video, slides, a PDF or a reading for lectures;
+ * otherwise its category's icon.
+ */
+export function iconOf(a: { type: ActivityType; youtubeId?: string | null; jwMediaId?: string | null; config?: { format?: string; fileUrl?: string } | null }): LucideIcon {
+  if (a.type !== "lecture" && a.type !== "reading") return CATEGORY[categoryOf(a.type)].icon;
+  if (a.youtubeId || a.jwMediaId) return Video;
+  const format = a.config?.format ?? (a.config?.fileUrl ? (/\.pptx?($|\?)/i.test(a.config.fileUrl) ? "slides" : "pdf") : undefined);
+  if (format === "slides") return Presentation;
+  if (format === "pdf") return FileText;
+  if (a.type === "reading") return BookOpen;
+  return Video;
+}

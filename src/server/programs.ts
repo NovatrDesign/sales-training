@@ -202,9 +202,7 @@ export function checkCurriculum(c: Curriculum): { ok: string[]; issues: Issue[] 
   if (noFile.length) issues.push({ level: "error", text: `${noFile.length} PDF${noFile.length === 1 ? " or slide deck has" : "s or slide decks have"} no file · ${noFile.slice(0, 2).map((a) => `${dd(a.dayOrder)} ${a.title}`).join(", ")}` });
   const noQs = items.filter((a) => a.type === "assessment" && !a.questions);
   if (noQs.length) issues.push({ level: "error", text: `${noQs.length} quiz${noQs.length === 1 ? " has" : "zes have"} no questions · ${noQs.slice(0, 2).map((a) => a.title).join(", ")}` });
-  ok.push(`Pass mark set: ${c.program.passMark}%`);
-  const noOutcome = items.filter((a) => !a.coverage?.trim() || !a.outcome?.trim());
-  if (noOutcome.length) issues.push({ level: "warning", text: `${noOutcome.length} activit${noOutcome.length === 1 ? "y has" : "ies have"} no coverage or outcome yet · ${noOutcome.slice(0, 2).map((a) => `${dd(a.dayOrder)} ${a.title}`).join(", ")}` });
+  ok.push(c.program.passMark == null ? "No pass mark: scores show without pass or fail" : `Pass mark set: ${c.program.passMark}%`);
   return { ok, issues };
 }
 

@@ -251,7 +251,7 @@ function value(key: string, v: unknown, n: Lookup, action: string): string {
   if (v == null || v === "") return "–";
   if (action === "settings.update") return settingValue(key, v);
   if (key === "role") return ROLE[String(v)] ?? String(v);
-  if (key === "passMark") return `${v}%`;
+  if (key === "passMark") return v == null ? "none" : `${v}%`;
   if (key === "audienceDepartmentIds") return Array.isArray(v) ? v.map((x) => n.name(x, "Unknown")).join(", ") || "Nobody yet" : "All employees";
   if (key === "added" || key === "removed") return plural(arr(v).length, "trainee");
   if (key === "via") return v === "import" ? "CSV import" : "Invite";

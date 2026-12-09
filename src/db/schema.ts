@@ -154,7 +154,8 @@ export const programs = pgTable("programs", {
   /** null = all employees; otherwise department ids */
   audienceDepartmentIds: jsonb("audience_department_ids").$type<string[] | null>(),
   ownerId: uuid("owner_id").references(() => users.id),
-  passMark: integer("pass_mark").notNull().default(70),
+  /** null: the program has no pass mark, so scores are shown without pass or fail */
+  passMark: integer("pass_mark").default(70),
   lengthDays: integer("length_days").notNull(),
   freeAccess: boolean("free_access").notNull().default(false),
   /** what the program is split into: "Day", "Module", "Chapter"… (singular, shown as "Module 03") */
@@ -251,6 +252,8 @@ export type ActivityConfig = {
   room?: string;
   /** lecture */
   allowMarkComplete?: boolean;
+  /** assessment: opens by itself (default), when staff open it for the batch, or per trainee on approval */
+  openBy?: "auto" | "batch" | "trainee";
 };
 
 export const activities = pgTable(
@@ -656,6 +659,56 @@ export const ratings = pgTable(
     ...timestamps,
   },
   (t) => [uniqueIndex("ratings_activity_user_idx").on(t.activityId, t.userId), index("ratings_batch_idx").on(t.batchId)],
+);
+
+/**
+ * Assessments that open only when staff say so (config.openBy): a row with no enrolment opens the
+ * assessment for the whole batch; a row with an enrolment is one trainee's request ("requested")
+ * or approval ("approved").
+ */
+export const assessmentAccess = pgTable(
+  "assessment_access",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    activityId: uuid("activity_id")
+      .notNull()
+      .references(() => activities.id, { onDelete: "cascade" }),
+    batchId: uuid("batch_id")
+      .notNull()
+      .references(() => batches.id, { onDelete: "cascade" }),
+    enrolmentId: uuid("enrolment_id").references(() => enrolments.id, { onDelete: "cascade" }),
+    status: text("status").$type<"requested" | "approved">().notNull(),
+    requestedAt: timestamp("requested_at", { withTimezone: true }).notNull().defaultNow(),
+    decidedBy: uuid("decided_by").references(() => users.id, { onDelete: "set null" }),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+  },
+  (t) => [index("assessment_access_batch_idx").on(t.batchId, t.activityId), index("assessment_access_enrolment_idx").on(t.enrolmentId)],
+);
+
+/**
+ * End-of-training feedback: one per enrolment, given after the last day. Anonymous to staff like
+ * ratings: user-level rows are never shown with names, only averages and comments per batch.
+ */
+export const trainingFeedback = pgTable(
+  "training_feedback",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    enrolmentId: uuid("enrolment_id")
+      .notNull()
+      .references(() => enrolments.id, { onDelete: "cascade" }),
+    batchId: uuid("batch_id")
+      .notNull()
+      .references(() => batches.id, { onDelete: "cascade" }),
+    /** 1–5 */
+    overall: integer("overall").notNull(),
+    /** 1–5: how the trainer did */
+    trainer: integer("trainer").notNull(),
+    /** 1–5: how useful the content was for the job */
+    content: integer("content").notNull(),
+    improve: text("improve"),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("training_feedback_enrolment_idx").on(t.enrolmentId), index("training_feedback_batch_idx").on(t.batchId)],
 );
 
 /** Monthly report emails (PRD 8.9: 1st of the month, 9:00 AM, to named recipients). */

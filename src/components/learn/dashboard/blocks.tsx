@@ -3,7 +3,7 @@ import { ChevronRight, Check, FileText, Play } from "lucide-react";
 import { Card, CardLink } from "@/components/ui/card";
 import { LinkButton } from "@/components/ui/button";
 import { ProgressBar, ProgressRing } from "@/components/ui/progress";
-import { CATEGORY } from "@/lib/categories";
+import { iconOf } from "@/lib/categories";
 import { formatDuration } from "@/lib/time";
 import type { ProgramState } from "@/server/learning";
 import { ItemStatusBadge } from "../status";
@@ -29,7 +29,7 @@ export function ContinueLearning({ state }: { state: ProgramState }) {
   const a = next.activity;
   const left = a.durationSeconds ? Math.max(0, a.durationSeconds - next.positionSeconds) : null;
   const moreToday = (state.currentDay?.items.filter((i) => !i.completed && i.activity.id !== a.id && i.status !== "locked").length ?? 0);
-  const Icon = CATEGORY[next.category].icon;
+  const Icon = iconOf(next.activity);
   return (
     <section data-tour="continue" aria-labelledby="continue-title" className="relative overflow-hidden rounded-xl bg-brand-950 p-6 text-white">
       <p className="text-body text-white/70">Continue learning · {dayLabel(next.dayOrder, next.unit)}</p>

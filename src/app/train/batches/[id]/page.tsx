@@ -7,6 +7,7 @@ import { CalendarDays, FileBarChart, Users, Video } from "lucide-react";
 import { LinkButton } from "@/components/ui/button";
 import { AddPeopleButton } from "@/components/staff/batch-forms";
 import { AutoAddNotice } from "@/components/staff/auto-add-notice";
+import { AssessmentAccessList, type AccessRow } from "@/components/staff/assessment-access";
 import { NudgeButton } from "@/components/staff/nudge-button";
 import { AttendanceButton } from "@/components/staff/attendance-button";
 import { Table, Td } from "@/components/staff/table";
@@ -22,6 +23,7 @@ import { requireStaff } from "@/server/session";
 import { trainerCan } from "@/server/permissions";
 import { trainerBatchSummaries } from "@/server/staff";
 import { STATUS_LABEL, statusOf } from "@/server/trainees";
+import { passMarkText, scoreTone } from "@/lib/pass-mark";
 
 export const metadata: Metadata = { title: "Batch" };
 
@@ -107,6 +109,31 @@ export default async function BatchDetail({ params }: { params: Promise<{ id: st
     };
   });
 
+  // assessments a trainer or admin opens, and who is asking to start
+  const gated = dayIds.length
+    ? (await db.query.activities.findMany({ where: and(inArray(s.activities.dayId, dayIds), eq(s.activities.type, "assessment")) })).filter((a) => a.config.openBy && a.config.openBy !== "auto")
+    : [];
+  const accessRows = gated.length ? await db.query.assessmentAccess.findMany({ where: eq(s.assessmentAccess.batchId, id), orderBy: asc(s.assessmentAccess.requestedAt) }) : [];
+  const dayOrder = new Map(dayRows.map((d) => [d.id, d.order]));
+  const nameOf = new Map(b.rows.map((r) => [r.enrolmentId, r.name]));
+  const gatedRows: AccessRow[] = gated
+    .sort((x, y) => dayOrder.get(x.dayId)! - dayOrder.get(y.dayId)! || x.order - y.order)
+    .map((a) => {
+      const mine = accessRows.filter((x) => x.activityId === a.id);
+      return {
+        activityId: a.id,
+        title: a.title,
+        unit: unitLabel(program.unitName, dayOrder.get(a.dayId)!),
+        openBy: a.config.openBy as "batch" | "trainee",
+        openForBatch: mine.some((x) => x.enrolmentId == null),
+        approved: mine.filter((x) => x.enrolmentId && x.status === "approved").length,
+        trainees: b.rows.length,
+        requests: mine
+          .filter((x) => x.enrolmentId && x.status === "requested" && nameOf.has(x.enrolmentId))
+          .map((x) => ({ enrolmentId: x.enrolmentId!, name: nameOf.get(x.enrolmentId!)!, when: formatRelative(x.requestedAt, now) })),
+      };
+    });
+
   const lastNudge = new Map<string, Date>();
   for (const n of nudges) for (const uid of (n.after as { userIds?: string[] } | null)?.userIds ?? []) if (!lastNudge.has(uid)) lastNudge.set(uid, n.createdAt);
   const nudgeable = b.rows
@@ -157,7 +184,7 @@ export default async function BatchDetail({ params }: { params: Promise<{ id: st
         <StatCard
           label="Avg score"
           value={avgScore != null ? `${avgScore}%` : "–"}
-          sub={avgScore == null ? `pass mark ${passMark}%` : <span className={avgScore >= passMark ? "text-success" : "text-error"}>pass mark {passMark}%</span>}
+          sub={<span className={scoreTone(avgScore, passMark)}>{passMarkText(passMark)}</span>}
         />
         <StatCard
           label="Needs attention"
@@ -176,6 +203,11 @@ export default async function BatchDetail({ params }: { params: Promise<{ id: st
 
       <div className="grid gap-[26px] lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="flex min-w-0 flex-col gap-[26px]">
+          {gatedRows.length > 0 && (
+            <Card title="Assessments to open" titleId="assessments">
+              <AssessmentAccessList batchId={b.id} rows={gatedRows} />
+            </Card>
+          )}
           <Card title="Trainees" titleId="trainees" action={b.trainees > 0 && !isAdmin ? <CardLink href={`/train/trainees?batch=${b.id}`}>See all {b.trainees}</CardLink> : undefined}>
             {rows.length ? (
               <Table head={["Trainee", "Progress", "Score", "Status"]}>
@@ -267,7 +299,7 @@ export default async function BatchDetail({ params }: { params: Promise<{ id: st
                 ["Program", program.name],
                 ["Trainer", trainers.sort((x, y) => Number(y.primary) - Number(x.primary)).map((t) => `${t.first} ${t.last.slice(0, 1)}.`).join(", ")],
                 ["Content opens", program.freeAccess || program.openRule === "all_open" ? "All at once" : program.openRule === "after_previous" ? "At their own pace" : batch.unlockRule === "all_at_once" ? "All at once" : `One a day, ${formatTime(istInstant(batch.startDate, batch.unlockHour))}`],
-                ["Pass mark", `${passMark}%`],
+                ["Pass mark", passMark == null ? "None" : `${passMark}%`],
               ].map(([k, v]) => (
                 <div key={k} className="flex justify-between gap-4">
                   <dt className="text-tertiary">{k}</dt>

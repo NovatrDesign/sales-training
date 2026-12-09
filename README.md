@@ -172,8 +172,30 @@ Other rules implemented from the PRD:
   header to put it first there. Sections are drawn as branches off their day. Edit and delete
   show when a row is hovered (always shown on touch screens).
 - **New programs** aren't asked for a pass mark or length: they start at 70% with one empty day.
-  The pass mark can be changed later on the program's Details page; days are added on the
-  curriculum page.
+  The pass mark can be changed later on the program's Details page, or set to "No pass mark":
+  then scores show without pass or fail, and no below-pass-mark alerts or retraining prompts
+  are raised. Key coverage and outcome are optional on every item.
+- **Item icons** follow the material: video for lectures, a slides icon for slide decks (or a
+  .ppt/.pptx file), a document icon for PDFs, a book for readings.
+- **PowerPoint and other Office files** open inside the LMS in Microsoft's Office viewer. The
+  page gives Microsoft a link to the file that works for 15 minutes (signed with AUTH_SECRET), so
+  the file is sent to Microsoft to display. This only works on the deployed site: on localhost
+  the page says so and offers Download. PDFs show in the built-in viewer at full width, with a
+  Full screen button.
+- **How an assessment opens** is set per assessment: by itself, when a trainer or admin opens it
+  for the batch, or when each trainee is approved (the trainee taps "Ask to start", their
+  trainers are notified, and approve or say "not yet" in "Assessments to open" on the batch
+  page; "Open for everyone" approves the whole batch). The other locks (day not open yet,
+  earlier items, "after the day's videos") still come first.
+- **End-of-training feedback**: when a trainee finishes every unit, or a day after the last unit
+  opened on a scheduled program, their dashboard shows a short form: overall, trainer and content
+  (1–5 stars) and "what should we improve?". One answer per trainee per batch. Results are
+  anonymous and show in the trainer's batch report and the admin department report. Trainers
+  can be notified (off by email by default).
+- **Trainer ratings by module**: the trainer profile breaks the lecture and session ratings from
+  their batches down by program and unit, with their score from end-of-training feedback.
+- **Migrations 0015 and 0016** (optional pass mark; assessment access and feedback tables) run on
+  deploy with the rest.
 - **Deleting a program** works whatever its status (admins: any program; trainers with "create
   programs": the ones they're on). If batches have run it, the confirm box says how many batches and
   trainees are affected and asks for the program's name; the batches and every trainee record in them

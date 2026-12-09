@@ -4,13 +4,15 @@ import { asc, eq } from "drizzle-orm";
 import { CalendarDays, Check, Clock, ExternalLink, Eye, MapPin, Pencil } from "lucide-react";
 import { db, schema as s } from "@/db";
 import { DocumentViewer } from "@/components/learn/items/document-viewer";
+import { OfficeViewer } from "@/components/learn/items/office-viewer";
+import { OFFICE_EXT, officeViewerFor } from "@/server/file-links";
 import { VideoPlayer } from "@/components/learn/items/video-player";
 import { kindLabel } from "@/components/learn/item-meta";
 import { unitLabel } from "@/lib/units";
 import { Badge, CategoryTag } from "@/components/ui/badge";
 import { LinkButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { categoryOf, TYPE_LABEL } from "@/lib/categories";
+import { categoryOf, iconOf, TYPE_LABEL } from "@/lib/categories";
 import { cn } from "@/lib/cn";
 import { ASSIGNMENT_PASS_PERCENT } from "@/lib/scoring";
 import { formatDay, formatDuration, formatTime } from "@/lib/time";
@@ -106,7 +108,7 @@ export async function ProgramPreview({ id, want, base, canEdit }: { id: string; 
           <div className="flex min-w-0 flex-col gap-6">
             <div>
               <div className="flex flex-wrap items-center gap-2.5">
-                <CategoryTag category={categoryOf(current.a.type)}>{tag(current.a)}</CategoryTag>
+                <CategoryTag category={categoryOf(current.a.type)} icon={iconOf(current.a)}>{tag(current.a)}</CategoryTag>
                 {current.a.required && <Badge tone="neutral">Required</Badge>}
                 <Badge tone="brand">
                   <Eye className="size-3.5" aria-hidden /> Preview
@@ -124,11 +126,11 @@ export async function ProgramPreview({ id, want, base, canEdit }: { id: string; 
               <dl className="grid gap-4 text-body sm:grid-cols-2">
                 <div>
                   <dt className="text-caption font-medium text-muted">Covers</dt>
-                  <dd className={current.a.coverage ? "text-body" : "text-warning"}>{current.a.coverage || "Not added yet"}</dd>
+                  <dd className={current.a.coverage ? "text-body" : "text-muted"}>{current.a.coverage || "–"}</dd>
                 </div>
                 <div>
                   <dt className="text-caption font-medium text-muted">Outcome</dt>
-                  <dd className={current.a.outcome ? "text-body" : "text-warning"}>{current.a.outcome || "Not added yet"}</dd>
+                  <dd className={current.a.outcome ? "text-body" : "text-muted"}>{current.a.outcome || "–"}</dd>
                 </div>
               </dl>
             </Card>
@@ -156,7 +158,7 @@ function Steps({ steps }: { steps: string[] }) {
   );
 }
 
-async function Body({ a, passMark }: { a: Activity; passMark: number }) {
+async function Body({ a, passMark }: { a: Activity; passMark: number | null }) {
   const cf = a.config;
   switch (a.type) {
     case "lecture": {
@@ -173,7 +175,9 @@ async function Body({ a, passMark }: { a: Activity; passMark: number }) {
       );
     }
     case "reading":
-      return cf.fileUrl ? (
+      return cf.fileUrl && OFFICE_EXT.test(cf.fileUrl) ? (
+        <OfficeViewer key={a.id} src={await officeViewerFor(cf.fileUrl)} fileUrl={cf.fileUrl} title={a.title} />
+      ) : cf.fileUrl ? (
         <DocumentViewer key={a.id} preview activityId={a.id} fileUrl={cf.fileUrl} pages={cf.pages ?? 0} outline={cf.outline ?? []} startPage={1} title={a.title} />
       ) : (
         <Missing>No file uploaded yet. Upload it in the editor before publishing.</Missing>
@@ -188,7 +192,7 @@ async function Body({ a, passMark }: { a: Activity; passMark: number }) {
               {[
                 ["Questions", String(qs.length)],
                 ["Time limit", cf.timeLimitMinutes ? `${cf.timeLimitMinutes} min` : "None"],
-                ["Pass mark", `${passMark}%`],
+                ["Pass mark", passMark == null ? "None" : `${passMark}%`],
                 ["Attempts", String(cf.attempts ?? 1)],
               ].map(([k, v]) => (
                 <div key={k} className="rounded-lg bg-inset px-4 py-3">
@@ -198,7 +202,7 @@ async function Body({ a, passMark }: { a: Activity; passMark: number }) {
               ))}
             </dl>
             <p className="mt-4 text-body text-secondary">
-              {[cf.shuffle && "Questions are shuffled", cf.showAnswers ? "Answers are shown after submitting" : "Answers stay hidden after submitting", a.lockUntilLecturesDone && "Opens after the day's videos"].filter(Boolean).join(" · ")}.
+              {[cf.shuffle && "Questions are shuffled", cf.showAnswers ? "Answers are shown after submitting" : "Answers stay hidden after submitting", a.lockUntilLecturesDone && "Opens after the day's videos", cf.openBy === "batch" && "Trainer opens it for the batch", cf.openBy === "trainee" && "Trainer approves each trainee"].filter(Boolean).join(" · ")}.
             </p>
           </Card>
           {qs.length ? (

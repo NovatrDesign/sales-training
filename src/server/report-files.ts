@@ -71,7 +71,7 @@ export async function buildReportFile(params: ReportParams, format: ReportFormat
           ["Completion %", s.completion],
           ["Expected %", s.expected],
           ["Average score", s.avgScore],
-          ["Pass mark", s.passMark ?? "varies"],
+          ["Pass mark", s.passMark ?? (s.passMarkVaries ? "varies" : "none")],
           ["In retraining", s.retraining],
           ["Queries asked", d.queries.asked],
           ["Answered within a day %", d.queries.fastPct],

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { CATEGORY, type Category } from "@/lib/categories";
 
@@ -33,9 +34,9 @@ export function Badge({ tone = "neutral", dot, children, className }: { tone?: T
   );
 }
 
-export function CategoryTag({ category, children, className }: { category: Category; children?: ReactNode; className?: string }) {
+export function CategoryTag({ category, children, className, icon }: { category: Category; children?: ReactNode; className?: string; icon?: LucideIcon }) {
   const c = CATEGORY[category];
-  const Icon = c.icon;
+  const Icon = icon ?? c.icon;
   return (
     <span
       className={cn("inline-flex items-center gap-1 whitespace-nowrap rounded-sm px-2 py-0.5 text-micro font-semibold", className)}

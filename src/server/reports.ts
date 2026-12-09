@@ -7,6 +7,7 @@ import { loadPlans } from "@/server/retraining";
 import { trainerBatchIds } from "@/server/reviews";
 import { enrolmentRows, type EnrolmentRow } from "@/server/staff";
 import { statusOf, type TraineeStatus } from "@/server/trainees";
+import { passes } from "@/lib/pass-mark";
 
 const name = (u: { firstName: string; lastName: string }) => `${u.firstName} ${u.lastName}`.trim();
 export const weekOf = (d: { order: number; weekNumber: number | null }) => d.weekNumber ?? Math.floor((d.order - 1) / 5) + 1;
@@ -108,9 +109,9 @@ export async function batchReport(trainerId: string, batchId: string) {
       completion: average(started.map((r) => r.percent)),
       expected: average(started.map((r) => r.expected)),
       avgScore: average(scores),
-      passed: scores.filter((x) => x >= passMark).length,
+      passed: scores.filter((x) => passes(x, passMark) === true).length,
       scored: scores.length,
-      below: scores.filter((x) => x < passMark).length,
+      below: scores.filter((x) => passes(x, passMark) === false).length,
       trainees: rows.length,
       attendance: average(att),
     },

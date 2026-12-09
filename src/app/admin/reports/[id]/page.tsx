@@ -11,6 +11,10 @@ import { Card, CardLink, PageHeader, StatCard } from "@/components/ui/card";
 import { ProgressBar } from "@/components/ui/progress";
 import { asPeriod, departmentReport, PERIODS, reportFilterOptions } from "@/server/admin-reports";
 import { requireUser } from "@/server/session";
+import { passMarkText, scoreTone } from "@/lib/pass-mark";
+
+import { FeedbackCard } from "@/components/staff/feedback-card";
+import { feedbackSummary } from "@/server/feedback";
 
 export const metadata: Metadata = { title: "Department report" };
 
@@ -29,6 +33,7 @@ export default async function DepartmentReportPage({ params, searchParams }: { p
   const printing = sp.print === "1";
   const s = d.stats;
   const batch = d.batchOptions.find((b) => b.value === sp.batch);
+  const feedback = await feedbackSummary(batch ? [batch.value] : d.batchOptions.map((b) => b.value));
   const maxLoad = Math.max(1, ...d.load.map((t) => t.trainees));
   const periodOpts = Object.entries(PERIODS).map(([value, label]) => ({ value, label }));
   const reports: ReportChoice[] = [
@@ -64,7 +69,7 @@ export default async function DepartmentReportPage({ params, searchParams }: { p
         <StatCard
           label="Average score"
           value={pc(s.avgScore)}
-          sub={s.passMark != null ? <span className={s.avgScore == null ? "" : s.avgScore >= s.passMark ? "text-success" : "text-error"}>pass mark {s.passMark}%</span> : "pass marks vary by program"}
+          sub={s.passMark != null ? <span className={scoreTone(s.avgScore, s.passMark)}>{passMarkText(s.passMark)}</span> : s.passMarkVaries ? "pass marks vary by program" : "no pass mark"}
         />
         <StatCard label="In retraining" value={s.retraining} sub={<span className={s.retraining ? "text-error" : ""}>{s.retrainingPct}% of trainees</span>} />
       </div>
@@ -129,6 +134,7 @@ export default async function DepartmentReportPage({ params, searchParams }: { p
             )}
             {d.load.length > 0 && <p className="mt-4 text-caption text-tertiary">Counts every trainee in these batches, from any department.</p>}
           </Card>
+          <FeedbackCard f={feedback} note="Counts everyone in these batches, from any department." />
           <Card title="Queries" titleId="queries">
             <dl className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-3 text-body">
               <dt className="text-secondary">Asked</dt>

@@ -12,7 +12,7 @@ import { AddDay, AddSection, DiscardDraft, SubmitButton, WithdrawButton } from "
 import { CurriculumDnd, DayHeaderRow, EmptySectionRow, ItemRow, SectionHeaderRow } from "@/components/staff/curriculum-rows";
 import { Badge, CategoryTag } from "@/components/ui/badge";
 import { Card, PageHeader } from "@/components/ui/card";
-import { categoryOf, TYPE_LABEL } from "@/lib/categories";
+import { categoryOf, iconOf, TYPE_LABEL } from "@/lib/categories";
 import { cn } from "@/lib/cn";
 import { formatDateTime, formatDay } from "@/lib/time";
 import { checkCurriculum, loadCurriculum, programIdsFor } from "@/server/programs";
@@ -203,7 +203,6 @@ export default async function CurriculumPage({ params, searchParams }: { params:
                       sectionId={null}
                       index={i}
                       locked={locked}
-                      missing={!a.coverage?.trim() || !a.outcome?.trim()}
                       dayLine={!hasSections && i === loose.length - 1 ? "end" : "through"}
                       sectionLine={null}
                     >
@@ -245,7 +244,6 @@ export default async function CurriculumPage({ params, searchParams }: { params:
                             sectionId={section.id}
                             index={i}
                             locked={locked}
-                            missing={!a.coverage?.trim() || !a.outcome?.trim()}
                             dayLine={lastSection ? "none" : "through"}
                             sectionLine={i === groupItems.length - 1 ? "end" : "through"}
                           >
@@ -279,7 +277,7 @@ function ItemCells({ a, n, programId }: { a: Item; n: number; programId: string 
     <>
       <td className="px-2 py-3.5 text-tertiary">{n}</td>
       <td className="px-3 py-3.5">
-        <CategoryTag category={categoryOf(a.type)}>{`${TYPE_LABEL[a.type === "reading" ? "lecture" : a.type]} ${a.typeIndex}`}</CategoryTag>
+        <CategoryTag category={categoryOf(a.type)} icon={iconOf(a)}>{`${TYPE_LABEL[a.type === "reading" ? "lecture" : a.type]} ${a.typeIndex}`}</CategoryTag>
       </td>
       <td className="px-3 py-3.5 font-semibold text-primary">
         <Link href={`/train/programs/${programId}/items/${a.id}`} className="hover:text-brand-600 hover:underline">
@@ -288,8 +286,8 @@ function ItemCells({ a, n, programId }: { a: Item; n: number; programId: string 
         {a.type === "assessment" && <span className="block text-caption font-normal text-tertiary">{a.questions} question{a.questions === 1 ? "" : "s"}</span>}
       </td>
       <td className="px-3 py-3.5 text-secondary">{a.type === "lecture" ? (a.youtubeId ? "YouTube" : a.jwMediaId ? "JW Player" : <span className="text-error">Missing</span>) : "–"}</td>
-      <td className={cn("px-3 py-3.5", a.coverage?.trim() ? "text-secondary" : "text-[#b54708]")}>{a.coverage?.trim() || "Missing"}</td>
-      <td className={cn("px-3 py-3.5", a.outcome?.trim() ? "text-secondary" : "text-[#b54708]")}>{a.outcome?.trim() || "Missing"}</td>
+      <td className="px-3 py-3.5 text-secondary">{a.coverage?.trim() || "–"}</td>
+      <td className="px-3 py-3.5 text-secondary">{a.outcome?.trim() || "–"}</td>
     </>
   );
 }

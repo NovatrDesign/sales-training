@@ -32,6 +32,7 @@ import { cn } from "@/lib/cn";
 import { uploadFile } from "@/lib/upload-client";
 import { ACCEPT_ATTR } from "@/lib/uploads";
 import { saveItem, type ItemInput } from "@/server/actions/programs";
+import { RadioCard } from "./radio-card";
 
 type Kind =
   | "video"
@@ -281,7 +282,7 @@ export function ItemEditor({
   activityId: string | null;
   days: { id: string; label: string; sections?: { id: string; title: string }[] }[];
   initial: EditorValue;
-  passMark: number;
+  passMark: number | null;
   /** "Day", "Module"… */
   unit: string;
   blobEnabled: boolean;
@@ -714,14 +715,8 @@ export function ItemEditor({
               </Field>
             )}
 
-            {(!v.coverage || !v.outcome) && (
-              <p className="rounded-md bg-[#fffaeb] px-4 py-3 text-body text-[#b54708]">
-                Add key coverage and an outcome so trainees know what to take
-                away.
-              </p>
-            )}
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Key coverage">
+              <Field label="Key coverage (optional)">
                 {(f) => (
                   <Textarea
                     {...f}
@@ -733,7 +728,7 @@ export function ItemEditor({
                   />
                 )}
               </Field>
-              <Field label="Outcome">
+              <Field label="Outcome (optional)">
                 {(f) => (
                   <Textarea
                     {...f}
@@ -1155,7 +1150,7 @@ export function ItemEditor({
                   )}
                 </Field>
                 <p className="text-caption text-tertiary">
-                  Pass mark: {passMark}% (set for the whole program).
+                  {passMark == null ? "No pass mark for this program." : `Pass mark: ${passMark}% (set for the whole program).`}
                 </p>
                 <SwitchRow
                   label="Shuffle questions"
@@ -1167,6 +1162,18 @@ export function ItemEditor({
                   checked={!!v.showAnswers}
                   onChange={(on) => set("showAnswers", on)}
                 />
+                <fieldset className="flex flex-col gap-2">
+                  <legend className="mb-2 text-body font-medium text-primary">How it opens</legend>
+                  {(
+                    [
+                      ["auto", "By itself", "Opens on its own when the trainee reaches it."],
+                      ["batch", "When it's opened for the batch", "Stays locked until a trainer or admin opens it for the whole batch."],
+                      ["trainee", "When each trainee is approved", "Trainees ask to start, and a trainer or admin approves each one."],
+                    ] as const
+                  ).map(([val, title, body]) => (
+                    <RadioCard key={val} name="openBy" checked={(v.openBy ?? "auto") === val} onChange={() => set("openBy", val)} title={title} body={body} />
+                  ))}
+                </fieldset>
                 <SwitchRow
                   label={`Open after the ${unit.toLowerCase()}'s videos`}
                   description={`Locked until the trainee finishes the ${unit.toLowerCase()}'s lectures.`}

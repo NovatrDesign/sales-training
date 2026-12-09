@@ -10,7 +10,8 @@ import { Card, PageHeader, StatCard } from "@/components/ui/card";
 import { db, schema as s } from "@/db";
 import { formatDay, istYmd } from "@/lib/time";
 import { trainerPrograms } from "@/server/programs";
-import { trainerRating } from "@/server/ratings";
+import { trainerRating, trainerRatingsByModule } from "@/server/ratings";
+import { unitLabel } from "@/lib/units";
 import { starsLabel } from "@/lib/ratings";
 import { Stars } from "@/components/learn/items/rating";
 import { fullName, requireUser } from "@/server/session";
@@ -20,7 +21,7 @@ export const metadata: Metadata = { title: "Trainer profile" };
 /** Trainer profile (Figma 1244:7525). */
 export default async function TrainerProfile() {
   const user = await requireUser("trainer");
-  const [dept, programs, trained, answered, rating] = await Promise.all([
+  const [dept, programs, trained, answered, rating, byModule] = await Promise.all([
     user.departmentId ? db.query.departments.findFirst({ where: eq(s.departments.id, user.departmentId) }) : null,
     trainerPrograms(user.id),
     db
@@ -31,6 +32,7 @@ export default async function TrainerProfile() {
       .where(eq(s.batchTrainers.userId, user.id)),
     db.$count(s.queries, and(eq(s.queries.ownerId, user.id), isNotNull(s.queries.answeredAt))),
     trainerRating(user.id),
+    trainerRatingsByModule(user.id),
   ]);
   const published = programs.filter((p) => p.program.status === "live").length;
   const today = istYmd(new Date());
@@ -99,7 +101,7 @@ export default async function TrainerProfile() {
               label="Average rating"
               value={rating.average != null ? <span className="flex flex-wrap items-center gap-x-2 gap-y-1">{starsLabel(rating.average)} <Stars value={rating.average} size={16} /></span> : "–"}
               sub={rating.count ? `from ${rating.count} rating${rating.count === 1 ? "" : "s"} · anonymous` : "no ratings yet"}
-              href="/train/reports"
+              href="#ratings"
             />
           </div>
 
@@ -123,6 +125,51 @@ export default async function TrainerProfile() {
               </Table>
             ) : (
               <p className="text-body text-tertiary">Programs you&apos;re listed on, or that your batches follow, show here.</p>
+            )}
+          </Card>
+
+          <Card title="Your ratings by module" titleId="ratings" action={<span className="text-caption text-tertiary">Anonymous</span>}>
+            {byModule.length ? (
+              <div className="flex flex-col gap-6">
+                {byModule.map((p) => (
+                  <section key={p.programId} aria-labelledby={`r-${p.programId}`}>
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <h3 id={`r-${p.programId}`} className="text-body font-semibold text-primary">
+                        {p.programName}
+                      </h3>
+                      {p.feedback.average != null && (
+                        <span className="flex items-center gap-1.5 text-caption text-secondary">
+                          Trainer score in end-of-training feedback: <span className="font-semibold text-primary">{starsLabel(p.feedback.average)}</span>
+                          <Stars value={p.feedback.average} size={12} /> ({p.feedback.count})
+                        </span>
+                      )}
+                    </div>
+                    {p.modules.length ? (
+                      <ul className="mt-2 flex flex-col divide-y divide-subtle rounded-lg border border-subtle">
+                        {p.modules.map((m) => (
+                          <li key={m.order} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-2.5 text-body">
+                            <span className="min-w-0 flex-1">
+                              <span className="font-medium text-strong">{unitLabel(p.unitName, m.order)}</span>
+                              <span className="text-tertiary"> · {m.title}</span>
+                            </span>
+                            <span className="flex items-center gap-2">
+                              <span className="font-semibold text-primary">{starsLabel(m.average)}</span>
+                              <Stars value={m.average} size={14} />
+                              <span className="w-20 text-right text-caption text-tertiary">
+                                {m.count} rating{m.count === 1 ? "" : "s"}
+                              </span>
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="mt-1 text-caption text-tertiary">No lecture or session ratings yet.</p>
+                    )}
+                  </section>
+                ))}
+              </div>
+            ) : (
+              <p className="text-body text-tertiary">When trainees rate the lectures and sessions in your batches, the averages for each module show here. Ratings never show who gave them.</p>
             )}
           </Card>
 

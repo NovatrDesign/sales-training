@@ -188,7 +188,5 @@ export function parseProgramSheet(rows: string[][]): SheetPlan {
   if (quizzes.length) warnings.push({ row: null, text: `${plural(quizzes.length, "quiz", "quizzes")} need${quizzes.length === 1 ? "s" : ""} questions added in the editor before publishing.` });
   const assignments = items.filter((a) => a.type === "assignment");
   if (assignments.length) warnings.push({ row: null, text: `${plural(assignments.length, "assignment")} get${assignments.length === 1 ? "s" : ""} a starter rubric (Overall, out of 10). Adjust it in the editor.` });
-  const noOutcome = items.filter((a) => !a.coverage || !a.outcome);
-  if (noOutcome.length) warnings.push({ row: null, text: `${plural(noOutcome.length, "activity", "activities")} ${noOutcome.length === 1 ? "has" : "have"} no key coverage or outcome yet.` });
   return { days: full, errors, warnings, items: count };
 }

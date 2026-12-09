@@ -10,6 +10,7 @@ import { formatDay } from "@/lib/time";
 import { STATUS_BADGE } from "@/server/learning-badges";
 import { traineePerformance } from "@/server/performance";
 import { requireUser } from "@/server/session";
+import { passMarkText, scoreTone } from "@/lib/pass-mark";
 
 export const metadata: Metadata = { title: "Performance" };
 
@@ -53,7 +54,7 @@ export default async function PerformancePage() {
       )}
 
       <div className="grid gap-[26px] sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Overall score" value={pc(score)} sub={<span className={score == null ? "" : score >= passMark ? "text-success" : "text-error"}>pass mark {passMark}%</span>} />
+        <StatCard label="Overall score" value={pc(score)} sub={<span className={scoreTone(score, passMark)}>{passMarkText(passMark)}</span>} />
         <StatCard label="Progress" value={`${st.stats.percent}%`} sub={`${st.stats.done} of ${st.stats.total} items done`} />
         <StatCard label="Quizzes and assessments" value={pc(testAvg)} sub={`assignments ${pc(st.scores.assignments)}`} />
         <StatCard label="Attendance" value={pc(att.percent)} sub={att.total ? `${att.attended} of ${att.total} sessions · not in the score` : "no sessions yet"} />
@@ -119,7 +120,7 @@ export default async function PerformancePage() {
                     <li key={t.week} className="flex h-full w-10 flex-col items-center justify-end gap-1.5">
                       <span className="text-caption font-semibold text-secondary">{t.score == null ? "–" : t.score}</span>
                       <span
-                        className={t.score == null ? "w-10 rounded-t-md bg-[#eaecf0]" : t.score >= passMark ? "w-10 rounded-t-md bg-brand-600" : "w-10 rounded-t-md bg-[#f97066]"}
+                        className={t.score == null ? "w-10 rounded-t-md bg-[#eaecf0]" : passMark == null || t.score >= passMark ? "w-10 rounded-t-md bg-brand-600" : "w-10 rounded-t-md bg-[#f97066]"}
                         style={{ height: `${t.score == null ? 4 : Math.max(6, (t.score / maxBar) * 100)}px` }}
                         role="img"
                         aria-label={`Week ${t.week}: ${t.score == null ? "no scores yet" : `${t.score}%`}`}
@@ -128,7 +129,7 @@ export default async function PerformancePage() {
                     </li>
                   ))}
                 </ul>
-                <p className="mt-3 text-caption text-tertiary">Average of your quiz and assignment scores each week. Red is below the {passMark}% pass mark.</p>
+                <p className="mt-3 text-caption text-tertiary">Average of your quiz and assignment scores each week.{passMark != null && ` Red is below the ${passMark}% pass mark.`}</p>
               </>
             ) : (
               <p className="text-body text-tertiary">Your weekly average shows here after your first scored quiz or assignment.</p>

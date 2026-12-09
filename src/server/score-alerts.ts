@@ -46,8 +46,9 @@ export async function alertIfBelowPass(r: Scored) {
   const plan = await db.query.retrainingPlans.findFirst({
     where: and(eq(s.retrainingPlans.enrolmentId, enrolment.id), eq(s.retrainingPlans.assessmentId, activity.id), eq(s.retrainingPlans.status, "active")),
   });
-  const passMark = plan?.retakePassMark ?? batch.passMarkOverride ?? program?.passMark ?? 70;
-  if (r.score >= passMark) return;
+  // no pass mark on the program (and no retake target): scores aren't flagged
+  const passMark = plan?.retakePassMark ?? batch.passMarkOverride ?? program?.passMark ?? null;
+  if (passMark == null || r.score >= passMark) return;
 
   let body = `${activity.title}: ${r.score}% (pass mark ${passMark}%)`;
   if (plan) body += ". This was a retraining retake.";
@@ -55,7 +56,8 @@ export async function alertIfBelowPass(r: Scored) {
     const recent = await db.query.assessmentAttempts.findMany({
       where: and(eq(s.assessmentAttempts.enrolmentId, enrolment.id), isNotNull(s.assessmentAttempts.score), gte(s.assessmentAttempts.submittedAt, new Date(Date.now() - WEEK_MS))),
     });
-    const below = recent.filter((a) => a.score! < (batch.passMarkOverride ?? program?.passMark ?? 70)).length;
+    const usual = batch.passMarkOverride ?? program?.passMark ?? null;
+    const below = usual == null ? 0 : recent.filter((a) => a.score! < usual).length;
     if (below >= 2 && enrolment.status !== "retraining") body += `. That's ${below} scores below the pass mark this week: consider a retraining plan.`;
   }
   await notifyBatchTrainers(batch.id, { event: "below_pass_mark", title: `${name} scored below the pass mark`, body, href });

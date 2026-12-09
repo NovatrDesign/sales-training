@@ -13,6 +13,7 @@ import { requireUser } from "@/server/session";
 import { trainerCan } from "@/server/permissions";
 import { trainerBatches } from "@/server/staff";
 import { STATUS_LABEL } from "@/server/trainees";
+import { passes, passMarkText, scoreTone } from "@/lib/pass-mark";
 
 export const metadata: Metadata = { title: "Reports" };
 
@@ -71,7 +72,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       )}
 
       <div className="grid gap-[26px] sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Overall score" value={score ?? "–"} sub={<span className={score == null ? "" : score >= r.passMark ? "text-success" : "text-error"}>pass mark {r.passMark}</span>} />
+        <StatCard label="Overall score" value={score ?? "–"} sub={<span className={scoreTone(score, r.passMark)}>{passMarkText(r.passMark)}</span>} />
         <StatCard label="Progress" value={`${r.row.percent}%`} sub={<span className={r.row.percent + 10 < r.row.expected ? "text-error" : ""}>expected {r.row.expected}%</span>} />
         <StatCard label="Quizzes and assessments" value={pc(r.quizAvg)} sub={`assignments ${r.assignments.done} of ${r.assignments.total} reviewed`} />
         <StatCard label="Attendance" value={pc(att.percent)} sub={att.total ? `${att.attended} of ${att.total} sessions` : "no sessions yet"} />
@@ -141,7 +142,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
               </p>
             ) : (
               <p className="text-body text-secondary">
-                {score != null && score < r.passMark ? "The score is below the pass mark. Consider a retraining plan." : "Not needed right now. Assign one if a score falls below the pass mark."}
+                {passes(score, r.passMark) === false ? "The score is below the pass mark. Consider a retraining plan." : "Not needed right now. Assign one if a score falls below the pass mark."}
               </p>
             )}
             {!printing && (
