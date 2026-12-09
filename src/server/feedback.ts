@@ -2,6 +2,7 @@ import "server-only";
 import { desc, inArray } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import type { ProgramState } from "@/server/learning";
+import { formOf } from "@/lib/feedback-form";
 
 /**
  * The end-of-training feedback form shows once training is over: every unit done, or (for scheduled
@@ -15,25 +16,39 @@ export function feedbackDue(state: ProgramState, now: Date) {
   return now.getTime() >= last.unlockAt.getTime() + 24 * 3600_000;
 }
 
+export type FeedbackResult =
+  | { id: string; kind: "stars"; text: string; average: number | null; answered: number }
+  | { id: string; kind: "text"; text: string; answered: number; comments: { text: string; at: Date }[] };
+
 export type FeedbackSummary = {
   count: number;
-  overall: number | null;
-  trainer: number | null;
-  content: number | null;
-  /** newest first; never says who wrote it */
-  comments: { text: string; at: Date }[];
+  /** one entry per question, newest form's order first; never says who answered */
+  questions: FeedbackResult[];
 };
 
-const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
-
-/** Anonymous end-of-training feedback for one or more batches. */
+/** Anonymous end-of-training feedback for one or more batches, question by question. */
 export async function feedbackSummary(batchIds: string[]): Promise<FeedbackSummary> {
   const rows = batchIds.length ? await db.query.trainingFeedback.findMany({ where: inArray(s.trainingFeedback.batchId, batchIds), orderBy: desc(s.trainingFeedback.createdAt) }) : [];
+  const out = new Map<string, { id: string; kind: "stars" | "text"; text: string; stars: number[]; comments: { text: string; at: Date }[]; answered: number }>();
+  for (const r of rows) {
+    // rows sent before forms were editable carry no question list: they used the default form
+    for (const q of formOf(r.questions)) {
+      const key = `${q.kind}:${q.id}`;
+      if (!out.has(key)) out.set(key, { id: q.id, kind: q.kind, text: q.text, stars: [], comments: [], answered: 0 });
+      const v = r.answers[q.id];
+      if (v == null || v === "") continue;
+      const e = out.get(key)!;
+      e.answered++;
+      if (q.kind === "stars" && typeof v === "number") e.stars.push(v);
+      if (q.kind === "text" && typeof v === "string") e.comments.push({ text: v, at: r.createdAt });
+    }
+  }
   return {
     count: rows.length,
-    overall: avg(rows.map((r) => r.overall)),
-    trainer: avg(rows.map((r) => r.trainer)),
-    content: avg(rows.map((r) => r.content)),
-    comments: rows.filter((r) => r.improve).map((r) => ({ text: r.improve!, at: r.createdAt })),
+    questions: [...out.values()].map((e) =>
+      e.kind === "stars"
+        ? { id: e.id, kind: "stars" as const, text: e.text, average: e.stars.length ? e.stars.reduce((a, b) => a + b, 0) / e.stars.length : null, answered: e.answered }
+        : { id: e.id, kind: "text" as const, text: e.text, answered: e.answered, comments: e.comments },
+    ),
   };
 }

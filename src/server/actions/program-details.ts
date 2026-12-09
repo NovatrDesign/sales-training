@@ -55,7 +55,7 @@ export async function createProgram(input: CreateProgramInput): Promise<Result> 
     await requirePermission(user, "programs.create");
     const d = createInput.parse(input);
     const departmentIds = await checkDepartments(d.departmentIds);
-    let source: { versionId: string; days: number } | null = null;
+    let source: { versionId: string; days: number; feedbackQuestions: (typeof s.programs.$inferSelect)["feedbackQuestions"] } | null = null;
     if (d.start !== "blank") {
       const v = await db.query.programVersions.findFirst({
         where: and(eq(s.programVersions.programId, d.start), eq(s.programVersions.status, "live")),
@@ -63,12 +63,13 @@ export async function createProgram(input: CreateProgramInput): Promise<Result> 
       });
       if (!v) return { ok: false, error: "That program isn't published, so it can't be copied." };
       const n = await db.$count(s.days, eq(s.days.versionId, v.id));
-      source = { versionId: v.id, days: n };
+      const from = await db.query.programs.findFirst({ where: eq(s.programs.id, d.start), columns: { feedbackQuestions: true } });
+      source = { versionId: v.id, days: n, feedbackQuestions: from?.feedbackQuestions ?? null };
     }
     const programId = await db.transaction(async (tx) => {
       const [program] = await tx
         .insert(s.programs)
-        .values({ name: d.name, description: d.description || null, passMark: NEW_PASS_MARK, audienceDepartmentIds: departmentIds, ownerId: user.id, lengthDays: source?.days ?? 1, unitName: d.unitName, openRule: d.openRule, status: "draft" })
+        .values({ name: d.name, description: d.description || null, passMark: NEW_PASS_MARK, audienceDepartmentIds: departmentIds, ownerId: user.id, lengthDays: source?.days ?? 1, unitName: d.unitName, openRule: d.openRule, feedbackQuestions: source?.feedbackQuestions ?? null, status: "draft" })
         .returning({ id: s.programs.id });
       const id = program!.id;
       // an admin owns it without being listed as one of its trainers

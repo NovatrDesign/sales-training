@@ -25,6 +25,7 @@ import {
   uniqueIndex,
   index,
 } from "drizzle-orm/pg-core";
+import type { FeedbackAnswers, FeedbackQuestion } from "@/lib/feedback-form";
 
 export const roleEnum = pgEnum("role", ["trainee", "trainer", "admin"]);
 export const userStatusEnum = pgEnum("user_status", ["invited", "active", "deactivated"]);
@@ -162,6 +163,8 @@ export const programs = pgTable("programs", {
   unitName: text("unit_name").notNull().default("Day"),
   /** how units open: one per working day, once the previous one is finished, or all at once */
   openRule: text("open_rule").$type<"daily" | "after_previous" | "all_open">().notNull().default("daily"),
+  /** end-of-training feedback questions; null = the default form (src/lib/feedback-form.ts) */
+  feedbackQuestions: jsonb("feedback_questions").$type<FeedbackQuestion[] | null>(),
   status: programStatusEnum("status").notNull().default("draft"),
   ...timestamps,
 });
@@ -700,12 +703,15 @@ export const trainingFeedback = pgTable(
       .notNull()
       .references(() => batches.id, { onDelete: "cascade" }),
     /** 1–5 */
-    overall: integer("overall").notNull(),
+    overall: integer("overall"),
     /** 1–5: how the trainer did */
-    trainer: integer("trainer").notNull(),
+    trainer: integer("trainer"),
     /** 1–5: how useful the content was for the job */
-    content: integer("content").notNull(),
+    content: integer("content"),
     improve: text("improve"),
+    /** every answer by question id, and the questions as the trainee saw them */
+    answers: jsonb("answers").$type<FeedbackAnswers>().notNull().default({}),
+    questions: jsonb("questions").$type<FeedbackQuestion[]>(),
     ...timestamps,
   },
   (t) => [uniqueIndex("training_feedback_enrolment_idx").on(t.enrolmentId), index("training_feedback_batch_idx").on(t.batchId)],

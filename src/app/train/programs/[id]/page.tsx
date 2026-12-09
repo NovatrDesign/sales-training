@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
-import { AlertTriangle, Clock, Eye, Pencil, Plus, Undo2 } from "lucide-react";
+import { AlertTriangle, Clock, Eye, Pencil, Plus, Undo2, MessageSquareHeart } from "lucide-react";
 import { db, schema as s } from "@/db";
 import { LinkButton } from "@/components/ui/button";
 import { ProgramSteps } from "@/components/staff/program-steps";
@@ -63,6 +63,9 @@ export default async function CurriculumPage({ params, searchParams }: { params:
           <>
             <LinkButton href={`/train/programs/${id}/details`} variant="secondary" icon={<Pencil className="size-4" aria-hidden />}>
               Details
+            </LinkButton>
+            <LinkButton href={`/train/programs/${id}/feedback`} variant="secondary" icon={<MessageSquareHeart className="size-4" aria-hidden />}>
+              Feedback form
             </LinkButton>
             {items.length > 0 && (
               <LinkButton href={`/train/programs/${id}/preview`} variant="secondary" icon={<Eye className="size-4" aria-hidden />}>

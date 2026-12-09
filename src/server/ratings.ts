@@ -1,5 +1,5 @@
 import "server-only";
-import { and, avg, count, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, avg, count, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 
 
@@ -187,11 +187,12 @@ export async function trainerRatingsByModule(trainerId: string): Promise<ModuleR
     .innerJoin(s.programs, eq(s.programs.id, s.programVersions.programId))
     .groupBy(s.programs.id, s.programs.name, s.programs.unitName, s.days.order, s.days.title);
   const fb = await db
-    .select({ programId: s.programVersions.programId, avg: avg(s.trainingFeedback.trainer), n: count() })
+    .select({ programId: s.programVersions.programId, avg: avg(s.trainingFeedback.trainer), n: count(s.trainingFeedback.trainer) })
     .from(s.trainingFeedback)
     .innerJoin(s.batchTrainers, and(eq(s.batchTrainers.batchId, s.trainingFeedback.batchId), eq(s.batchTrainers.userId, trainerId)))
     .innerJoin(s.batches, eq(s.batches.id, s.trainingFeedback.batchId))
     .innerJoin(s.programVersions, eq(s.programVersions.id, s.batches.programVersionId))
+    .where(isNotNull(s.trainingFeedback.trainer))
     .groupBy(s.programVersions.programId);
 
   const out = new Map<string, ModuleRatings>();

@@ -16,6 +16,7 @@ import { RetrainingPlans } from "@/components/learn/dashboard/retraining";
 import { db, schema as s } from "@/db";
 import { eq, inArray } from "drizzle-orm";
 import { feedbackDue } from "@/server/feedback";
+import { formOf } from "@/lib/feedback-form";
 import { TrainingFeedbackForm } from "@/components/learn/dashboard/feedback-form";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -101,7 +102,7 @@ export default async function TraineeDashboard() {
       />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,766fr)_minmax(0,330fr)]">
         <div className="flex min-w-0 flex-col gap-6">
-          {askFeedback && <TrainingFeedbackForm enrolmentId={active.enrolmentId} programName={state.program.name} />}
+          {askFeedback && <TrainingFeedbackForm enrolmentId={active.enrolmentId} programName={state.program.name} questions={formOf(state.program.feedbackQuestions)} />}
           <RetrainingPlans plans={plans} trainers={trainers} />
           <ContinueLearning state={state} />
           <TrainingTimeline state={state} />

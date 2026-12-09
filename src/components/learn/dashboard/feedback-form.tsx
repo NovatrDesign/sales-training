@@ -8,13 +8,8 @@ import { Textarea } from "@/components/ui/form";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
 import { submitFeedback } from "@/server/actions/feedback";
+import type { FeedbackQuestion } from "@/lib/feedback-form";
 
-const QUESTIONS = [
-  ["overall", "How was the training overall?"],
-  ["trainer", "How did your trainer do?"],
-  ["content", "How useful was the content for your job?"],
-] as const;
-type Key = (typeof QUESTIONS)[number][0];
 const WORDS = ["", "Poor", "Fair", "Good", "Very good", "Excellent"];
 
 function StarPicker({ label, value, onChange }: { label: string; value: number; onChange: (n: number) => void }) {
@@ -43,19 +38,21 @@ function StarPicker({ label, value, onChange }: { label: string; value: number; 
   );
 }
 
-/** End-of-training feedback (fixed questions), shown on the dashboard once training is over. */
-export function TrainingFeedbackForm({ enrolmentId, programName }: { enrolmentId: string; programName: string }) {
+/** End-of-training feedback, shown on the dashboard once training is over. Questions come from the program. */
+export function TrainingFeedbackForm({ enrolmentId, programName, questions }: { enrolmentId: string; programName: string; questions: FeedbackQuestion[] }) {
   const router = useRouter();
   const { toast } = useToast();
   const [pending, start] = useTransition();
-  const [v, setV] = useState<Record<Key, number>>({ overall: 0, trainer: 0, content: 0 });
-  const [improve, setImprove] = useState("");
+  const [v, setV] = useState<Record<string, number | string>>({});
   const [error, setError] = useState<string | null>(null);
+  const set = (id: string, val: number | string) => (setV((x) => ({ ...x, [id]: val })), setError(null));
 
   const submit = () => {
-    if (QUESTIONS.some(([k]) => !v[k])) return setError("Pick a rating for each question.");
+    if (questions.some((q) => q.required && q.kind === "stars" && !v[q.id])) return setError("Pick a rating for each required question.");
+    const missing = questions.find((q) => q.required && q.kind === "text" && !String(v[q.id] ?? "").trim());
+    if (missing) return setError(`Answer “${missing.text}”.`);
     start(async () => {
-      const r = await submitFeedback({ enrolmentId, ...v, improve });
+      const r = await submitFeedback(enrolmentId, v);
       if (!r.ok) return setError(r.error);
       toast({ tone: "success", message: "Thanks! Your feedback was sent." });
       router.refresh();
@@ -78,18 +75,25 @@ export function TrainingFeedbackForm({ enrolmentId, programName }: { enrolmentId
         </div>
       </div>
       <div className="mt-5 flex flex-col gap-4">
-        {QUESTIONS.map(([k, label]) => (
-          <div key={k} className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between">
-            <span className="text-body font-medium text-primary">{label}</span>
-            <StarPicker label={label} value={v[k]} onChange={(n) => (setV({ ...v, [k]: n }), setError(null))} />
-          </div>
-        ))}
-        <label className="flex flex-col gap-1.5">
-          <span className="text-body font-medium text-primary">
-            What should we improve? <span className="font-normal text-tertiary">(optional)</span>
-          </span>
-          <Textarea value={improve} onChange={(e) => setImprove(e.target.value)} maxLength={2000} rows={3} placeholder="Anything that would have made the training better" />
-        </label>
+        {questions.map((q) =>
+          q.kind === "stars" ? (
+            <div key={q.id} className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between">
+              <span className="text-body font-medium text-primary">
+                {q.text}
+                {!q.required && <span className="font-normal text-tertiary"> (optional)</span>}
+              </span>
+              <StarPicker label={q.text} value={typeof v[q.id] === "number" ? (v[q.id] as number) : 0} onChange={(n) => set(q.id, n)} />
+            </div>
+          ) : (
+            <label key={q.id} className="flex flex-col gap-1.5">
+              <span className="text-body font-medium text-primary">
+                {q.text}
+                {!q.required && <span className="font-normal text-tertiary"> (optional)</span>}
+              </span>
+              <Textarea value={String(v[q.id] ?? "")} onChange={(e) => set(q.id, e.target.value)} maxLength={2000} rows={3} placeholder="Your answer" />
+            </label>
+          ),
+        )}
         {error && (
           <p role="alert" className="text-caption font-medium text-error">
             {error}

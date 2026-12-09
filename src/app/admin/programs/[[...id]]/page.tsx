@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BookOpen, ChevronRight, Eye, Pencil, Plus, Upload } from "lucide-react";
+import { BookOpen, ChevronRight, Eye, Pencil, Plus, Upload, MessageSquareHeart } from "lucide-react";
 import { ArchiveButton, ProgramTrainers, ReviewButton } from "@/components/admin/program-admin";
 import { OPEN_RULES, unitCount, unitLabel } from "@/lib/units";
 import { DeleteProgramButton } from "@/components/staff/delete-program";
@@ -152,6 +152,9 @@ async function ProgramView({ id }: { id: string }) {
                 Edit content
               </LinkButton>
             )}
+            <LinkButton href={`/train/programs/${p.id}/feedback`} variant="secondary" icon={<MessageSquareHeart className="size-4" aria-hidden />}>
+              Feedback form
+            </LinkButton>
             {d.shown && (
               <LinkButton href={`/admin/programs/${p.id}/preview`} variant="secondary" icon={<Eye className="size-4" aria-hidden />}>
                 Preview

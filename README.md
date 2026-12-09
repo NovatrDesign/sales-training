@@ -188,17 +188,23 @@ Other rules implemented from the PRD:
   page; "Open for everyone" approves the whole batch). The other locks (day not open yet,
   earlier items, "after the day's videos") still come first.
 - **End-of-training feedback**: when a trainee finishes every unit, or a day after the last unit
-  opened on a scheduled program, their dashboard shows a short form: overall, trainer and content
-  (1–5 stars) and "what should we improve?". One answer per trainee per batch. Results are
-  anonymous and show in the trainer's batch report and the admin department report. Trainers
-  can be notified (off by email by default).
+  opened on a scheduled program, their dashboard shows a short form. Each program has its own
+  form, edited from the program's "Feedback form" button by its trainers (with "edit programs")
+  and admins: up to 12 questions, each a 1–5 star rating or a written answer, optional or
+  required, in any order. The default form asks for overall, trainer and content ratings and
+  "what should we improve?". The trainer question feeds the trainer's score on their profile as
+  long as it's kept. One answer per trainee per batch; each answer keeps the questions it was
+  given, so later edits don't change past results. Results are anonymous and show question by
+  question in the trainer's batch report and the admin department report. Copying a program
+  copies its form. Trainers can be notified (off by email by default).
 - **Floor readiness** is no longer offered as an item type: it behaved exactly like an
   in-person activity. Items already made with it keep working and keep their tag; spreadsheet
   rows typed "Floor readiness" import as in-person activities.
 - **Trainer ratings by module**: the trainer profile breaks the lecture and session ratings from
   their batches down by program and unit, with their score from end-of-training feedback.
-- **Migrations 0015 and 0016** (optional pass mark; assessment access and feedback tables) run on
-  deploy with the rest.
+- **Migrations 0015 to 0017** (optional pass mark; assessment access and feedback tables;
+  editable feedback forms, which moves feedback already sent into the new format) run on deploy
+  with the rest.
 - **Deleting a program** works whatever its status (admins: any program; trainers with "create
   programs": the ones they're on). If batches have run it, the confirm box says how many batches and
   trainees are affected and asks for the program's name; the batches and every trainee record in them
