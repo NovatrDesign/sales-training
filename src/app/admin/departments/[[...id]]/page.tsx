@@ -14,6 +14,7 @@ import { requireUser } from "@/server/session";
 import { ViewToggle } from "@/components/ui/view-toggle";
 import { viewOf } from "@/server/view";
 import { UndoHide } from "@/components/ui/undo";
+import { redirectIfDeleted } from "@/server/deleted";
 
 export const metadata: Metadata = { title: "Departments" };
 
@@ -120,7 +121,10 @@ async function DepartmentList() {
 
 async function DepartmentView({ id }: { id: string }) {
   const [d, heads, blocker, leftEmpty] = await Promise.all([departmentDetail(id), headOptions(), deleteBlockers(id), soleAudiencePrograms(id)]);
-  if (!d) notFound();
+  if (!d) {
+    await redirectIfDeleted("department", id);
+    notFound();
+  }
   const sub = [d.head ? `Head: ${d.head.name}` : "No head yet", plural(d.teams.length, "team"), plural(d.peopleCount, "person", "people")].join(" · ");
   return (
     <>

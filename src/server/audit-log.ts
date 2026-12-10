@@ -149,6 +149,8 @@ function detail(e: Ev, n: Lookup): string {
       const label: Record<string, string> = { name: "name", passMark: "pass mark", audienceDepartmentIds: "audience", unitName: "what it's split into", openRule: "how parts open" };
       return `${target}${what.length ? `: ${what.map((k) => label[k] ?? k).join(", ")} changed` : ""}`;
     }
+    case "program.delete_item":
+      return `${b.title ?? "An item"} from ${target}`;
     case "program.delete":
       return `${b.name ?? "A program"}${b.status === "unpublished" ? " (unpublished)" : " (draft)"}`;
     case "program.create":
@@ -244,8 +246,9 @@ const FIELD_LABEL: Record<string, string> = {
   inApp: "In-app",
   copiedFrom: "Copied from",
   programs: "Programs",
+  title: "Item",
 };
-const HIDE = new Set(["planId", "retake", "batch"]);
+const HIDE = new Set(["planId", "retake", "batch", "activityId", "shownId"]);
 
 function value(key: string, v: unknown, n: Lookup, action: string): string {
   if (v == null || v === "") return "–";

@@ -63,3 +63,11 @@ export function CopyLinkButton() {
     </Button>
   );
 }
+
+/** Scrolls a row into the middle of the screen once (the audit entry a deleted link led to). */
+export function ScrollToRow({ id }: { id: string }) {
+  useEffect(() => {
+    document.getElementById(id)?.scrollIntoView({ block: "center" });
+  }, [id]);
+  return null;
+}

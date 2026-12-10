@@ -6,13 +6,18 @@ import { db, schema as s } from "@/db";
 import { checkCurriculum, departmentsFor, loadCurriculum, programIdsFor } from "@/server/programs";
 import { ProgramSteps, stepsDone } from "@/components/staff/program-steps";
 import { requireStaff } from "@/server/session";
+import { redirectIfDeleted } from "@/server/deleted";
 
 export const metadata: Metadata = { title: "Program details" };
 
 export default async function ProgramDetails({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireStaff();
   const { id } = await params;
-  if (!/^[0-9a-f-]{36}$/i.test(id) || !(await programIdsFor(user)).includes(id)) notFound();
+  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  if (!(await programIdsFor(user)).includes(id)) {
+    await redirectIfDeleted("program", id);
+    notFound();
+  }
   const [program, departments] = await Promise.all([db.query.programs.findFirst({ where: eq(s.programs.id, id) }), departmentsFor(user)]);
   if (!program) notFound();
   const c = program.status === "draft" ? await loadCurriculum(id) : null;

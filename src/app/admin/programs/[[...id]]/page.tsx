@@ -18,6 +18,7 @@ import { formatDateTime } from "@/lib/time";
 import { departmentOptions } from "@/server/admin-users";
 import { adminProgramDetail, adminProgramList, PROGRAM_STATUS, trainerOptions, type ProgramStatus } from "@/server/admin-programs";
 import { requireUser } from "@/server/session";
+import { redirectIfDeleted } from "@/server/deleted";
 
 export const metadata: Metadata = { title: "Programs" };
 
@@ -32,6 +33,7 @@ export default async function ProgramsPage({ params, searchParams }: { params: P
   if (!UUID.test(id[0]!) || id.length > 2 || (id[1] && id[1] !== "preview")) notFound();
   if (id[1] === "preview") {
     const d = await adminProgramDetail(id[0]!);
+    if (!d) await redirectIfDeleted("program", id[0]!);
     if (!d || !d.shown) notFound();
     return <ProgramPreview id={id[0]!} want={sp.item} base="/admin/programs" canEdit={false} />;
   }
@@ -131,7 +133,10 @@ async function ProgramList({ sp }: { sp: Search }) {
 
 async function ProgramView({ id }: { id: string }) {
   const [d, trainers] = await Promise.all([adminProgramDetail(id), trainerOptions()]);
-  if (!d) notFound();
+  if (!d) {
+    await redirectIfDeleted("program", id);
+    notFound();
+  }
   const p = d.program;
   const st = PROGRAM_STATUS[p.status];
   const versionLine = d.waiting ? `v${d.waiting.versionNo} waiting for approval` : d.shown ? `${d.shown.status === "draft" ? "Draft" : "Version"} ${d.shown.versionNo}` : "No content yet";

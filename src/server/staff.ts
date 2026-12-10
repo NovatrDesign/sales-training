@@ -395,6 +395,7 @@ export function describeAudit(action: string, targetType: string): string {
     send_back: "sent back",
     add_trainer: "added a trainer to",
     remove_trainer: "removed a trainer from",
+    delete_item: "deleted an item from",
     restore: "restored",
     sign_in: "signed in",
     sign_out: "signed out",

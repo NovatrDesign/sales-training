@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowRight, ChevronLeft, ChevronRight, Download, ScrollText } from "lucide-react";
-import { CopyLinkButton, EntryPanel } from "@/components/admin/audit-entry";
+import { ArrowRight, ChevronLeft, ChevronRight, Download, ScrollText, Trash2 } from "lucide-react";
+import { CopyLinkButton, EntryPanel, ScrollToRow } from "@/components/admin/audit-entry";
 import { ListFilters } from "@/components/staff/list-filters";
 import { Table, Td } from "@/components/staff/table";
 import { Badge } from "@/components/ui/badge";
@@ -15,7 +15,7 @@ import { requireUser } from "@/server/session";
 
 export const metadata: Metadata = { title: "Audit log" };
 
-type Search = { kind?: string; period?: string; page?: string; entry?: string };
+type Search = { kind?: string; period?: string; page?: string; entry?: string; highlight?: string; deleted?: string };
 
 /** Append-only audit log (PRD §10, Figma 1244:9951) with the entry panel (1271:3634). */
 export default async function AuditLog({ searchParams }: { searchParams: Promise<Search> }) {
@@ -36,6 +36,8 @@ export default async function AuditLog({ searchParams }: { searchParams: Promise
   };
   const all = Object.values(counts).reduce((a, b) => a + b, 0);
   const pages = Math.max(1, Math.ceil(total / AUDIT_PAGE));
+  const highlight = sp.highlight && rows.some((r) => r.id === sp.highlight) ? sp.highlight : null;
+  const deletedWhat = sp.deleted === "program" || sp.deleted === "department" || sp.deleted === "item" ? sp.deleted : null;
   const exportHref = `/admin/audit/export?${new URLSearchParams({ ...(kind && { kind }), period }).toString()}`;
 
   return (
@@ -69,12 +71,18 @@ export default async function AuditLog({ searchParams }: { searchParams: Promise
           },
         ]}
       />
+      {highlight && deletedWhat && (
+        <p role="status" className="flex items-center gap-2 rounded-lg border border-error/30 bg-error-bg px-4 py-3 text-body text-primary">
+          <Trash2 className="size-4 shrink-0 text-error" aria-hidden />
+          The {deletedWhat} you opened has been deleted. The highlighted entry shows who deleted it and when.
+        </p>
+      )}
       <Card>
         {rows.length ? (
           <>
             <Table head={["When", "Who", "Action", "Details", "Type"]} className="-mt-6">
               {rows.map((r) => (
-                <tr key={r.id} className={cn("relative hover:bg-mutedbg/60", entry?.id === r.id && "bg-brand-25")}>
+                <tr key={r.id} id={`audit-${r.id}`} className={cn("relative scroll-mt-24 hover:bg-mutedbg/60", entry?.id === r.id && "bg-brand-25", highlight === r.id && "bg-brand-25 animate-blink")}>
                   <Td className="whitespace-nowrap">
                     <time dateTime={r.createdAt.toISOString()} title={fullWhen(r.createdAt)}>
                       {whenLabel(r.createdAt)}
@@ -121,6 +129,7 @@ export default async function AuditLog({ searchParams }: { searchParams: Promise
         )}
       </Card>
       {entry && <Entry e={entry} closeHref={href({ entry: undefined })} />}
+      {highlight && <ScrollToRow id={`audit-${highlight}`} />}
     </>
   );
 }

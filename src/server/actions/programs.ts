@@ -250,6 +250,8 @@ export async function deleteItem(programId: string, activityId: string): Promise
     await db.delete(s.rubricLines).where(eq(s.rubricLines.activityId, a.id));
     await db.delete(s.activities).where(eq(s.activities.id, a.id));
     await renumber(version.id);
+    // recorded so an old link to the item can say who deleted it (src/server/deleted.ts)
+    await audit({ actorId: user.id, action: "program.delete_item", targetType: "program", targetId: programId, before: { title: a.title, activityId: a.id, shownId: activityId } });
     return done(programId);
   });
 }

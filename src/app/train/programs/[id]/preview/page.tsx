@@ -5,6 +5,7 @@ import { SubmitButton, WithdrawButton } from "@/components/staff/program-editor"
 import { ProgramSteps, stepsDone } from "@/components/staff/program-steps";
 import { checkCurriculum, loadCurriculum, programIdsFor } from "@/server/programs";
 import { requireStaff } from "@/server/session";
+import { redirectIfDeleted } from "@/server/deleted";
 
 export const metadata: Metadata = { title: "Preview" };
 
@@ -12,7 +13,11 @@ export const metadata: Metadata = { title: "Preview" };
 export default async function PreviewPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ item?: string }> }) {
   const user = await requireStaff();
   const { id } = await params;
-  if (!/^[0-9a-f-]{36}$/i.test(id) || !(await programIdsFor(user)).includes(id)) notFound();
+  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  if (!(await programIdsFor(user)).includes(id)) {
+    await redirectIfDeleted("program", id);
+    notFound();
+  }
   const c = await loadCurriculum(id);
   if (!c) notFound();
   const isAdmin = user.role === "admin";

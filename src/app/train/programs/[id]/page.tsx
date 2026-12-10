@@ -18,6 +18,7 @@ import { formatDateTime, formatDay } from "@/lib/time";
 import { checkCurriculum, loadCurriculum, programIdsFor } from "@/server/programs";
 import { PermissionNotice } from "@/components/staff/permission-notice";
 import { requireStaff } from "@/server/session";
+import { redirectIfDeleted } from "@/server/deleted";
 
 export const metadata: Metadata = { title: "Curriculum" };
 
@@ -28,7 +29,11 @@ const isUuid = (v: string) => /^[0-9a-f-]{36}$/i.test(v);
 export default async function CurriculumPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ day?: string }> }) {
   const user = await requireStaff();
   const { id } = await params;
-  if (!isUuid(id) || !(await programIdsFor(user)).includes(id)) notFound();
+  if (!isUuid(id)) notFound();
+  if (!(await programIdsFor(user)).includes(id)) {
+    await redirectIfDeleted("program", id);
+    notFound();
+  }
   const c = await loadCurriculum(id);
   if (!c) notFound();
   const unit = c.program.unitName;

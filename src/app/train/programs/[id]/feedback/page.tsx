@@ -8,6 +8,7 @@ import { formOf } from "@/lib/feedback-form";
 import { can } from "@/server/permissions";
 import { programIdsFor } from "@/server/programs";
 import { requireStaff } from "@/server/session";
+import { redirectIfDeleted } from "@/server/deleted";
 
 export const metadata: Metadata = { title: "Feedback form" };
 
@@ -15,7 +16,11 @@ export const metadata: Metadata = { title: "Feedback form" };
 export default async function FeedbackFormPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireStaff();
   const { id } = await params;
-  if (!/^[0-9a-f-]{36}$/i.test(id) || !(await programIdsFor(user)).includes(id)) notFound();
+  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  if (!(await programIdsFor(user)).includes(id)) {
+    await redirectIfDeleted("program", id);
+    notFound();
+  }
   const program = await db.query.programs.findFirst({ where: eq(s.programs.id, id) });
   if (!program) notFound();
   return (
