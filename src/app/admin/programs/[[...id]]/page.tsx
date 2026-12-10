@@ -4,7 +4,9 @@ import { BookOpen, Eye, Pencil, Plus, Upload, MessageSquareHeart } from "lucide-
 import { ArchiveButton, ProgramTrainers, ReviewButton } from "@/components/admin/program-admin";
 import { OPEN_RULES, unitCount, unitLabel } from "@/lib/units";
 import { DeleteProgramButton } from "@/components/staff/delete-program";
-import { ProgramCard } from "@/components/staff/program-card";
+import { ProgramGrid } from "@/components/staff/program-card";
+import { ViewToggle } from "@/components/ui/view-toggle";
+import { viewOf } from "@/server/view";
 import { ListFilters } from "@/components/staff/list-filters";
 import { ProgramPreview } from "@/components/staff/program-preview";
 import { Table, Td } from "@/components/staff/table";
@@ -37,7 +39,7 @@ export default async function ProgramsPage({ params, searchParams }: { params: P
 }
 
 async function ProgramList({ sp }: { sp: Search }) {
-  const [all, departments] = await Promise.all([adminProgramList(), departmentOptions()]);
+  const [all, departments, view] = await Promise.all([adminProgramList(), departmentOptions(), viewOf("admin-programs")]);
   const tabs = ["waiting", "live", "draft", "archived"];
   const tab = tabs.includes(sp.tab ?? "") ? (sp.tab as ProgramStatus | "waiting") : "all";
   const q = (sp.q ?? "").trim().toLowerCase();
@@ -82,42 +84,42 @@ async function ProgramList({ sp }: { sp: Search }) {
         <ListFilters
           searchLabel="Search programs or trainers"
           selects={[{ key: "dept", label: "All audiences", options: [{ value: "all", label: "All employees" }, ...departments.map((d) => ({ value: d.id, label: d.name }))] }]}
+          extra={<ViewToggle name="admin-programs" view={view} />}
         />
       </div>
       {rows.length ? (
-        <ul className="grid gap-[26px] md:grid-cols-2 xl:grid-cols-3">
-          {rows.map((p) => (
-            <ProgramCard
-              key={p.id}
-              name={p.name}
-              href={`/admin/programs/${p.id}`}
-              status={PROGRAM_STATUS[p.status]}
-              flag={p.waiting ? { label: "Waiting for approval", tone: "info" } : p.hasDraft ? { label: "Unpublished changes", tone: "warning" } : null}
-              meta={[p.audience, p.freeAccess ? "Self paced" : unitCount(p.days, p.unitName), p.items === 1 ? "1 activity" : `${p.items} activities`]}
-              batches={p.batches}
-              trainees={p.learners}
-              footnote={p.trainers.length ? `Trainers: ${p.trainers.join(", ")}` : "No trainers yet"}
-              actions={
-                <>
-                  {p.status !== "archived" && (
-                    <LinkButton href={`/train/programs/${p.id}`} variant="secondary">
-                      Edit
-                    </LinkButton>
-                  )}
-                  {p.items > 0 && (
-                    <LinkButton href={p.status === "archived" ? `/admin/programs/${p.id}/preview` : `/train/programs/${p.id}/preview`} variant="secondary">
-                      Preview
-                    </LinkButton>
-                  )}
-                  <LinkButton href={`/admin/programs/${p.id}`} variant={p.waiting ? "primary" : "secondary"}>
-                    {p.waiting ? "Review" : "Manage"}
+        <ProgramGrid
+          view={view}
+          items={rows.map((p) => ({
+            id: p.id,
+            name: p.name,
+            href: `/admin/programs/${p.id}`,
+            status: PROGRAM_STATUS[p.status],
+            flag: p.waiting ? { label: "Waiting for approval", tone: "info" as const } : p.hasDraft ? { label: "Unpublished changes", tone: "warning" as const } : null,
+            meta: [p.audience, p.freeAccess ? "Self paced" : unitCount(p.days, p.unitName), p.items === 1 ? "1 activity" : `${p.items} activities`],
+            batches: p.batches,
+            trainees: p.learners,
+            footnote: p.trainers.length ? `Trainers: ${p.trainers.join(", ")}` : "No trainers yet",
+            actions: (
+              <>
+                {p.status !== "archived" && (
+                  <LinkButton href={`/train/programs/${p.id}`} variant="secondary">
+                    Edit
                   </LinkButton>
-                  <DeleteProgramButton programId={p.id} name={p.name} iconOnly />
-                </>
-              }
-            />
-          ))}
-        </ul>
+                )}
+                {p.items > 0 && (
+                  <LinkButton href={p.status === "archived" ? `/admin/programs/${p.id}/preview` : `/train/programs/${p.id}/preview`} variant="secondary">
+                    Preview
+                  </LinkButton>
+                )}
+                <LinkButton href={`/admin/programs/${p.id}`} variant={p.waiting ? "primary" : "secondary"}>
+                  {p.waiting ? "Review" : "Manage"}
+                </LinkButton>
+                <DeleteProgramButton programId={p.id} name={p.name} iconOnly />
+              </>
+            ),
+          }))}
+        />
       ) : (
         <div className="rounded-xl border border-subtle bg-surface">
           <EmptyState icon={BookOpen} title={all.length ? "No programs match" : "No programs yet"} body={all.length ? "Clear the search or filters to see more." : "Create one with New program, or import it from a sheet."} action={all.length ? undefined : <LinkButton href="/train/programs/new">New program</LinkButton>} />

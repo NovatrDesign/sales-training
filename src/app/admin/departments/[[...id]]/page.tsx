@@ -11,6 +11,8 @@ import { Card, EmptyState, PageHeader } from "@/components/ui/card";
 import { ProgressBar } from "@/components/ui/progress";
 import { deleteBlockers, departmentDetail, departmentsOverview, headOptions, soleAudiencePrograms } from "@/server/admin-departments";
 import { requireUser } from "@/server/session";
+import { ViewToggle } from "@/components/ui/view-toggle";
+import { viewOf } from "@/server/view";
 
 export const metadata: Metadata = { title: "Departments" };
 
@@ -26,11 +28,50 @@ export default async function DepartmentsPage({ params }: { params: Promise<{ id
 }
 
 async function DepartmentList() {
-  const [{ departments, allEmployees }, heads] = await Promise.all([departmentsOverview(), headOptions()]);
+  const [{ departments, allEmployees }, heads, view] = await Promise.all([departmentsOverview(), headOptions(), viewOf("departments")]);
   return (
     <>
       <PageHeader title="Departments" subtitle="Programs can target one department or all employees." actions={<AddDepartmentButton heads={heads} copySources={departments.filter((d) => d.programs.length).map((d) => ({ id: d.id, name: d.name, programs: d.programs }))} />} />
-      {departments.length ? (
+      {departments.length > 0 && (
+        <div className="-mb-2 flex justify-end">
+          <ViewToggle name="departments" view={view} />
+        </div>
+      )}
+      {departments.length && view === "list" ? (
+        <Card padding={0} className="overflow-hidden px-6">
+          <Table head={["Department", "People", "Trainers", "Head", "Live programs", "Completion", ""]}>
+            {departments.map((d) => (
+              <tr key={d.id} className="hover:bg-inset">
+                <Td>
+                  <Link href={`/admin/departments/${d.id}`} className="font-semibold text-primary hover:text-brand-600 hover:underline">
+                    {d.name}
+                  </Link>
+                </Td>
+                <Td>{d.people}</Td>
+                <Td>{d.trainers}</Td>
+                <Td>{d.head ?? "–"}</Td>
+                <Td className="max-w-[280px]">
+                  <span className="line-clamp-2">{d.programs.length ? d.programs.join(", ") : "–"}</span>
+                </Td>
+                <Td className="w-[200px]">
+                  <span className="flex items-center gap-2">
+                    <ProgressBar value={d.completion ?? 0} className="flex-1" label={`${d.name} completion`} />
+                    <span className="w-10 text-right text-caption font-semibold text-secondary">{d.completion == null ? "–" : `${d.completion}%`}</span>
+                  </span>
+                </Td>
+                <Td>
+                  <Link href={`/admin/departments/${d.id}`} aria-label={`Open ${d.name}`} className="text-muted hover:text-brand-600">
+                    <ChevronRight className="size-4" aria-hidden />
+                  </Link>
+                </Td>
+              </tr>
+            ))}
+          </Table>
+          <p className="-mx-6 border-t border-subtle px-6 py-3 text-caption text-tertiary">
+            All employees: {allEmployees.length ? allEmployees.join(", ") : "no live program targets every department yet"}.
+          </p>
+        </Card>
+      ) : departments.length ? (
         <div className="grid gap-4 md:grid-cols-2">
           {departments.map((d) => (
             <Link key={d.id} href={`/admin/departments/${d.id}`} className="group rounded-xl border border-subtle bg-surface p-5 transition-shadow hover:shadow-md">

@@ -19,11 +19,12 @@ export type ProgramCard = {
 const TONE = { Ongoing: "brand", Upcoming: "neutral", Completed: "success" } as const;
 
 /** Training Studio's program cards (Figma 1244:3428): each of the trainee's programs; one is open. */
-export function ProgramCards({ cards }: { cards: ProgramCard[] }) {
+export function ProgramCards({ cards, view = "grid" }: { cards: ProgramCard[]; view?: "grid" | "list" }) {
+  const list = view === "list";
   const router = useRouter();
   const [pending, start] = useTransition();
   return (
-    <ul className={cn("grid gap-4 sm:grid-cols-2 xl:grid-cols-3", pending && "opacity-70")} aria-label="Your programs">
+    <ul className={cn(list ? "flex flex-col gap-2" : "grid gap-4 sm:grid-cols-2 xl:grid-cols-3", pending && "opacity-70")} aria-label="Your programs">
       {cards.map((c) => (
         <li key={c.enrolmentId}>
           <button
@@ -40,11 +41,12 @@ export function ProgramCards({ cards }: { cards: ProgramCard[] }) {
                   })
             }
             className={cn(
-              "flex h-full w-full flex-col gap-4 rounded-2xl border bg-surface p-4 text-left transition-colors",
+              "flex h-full w-full rounded-2xl border bg-surface text-left transition-colors",
+              list ? "flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-6" : "flex-col gap-4 p-4",
               c.active ? "border-brand-500 bg-brand-50/60" : "border-subtle hover:border-brand-300",
             )}
           >
-            <span className="flex items-start gap-3">
+            <span className={cn("flex items-start gap-3", list && "min-w-0 sm:flex-1 sm:items-center")}>
               <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-surface text-brand-600 ring-1 ring-subtle">
                 <BookOpen className="size-[18px]" aria-hidden />
               </span>
@@ -54,7 +56,7 @@ export function ProgramCards({ cards }: { cards: ProgramCard[] }) {
               </span>
               <Badge tone={TONE[c.status]}>{c.status}</Badge>
             </span>
-            <span className="flex items-center gap-3">
+            <span className={cn("flex items-center gap-3", list && "sm:w-64 sm:shrink-0")}>
               <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-mutedbg" aria-hidden>
                 <span className="block h-full rounded-full bg-brand-600" style={{ width: `${c.percent}%` }} />
               </span>

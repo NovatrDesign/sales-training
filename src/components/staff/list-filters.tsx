@@ -1,12 +1,12 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Search } from "lucide-react";
 import { Input, Select } from "@/components/ui/form";
 
 /** Optional search plus dropdown filters that live in the URL (?q=&batch=&status=). */
-export function ListFilters({ selects, searchLabel }: { searchLabel?: string; selects: { key: string; label: string; options: { value: string; label: string }[] }[] }) {
+export function ListFilters({ selects, searchLabel, extra }: { searchLabel?: string; selects: { key: string; label: string; options: { value: string; label: string }[] }[]; extra?: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -50,6 +50,7 @@ export function ListFilters({ selects, searchLabel }: { searchLabel?: string; se
             </Select>
           </label>
         ))}
+        {extra}
       </div>
     </div>
   );

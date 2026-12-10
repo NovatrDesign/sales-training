@@ -59,7 +59,7 @@ export function Sidebar({ groups, roleLabel }: { groups: SerializableNav; roleLa
                       active ? "bg-brand-50 font-semibold text-brand-600" : "font-medium text-strong hover:bg-mutedbg",
                     )}
                   >
-                    <Icon className="size-4 shrink-0" aria-hidden />
+                    <Icon className="size-[18px] shrink-0" weight={active ? "fill" : "regular"} aria-hidden />
                     <span className={cn("flex-1 truncate", rail ? "lg:sr-only" : "lg:sr-only xl:not-sr-only")}>{item.label}</span>
                     {item.badge ? (
                       <span className={cn("rounded-full bg-brand-600 px-1.5 text-micro font-semibold text-white", rail ? "lg:hidden" : "lg:hidden xl:inline")}>{item.badge}</span>

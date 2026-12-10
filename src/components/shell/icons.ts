@@ -1,36 +1,39 @@
 import {
   BookOpen,
+  Buildings,
   ChartLine,
-  ClipboardCheck,
-  FileBarChart,
-  FolderKanban,
-  Home,
-  LayoutGrid,
-  MessageSquare,
-  ScrollText,
-  Settings,
+  ChartBar,
+  ChatCircleText,
+  ClipboardText,
+  FolderSimple,
+  Gear,
+  House,
+  Scroll,
   ShieldCheck,
+  SquaresFour,
   User,
   Users,
-  Building2,
-  type LucideIcon,
-} from "lucide-react";
+  type Icon,
+} from "@phosphor-icons/react";
 
-/** Icons are passed from server layouts by name so nav config stays serialisable. */
-const ICONS: Record<string, LucideIcon> = {
-  home: Home,
+/**
+ * Sidebar icons, passed from server layouts by name so nav config stays serialisable. Phosphor
+ * has an outline and a filled version of each: the open page shows the filled one.
+ */
+const ICONS: Record<string, Icon> = {
+  home: House,
   chart: ChartLine,
   book: BookOpen,
-  message: MessageSquare,
+  message: ChatCircleText,
   user: User,
   users: Users,
-  review: ClipboardCheck,
-  batches: LayoutGrid,
-  programs: FolderKanban,
-  reports: FileBarChart,
-  settings: Settings,
-  departments: Building2,
+  review: ClipboardText,
+  batches: SquaresFour,
+  programs: FolderSimple,
+  reports: ChartBar,
+  settings: Gear,
+  departments: Buildings,
   roles: ShieldCheck,
-  audit: ScrollText,
+  audit: Scroll,
 };
-export const iconFor = (name: string) => ICONS[name] ?? Home;
+export const iconFor = (name: string) => ICONS[name] ?? House;

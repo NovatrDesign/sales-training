@@ -12,6 +12,8 @@ import { STATUS_BADGE } from "@/server/learning-badges";
 import { getTraineeEnrolments, loadProgramStates, type DayState, type ItemState, type ProgramState } from "@/server/learning";
 import { ProgramCards, type ProgramCard } from "./program-cards";
 import { cn } from "@/lib/cn";
+import { ViewToggle } from "@/components/ui/view-toggle";
+import { viewOf } from "@/server/view";
 
 const SUBTITLE = "All your training content in one place: videos, PDFs, slides, reading and more.";
 
@@ -140,7 +142,7 @@ const pill = "inline-flex items-center gap-1 rounded-full bg-surface px-3.5 py-2
  * units on the left, and the chosen unit (or the program's optional items) on the right.
  */
 export async function StudioView({ userId, selected }: { userId: string; selected: number | "current" | "optional" }) {
-  const { enrolments, active } = await getTraineeEnrolments(userId);
+  const [{ enrolments, active }, view] = await Promise.all([getTraineeEnrolments(userId), viewOf("studio")]);
   const states = enrolments.length ? await loadProgramStates(enrolments.map((e) => ({ enrolmentId: e.enrolmentId, userId }))) : new Map<string, ProgramState>();
   const state = active ? states.get(active.enrolmentId) : undefined;
   if (!state) {
@@ -203,8 +205,8 @@ export async function StudioView({ userId, selected }: { userId: string; selecte
 
   return (
     <>
-      <PageHeader title="Training Studio" subtitle={SUBTITLE} />
-      <ProgramCards cards={cards} />
+      <PageHeader title="Training Studio" subtitle={SUBTITLE} actions={cards.length > 0 ? <ViewToggle name="studio" view={view} /> : undefined} />
+      <ProgramCards cards={cards} view={view} />
 
       <div className="grid overflow-hidden rounded-2xl border border-subtle bg-surface lg:grid-cols-[minmax(280px,360px)_minmax(0,1fr)]">
         {/* Outline: weeks and units */}
