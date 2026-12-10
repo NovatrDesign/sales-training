@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useOptimistic, useRef, useState, useTransition, type ReactNode } from "react";
 import { Bell, ChevronDown, CircleHelp, LogOut, PanelLeft, Search, User } from "lucide-react";
-import { Logo } from "@/components/brand";
+import { Logo, NLogo } from "@/components/brand";
 import { Avatar } from "@/components/ui/avatar";
 import { IconButton } from "@/components/ui/button";
 import { usePopover } from "@/components/ui/use-popover";
@@ -38,7 +38,7 @@ export function TopBar({
     <header className="sticky top-[3px] z-40 flex h-16 items-center gap-4 border-b border-subtle bg-surface px-4 sm:px-6">
       <Link href={home} aria-label="Home" className="shrink-0">
         <Logo className="max-sm:hidden" />
-        <span className="text-[22px] font-bold text-brand-600 sm:hidden" aria-hidden>N.</span>
+        <NLogo className="size-[26px] sm:hidden" />
       </Link>
       <IconButton label="Toggle sidebar" onClick={toggle} className="ml-2 xl:ml-10">
         <PanelLeft className="size-[18px]" />
