@@ -5,6 +5,7 @@ import { fullName, shortName } from "@/server/session";
 import { ShellProvider } from "./shell-context";
 import { Sidebar, type SerializableNav } from "./sidebar";
 import { TopBar, type SearchEntry } from "./top-bar";
+import { QueryPopups } from "./query-popups";
 import { Star } from "@/components/brand";
 
 type Portal = "trainee" | "trainer" | "admin";
@@ -44,6 +45,7 @@ export async function AppShell({
           searchIndex={searchIndex}
           profileHref={`${HOME[portal]}/profile`}
           />
+          <QueryPopups />
         </div>
         <div className="flex">
           <div data-print-hide className="contents">

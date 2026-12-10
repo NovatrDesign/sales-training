@@ -226,6 +226,28 @@ Other rules implemented from the PRD:
   (progress, scores, submissions, attendance, queries, remarks, retraining plans, ratings) go too,
   and monthly reports about it stop. Files trainees uploaded stay in storage. Archive instead to hide
   a program but keep its records.
+- **Profiles** look the same for trainees, trainers and admins: photo, name, designation,
+  department, team, joining date, location (and manager for trainees). Email and department are
+  locked; people set their own designation, team (from their department's teams) and joining
+  date. Phone, short bio, availability and "topics you answer" are no longer shown; what was saved
+  stays in the database, and availability still steers query routing with its defaults.
+  Migration 0018 adds the joining date.
+- **Cards or list**: the Programs pages (trainer and admin), Departments and the Training Studio
+  have a cards/list switch next to their filters. The choice is remembered per page in a cookie.
+- **Sidebar icons** are Phosphor icons; the current page's icon is filled.
+- **Undo after deleting**: deleting a program, item, day, section, department, team, a program's
+  trainer, a department's program, a retraining plan or a monthly report hides it at once and
+  offers Undo for 8 seconds; the delete is only sent when that time is up. Moving to another page
+  doesn't cancel it, and closing the tab sends it with a beacon (`/api/undo-commit`), which a
+  browser can, rarely, fail to deliver; the thing then simply isn't deleted. Removing a question or
+  rubric line in an unsaved form also offers Undo. The confirm boxes stay as they were.
+- **Links to deleted things**: opening a program, department or item that has been deleted takes
+  admins to its entry in the audit log, which blinks, with a note saying why they're there; others
+  see what was deleted, by whom and when. Deleting an item from a draft is now logged too. Links to
+  things deleted along with a program (its batches, queries, trainee items) still show "not found".
+- **Query pop-ups**: a new query, a follow-up, a reply or a hand-over pops up as a card under the
+  top bar for trainees, trainers and admins, and stays in the bell. The page checks every 15
+  seconds while it's open and visible, so a card can take that long to appear.
 - **Settings** (admin): when unanswered queries also
   show in the admin queue, whether password sign-in is on (it can't be turned off until Google
   sign-in is set up), and how long sessions last (from each person's next sign-in). Every change
