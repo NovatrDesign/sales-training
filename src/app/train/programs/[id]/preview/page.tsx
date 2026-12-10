@@ -24,7 +24,7 @@ export default async function PreviewPage({ params, searchParams }: { params: Pr
   const blocked = issues.some((i) => i.level === "error");
   const steps =
     c.program.status === "draft" ? (
-      <ProgramSteps programId={id} publish={isAdmin} at={4} done={stepsDone({ submitted: waiting, items, blocked, onPreview: true })} />
+      <ProgramSteps programId={id} publish={isAdmin} at={3} done={stepsDone({ submitted: waiting, items, blocked, onPreview: true })} />
     ) : undefined;
   const submit = archived || !isDraft || !items ? undefined : waiting ? (
     isAdmin ? undefined : <WithdrawButton programId={id} />

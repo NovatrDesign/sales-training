@@ -92,7 +92,7 @@ export default async function CurriculumPage({ params, searchParams }: { params:
       />
       <PermissionNotice user={user} permission="programs.edit" />
 
-      {neverPublished && <ProgramSteps programId={id} publish={isAdmin} at={waiting ? 4 : !items.length ? 2 : 3} done={stepsDone({ submitted: waiting, items: items.length, blocked: issues.some((i) => i.level === "error"), onPreview: false })} />}
+      {neverPublished && <ProgramSteps programId={id} publish={isAdmin} at={waiting ? 3 : 2} done={stepsDone({ submitted: waiting, items: items.length, blocked: issues.some((i) => i.level === "error"), onPreview: false })} />}
       {archived && (
         <p className="rounded-lg border border-subtle bg-surface px-4 py-3 text-body text-secondary">This program is archived, so it can&apos;t be edited. Ask an admin to restore it.</p>
       )}

@@ -152,8 +152,8 @@ Other rules implemented from the PRD:
   An admin publishes it or sends it back with notes, and the trainers on the program are told.
   Running batches keep the version they started with. Submitting (or publishing) happens from
   the full program preview, reached with "Preview and submit" on the curriculum. On a new
-  program the Details / Structure / Content / Submit steps link to their pages, and Content is
-  only ticked once you've moved on to the preview with nothing blocking. The "+" after the unit
+  program the Details / Structure & content / Submit steps link to their pages, and Structure &
+  content is only ticked once you've moved on to the preview with nothing blocking. The "+" after the unit
   tabs adds the next unit.
 - **Confirmations** use the app's own centred dialog (`useConfirm`), never the browser's.
 - **Admins build too**: admins have New program and Import on Programs and use the same builder

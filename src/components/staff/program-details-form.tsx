@@ -226,7 +226,7 @@ export function ProgramDetailsForm({
               Save draft
             </Button>
             <Button type="submit" loading={pending && goingNext} disabled={pending || (copying && !copyId)}>
-              Next: structure
+              Next: structure &amp; content
             </Button>
           </>
         ) : (

@@ -3,15 +3,16 @@ import Link from "next/link";
 import { Fragment } from "react";
 import { cn } from "@/lib/cn";
 
-const STEPS = ["Details", "Structure", "Content", "Submit"] as const;
+const STEPS = ["Details", "Structure & content", "Submit"] as const;
 
 /**
  * New-program progress (Figma 1268:3015). `at` is the step you're on (1-based); `done` is how many
  * steps are finished. With a `programId` each step links to where you do it: Details to the
- * details form, Structure and Content to the curriculum, Submit to the full preview.
+ * details form, Structure & content to the curriculum (units, sections and items), Submit to the
+ * full preview.
  */
-export function ProgramSteps({ at, done, publish = false, programId }: { at: 1 | 2 | 3 | 4; done: 0 | 1 | 2 | 3 | 4; publish?: boolean; programId?: string }) {
-  const hrefs = programId ? [`/train/programs/${programId}/details`, `/train/programs/${programId}`, `/train/programs/${programId}`, `/train/programs/${programId}/preview`] : [];
+export function ProgramSteps({ at, done, publish = false, programId }: { at: 1 | 2 | 3; done: 0 | 1 | 2 | 3; publish?: boolean; programId?: string }) {
+  const hrefs = programId ? [`/train/programs/${programId}/details`, `/train/programs/${programId}`, `/train/programs/${programId}/preview`] : [];
   return (
     <ol aria-label="Program setup" className="flex flex-wrap items-center gap-x-3 gap-y-2">
       {STEPS.map((step, i) => {
@@ -52,9 +53,8 @@ export function ProgramSteps({ at, done, publish = false, programId }: { at: 1 |
   );
 }
 
-/** How many setup steps are finished. Content only counts once you've moved on to the preview. */
-export function stepsDone({ submitted, items, blocked, onPreview }: { submitted: boolean; items: number; blocked: boolean; onPreview: boolean }): 1 | 2 | 3 | 4 {
-  if (submitted) return 4;
-  if (!items) return 1;
-  return onPreview && !blocked ? 3 : 2;
+/** How many setup steps are finished. Structure & content only counts once you've moved on to the preview. */
+export function stepsDone({ submitted, items, blocked, onPreview }: { submitted: boolean; items: number; blocked: boolean; onPreview: boolean }): 1 | 2 | 3 {
+  if (submitted) return 3;
+  return items && onPreview && !blocked ? 2 : 1;
 }
