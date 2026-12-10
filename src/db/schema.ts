@@ -92,6 +92,8 @@ export const users = pgTable(
     location: text("location"),
     bio: text("bio"),
     jobTitle: text("job_title"),
+    /** the day they joined the company (profile), not the day their account was made */
+    joinedCompanyOn: date("joined_company_on"),
     role: roleEnum("role").notNull().default("trainee"),
     status: userStatusEnum("status").notNull().default("invited"),
     departmentId: uuid("department_id").references(() => departments.id),

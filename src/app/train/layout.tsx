@@ -35,7 +35,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
     {
       label: "Account",
       items: [
-        { label: "Trainer profile", href: "/train/profile", icon: "user" },
+        { label: "Profile", href: "/train/profile", icon: "user" },
         { label: "Settings", href: "/train/settings", icon: "settings" },
       ],
     },

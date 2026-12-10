@@ -85,6 +85,12 @@ export function formatDay(d: Date): string {
   return `${WEEKDAYS[f.getUTCDay()]} ${String(f.getUTCDate()).padStart(2, "0")} ${MONTHS[f.getUTCMonth()]}`;
 }
 
+/** "12 Mar 2024" for a "2024-03-12" date */
+export function formatYmd(ymd: string): string {
+  const [y, m, d] = ymd.split("-").map(Number);
+  return `${String(d).padStart(2, "0")} ${MONTHS[m! - 1]} ${y}`;
+}
+
 /** "4:12 PM" */
 export function formatTime(d: Date): string {
   const f = istFields(d);

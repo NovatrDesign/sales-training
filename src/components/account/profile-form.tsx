@@ -6,17 +6,33 @@ import { useRef, useState, useTransition } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Field, Input, Textarea } from "@/components/ui/form";
+import { Field, Input, Select } from "@/components/ui/form";
 import { useToast } from "@/components/ui/toast";
 import { uploadFile } from "@/lib/upload-client";
 import { checkUpload } from "@/lib/uploads";
-import { updateTraineeProfile, type TraineeProfileInput } from "@/server/actions/trainee-account";
+import { updateProfile, type ProfileInput } from "@/server/actions/profile";
 import { useConfirm } from "@/components/ui/confirm";
 
 type Locked = { label: string; value: string }[];
 
-/** "Edit profile" for trainees (Figma 1265:3324). */
-export function TraineeProfileForm({ initial, locked, locations, blobEnabled }: { initial: TraineeProfileInput; locked: Locked; locations: string[]; blobEnabled: boolean }) {
+/** "Edit profile" (Figma 1265:3324), the same for trainees, trainers and admins. `base` is the profile page. */
+export function ProfileForm({
+  base,
+  initial,
+  locked,
+  teams,
+  locations,
+  today,
+  blobEnabled,
+}: {
+  base: string;
+  initial: ProfileInput & { designation: string; location: string; teamId: string | null; joinedOn: string | null };
+  locked: Locked;
+  teams: { id: string; name: string }[];
+  locations: string[];
+  today: string;
+  blobEnabled: boolean;
+}) {
   const ask = useConfirm();
   const router = useRouter();
   const { toast } = useToast();
@@ -25,7 +41,7 @@ export function TraineeProfileForm({ initial, locked, locations, blobEnabled }: 
   const [uploading, setUploading] = useState(false);
   const [pending, start] = useTransition();
   const fileRef = useRef<HTMLInputElement>(null);
-  const set = <K extends keyof TraineeProfileInput>(k: K, val: TraineeProfileInput[K]) => setV((x) => ({ ...x, [k]: val }));
+  const set = <K extends keyof typeof v>(k: K, val: (typeof v)[K]) => setV((x) => ({ ...x, [k]: val }));
   const dirty = JSON.stringify(v) !== JSON.stringify(initial);
 
   const pickPhoto = async (f: File) => {
@@ -46,10 +62,10 @@ export function TraineeProfileForm({ initial, locked, locations, blobEnabled }: 
   const save = () => {
     setError(null);
     start(async () => {
-      const res = await updateTraineeProfile(v);
+      const res = await updateProfile(v);
       if (!res.ok) return setError(res.error);
       toast({ tone: "success", message: "Profile saved." });
-      router.push("/learn/profile");
+      router.push(base);
       router.refresh();
     });
   };
@@ -65,17 +81,17 @@ export function TraineeProfileForm({ initial, locked, locations, blobEnabled }: 
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <nav aria-label="Breadcrumb" className="mb-2 flex items-center gap-1.5 text-body text-muted">
-            <a href="/learn/profile" className="hover:text-brand-600 hover:underline">
+            <a href={base} className="hover:text-brand-600 hover:underline">
               Profile
             </a>
             <span aria-hidden>/</span>
             <span className="font-semibold text-primary">Edit</span>
           </nav>
           <h1 className="text-[26px] font-bold leading-[1.2] text-primary">Edit profile</h1>
-          <p className="mt-2 text-body-strong font-normal text-muted">Your trainer and L&amp;D admin see these details.</p>
+          <p className="mt-2 text-body-strong font-normal text-muted">People you work with in Novatr Learn see these details.</p>
         </div>
         <div className="flex items-center gap-3">
-          <Button type="button" variant="secondary" onClick={async () => (!dirty || (await ask({ title: "Discard your changes?", confirmLabel: "Discard", tone: "danger" }))) && router.push("/learn/profile")}>
+          <Button type="button" variant="secondary" onClick={async () => (!dirty || (await ask({ title: "Discard your changes?", confirmLabel: "Discard", tone: "danger" }))) && router.push(base)}>
             Cancel
           </Button>
           <Button type="submit" loading={pending} disabled={uploading}>
@@ -112,7 +128,22 @@ export function TraineeProfileForm({ initial, locked, locations, blobEnabled }: 
           <div className="mt-5 grid gap-4 sm:grid-cols-2">
             <Field label="First name">{(f) => <Input {...f} value={v.firstName} onChange={(e) => set("firstName", e.target.value)} maxLength={60} required autoComplete="given-name" />}</Field>
             <Field label="Last name">{(f) => <Input {...f} value={v.lastName} onChange={(e) => set("lastName", e.target.value)} maxLength={60} autoComplete="family-name" />}</Field>
-            <Field label="Phone">{(f) => <Input {...f} type="tel" value={v.phone} onChange={(e) => set("phone", e.target.value)} placeholder="+91 98765 43210" maxLength={20} autoComplete="tel" />}</Field>
+            <Field label="Designation">{(f) => <Input {...f} value={v.designation} onChange={(e) => set("designation", e.target.value)} placeholder="e.g. Sales associate" maxLength={80} autoComplete="organization-title" />}</Field>
+            <Field label="Team" hint={teams.length ? undefined : "Your department has no teams yet."}>
+              {(f) => (
+                <Select {...f} value={v.teamId ?? ""} onChange={(e) => set("teamId", e.target.value || null)} disabled={!teams.length}>
+                  <option value="">No team</option>
+                  {teams.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+            <Field label="Joining date" hint="The day you joined the company.">
+              {(f) => <Input {...f} type="date" value={v.joinedOn ?? ""} max={today} min="1950-01-01" onChange={(e) => set("joinedOn", e.target.value || null)} />}
+            </Field>
             <Field label="Work location">
               {(f) => (
                 <>
@@ -126,9 +157,6 @@ export function TraineeProfileForm({ initial, locked, locations, blobEnabled }: 
               )}
             </Field>
           </div>
-          <Field label="Short bio (optional)" hint={`${v.bio.length} / 300`} className="mt-4">
-            {(f) => <Textarea {...f} rows={3} value={v.bio} onChange={(e) => set("bio", e.target.value)} placeholder="A line about you for your trainer." maxLength={300} />}
-          </Field>
         </Card>
 
         <Card title="Work details" titleId="work" className="self-start">
