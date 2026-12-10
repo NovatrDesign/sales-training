@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { BookOpen, FolderKanban, Plus } from "lucide-react";
-import { Badge, type Tone } from "@/components/ui/badge";
+import { FolderKanban, Plus } from "lucide-react";
+import type { Tone } from "@/components/ui/badge";
+import { ProgramCard } from "@/components/staff/program-card";
 import { LinkButton } from "@/components/ui/button";
 import { EmptyState, PageHeader } from "@/components/ui/card";
 import { DeleteProgramButton } from "@/components/staff/delete-program";
@@ -38,34 +39,18 @@ export default async function ProgramsPage() {
       />
       {cards.length ? (
         <ul className="grid gap-[26px] md:grid-cols-2 xl:grid-cols-3">
-          {cards.map((c) => {
-            const st = STATUS[c.program.status] ?? STATUS.draft!;
-            return (
-              <li key={c.program.id} className="flex flex-col rounded-xl border border-subtle bg-surface p-5">
-                <div className="flex items-start justify-between gap-3">
-                  <span className="inline-flex size-10 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
-                    <BookOpen className="size-5" aria-hidden />
-                  </span>
-                  <span className="flex flex-wrap justify-end gap-1.5">
-                    {c.review === "waiting" ? (
-                      <Badge tone="info">Waiting for approval</Badge>
-                    ) : c.review === "sent_back" ? (
-                      <Badge tone="error">Sent back</Badge>
-                    ) : (
-                      c.hasDraft && c.program.status === "live" && <Badge tone="warning">Unpublished changes</Badge>
-                    )}
-                    <Badge tone={st.tone}>{st.label}</Badge>
-                  </span>
-                </div>
-                <h2 className="mt-4 text-title-md font-semibold text-primary">{c.program.name}</h2>
-                <p className="mt-1.5 text-body text-tertiary">
-                  {[c.departments.join(", "), c.weeks > 1 ? n(c.weeks, "week") : null, unitCount(c.days, c.program.unitName), c.items === 1 ? "1 activity" : `${c.items} activities`, c.program.freeAccess ? "Self paced" : null].filter(Boolean).join(" · ")}
-                </p>
-                <p className="mt-3 flex gap-5 text-body font-semibold text-strong">
-                  <span>{n(c.batches, "batch").replace("batchs", "batches")}</span>
-                  <span>{n(c.trainees, "trainee")}</span>
-                </p>
-                <div className="mt-5 flex gap-3">
+          {cards.map((c) => (
+            <ProgramCard
+              key={c.program.id}
+              name={c.program.name}
+              href={`/train/programs/${c.program.id}`}
+              status={STATUS[c.program.status] ?? STATUS.draft!}
+              flag={c.review === "waiting" ? { label: "Waiting for approval", tone: "info" } : c.review === "sent_back" ? { label: "Sent back", tone: "error" } : c.hasDraft && c.program.status === "live" ? { label: "Unpublished changes", tone: "warning" } : null}
+              meta={[c.departments.join(", "), c.weeks > 1 && n(c.weeks, "week"), unitCount(c.days, c.program.unitName), c.items === 1 ? "1 activity" : `${c.items} activities`, c.program.freeAccess && "Self paced"]}
+              batches={c.batches}
+              trainees={c.trainees}
+              actions={
+                <>
                   <LinkButton href={`/train/programs/${c.program.id}`} variant="secondary">
                     Edit
                   </LinkButton>
@@ -73,10 +58,10 @@ export default async function ProgramsPage() {
                     Preview
                   </LinkButton>
                   {may["programs.create"] && <DeleteProgramButton programId={c.program.id} name={c.program.name} />}
-                </div>
-              </li>
-            );
-          })}
+                </>
+              }
+            />
+          ))}
         </ul>
       ) : (
         <div className="rounded-xl border border-subtle bg-surface">

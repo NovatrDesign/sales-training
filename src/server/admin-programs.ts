@@ -47,7 +47,15 @@ export async function adminProgramList() {
     db.query.programVersions.findMany({ columns: { id: true, programId: true, status: true, submittedAt: true } }),
   ]);
   const ids = programs.map((p) => p.id);
-  const [trainers, learners] = await Promise.all([
+  // the version being worked on: draft, else live, else the latest
+  const working = new Map<string, string>();
+  for (const p of programs) {
+    const vs = versions.filter((v) => v.programId === p.id);
+    const w = vs.find((v) => v.status === "draft") ?? vs.find((v) => v.status === "live") ?? vs[0];
+    if (w) working.set(p.id, w.id);
+  }
+  const wIds = [...working.values()];
+  const [trainers, learners, dayCounts, itemCounts, batchCounts] = await Promise.all([
     programTrainerMap(ids),
     ids.length
       ? db
@@ -56,6 +64,13 @@ export async function adminProgramList() {
           .innerJoin(s.batches, eq(s.batches.id, s.enrolments.batchId))
           .innerJoin(s.programVersions, eq(s.programVersions.id, s.batches.programVersionId))
           .groupBy(s.programVersions.programId)
+      : [],
+    wIds.length ? db.select({ v: s.days.versionId, n: count() }).from(s.days).where(inArray(s.days.versionId, wIds)).groupBy(s.days.versionId) : [],
+    wIds.length
+      ? db.select({ v: s.days.versionId, n: count(s.activities.id) }).from(s.days).innerJoin(s.activities, eq(s.activities.dayId, s.days.id)).where(inArray(s.days.versionId, wIds)).groupBy(s.days.versionId)
+      : [],
+    ids.length
+      ? db.select({ p: s.programVersions.programId, n: countDistinct(s.batches.id) }).from(s.batches).innerJoin(s.programVersions, eq(s.programVersions.id, s.batches.programVersionId)).groupBy(s.programVersions.programId)
       : [],
   ]);
   const deptName = new Map(depts.map((d) => [d.id, d.name]));
@@ -68,6 +83,11 @@ export async function adminProgramList() {
     trainers: (trainers.get(p.id) ?? []).map((t) => t.name),
     length: p.freeAccess ? "Self paced" : unitCount(p.lengthDays, p.unitName),
     learners: learners.find((l) => l.p === p.id)?.n ?? 0,
+    unitName: p.unitName,
+    freeAccess: p.freeAccess,
+    days: dayCounts.find((d) => d.v === working.get(p.id))?.n ?? 0,
+    items: itemCounts.find((d) => d.v === working.get(p.id))?.n ?? 0,
+    batches: batchCounts.find((b) => b.p === p.id)?.n ?? 0,
     hasDraft: versions.some((v) => v.programId === p.id && v.status === "draft") && p.status !== "draft",
     waiting: versions.some((v) => v.programId === p.id && v.status === "draft" && !!v.submittedAt),
   }));

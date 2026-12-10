@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BookOpen, ChevronRight, Eye, Pencil, Plus, Upload, MessageSquareHeart } from "lucide-react";
+import { BookOpen, Eye, Pencil, Plus, Upload, MessageSquareHeart } from "lucide-react";
 import { ArchiveButton, ProgramTrainers, ReviewButton } from "@/components/admin/program-admin";
 import { OPEN_RULES, unitCount, unitLabel } from "@/lib/units";
 import { DeleteProgramButton } from "@/components/staff/delete-program";
+import { ProgramCard } from "@/components/staff/program-card";
 import { ListFilters } from "@/components/staff/list-filters";
 import { ProgramPreview } from "@/components/staff/program-preview";
 import { Table, Td } from "@/components/staff/table";
@@ -55,7 +55,7 @@ async function ProgramList({ sp }: { sp: Search }) {
     <>
       <PageHeader
         title="Programs"
-        subtitle="Every program, who it’s for and who runs it. Trainers build programs and submit them for approval; admins can build them too and publish straight away."
+        subtitle="Every program, who it’s for and who runs it. What you build or approve goes live straight away."
         actions={
           <>
             <LinkButton href="/train/programs/import" variant="secondary" icon={<Upload className="size-4" aria-hidden />}>
@@ -67,59 +67,62 @@ async function ProgramList({ sp }: { sp: Search }) {
           </>
         }
       />
-      <Card padding={0}>
-        <div className="flex flex-col gap-4 p-5 pb-4">
-          <Tabs
-            label="Status"
-            active={tab}
-            items={[
-              { key: "all", label: "All", count: all.filter((p) => p.status !== "archived").length, href: href() },
-              { key: "waiting", label: "Waiting for approval", count: all.filter((p) => p.waiting).length, href: href("waiting") },
-              { key: "live", label: "Live", count: n("live"), href: href("live") },
-              { key: "draft", label: "Draft", count: n("draft"), href: href("draft") },
-              { key: "archived", label: "Archived", count: n("archived"), href: href("archived") },
-            ]}
-          />
-          <ListFilters
-            searchLabel="Search programs or trainers"
-            selects={[{ key: "dept", label: "All audiences", options: [{ value: "all", label: "All employees" }, ...departments.map((d) => ({ value: d.id, label: d.name }))] }]}
-          />
+      <div className="flex flex-col gap-4">
+        <Tabs
+          label="Status"
+          active={tab}
+          items={[
+            { key: "all", label: "All", count: all.filter((p) => p.status !== "archived").length, href: href() },
+            { key: "waiting", label: "Waiting for approval", count: all.filter((p) => p.waiting).length, href: href("waiting") },
+            { key: "live", label: "Live", count: n("live"), href: href("live") },
+            { key: "draft", label: "Draft", count: n("draft"), href: href("draft") },
+            { key: "archived", label: "Archived", count: n("archived"), href: href("archived") },
+          ]}
+        />
+        <ListFilters
+          searchLabel="Search programs or trainers"
+          selects={[{ key: "dept", label: "All audiences", options: [{ value: "all", label: "All employees" }, ...departments.map((d) => ({ value: d.id, label: d.name }))] }]}
+        />
+      </div>
+      {rows.length ? (
+        <ul className="grid gap-[26px] md:grid-cols-2 xl:grid-cols-3">
+          {rows.map((p) => (
+            <ProgramCard
+              key={p.id}
+              name={p.name}
+              href={`/admin/programs/${p.id}`}
+              status={PROGRAM_STATUS[p.status]}
+              flag={p.waiting ? { label: "Waiting for approval", tone: "info" } : p.hasDraft ? { label: "Unpublished changes", tone: "warning" } : null}
+              meta={[p.audience, p.freeAccess ? "Self paced" : unitCount(p.days, p.unitName), p.items === 1 ? "1 activity" : `${p.items} activities`]}
+              batches={p.batches}
+              trainees={p.learners}
+              footnote={p.trainers.length ? `Trainers: ${p.trainers.join(", ")}` : "No trainers yet"}
+              actions={
+                <>
+                  {p.status !== "archived" && (
+                    <LinkButton href={`/train/programs/${p.id}`} variant="secondary">
+                      Edit
+                    </LinkButton>
+                  )}
+                  {p.items > 0 && (
+                    <LinkButton href={p.status === "archived" ? `/admin/programs/${p.id}/preview` : `/train/programs/${p.id}/preview`} variant="secondary">
+                      Preview
+                    </LinkButton>
+                  )}
+                  <LinkButton href={`/admin/programs/${p.id}`} variant={p.waiting ? "primary" : "secondary"}>
+                    {p.waiting ? "Review" : "Manage"}
+                  </LinkButton>
+                  <DeleteProgramButton programId={p.id} name={p.name} iconOnly />
+                </>
+              }
+            />
+          ))}
+        </ul>
+      ) : (
+        <div className="rounded-xl border border-subtle bg-surface">
+          <EmptyState icon={BookOpen} title={all.length ? "No programs match" : "No programs yet"} body={all.length ? "Clear the search or filters to see more." : "Create one with New program, or import it from a sheet."} action={all.length ? undefined : <LinkButton href="/train/programs/new">New program</LinkButton>} />
         </div>
-        <div className="px-6 pb-2">
-          {rows.length ? (
-            <Table head={["Program", "Audience", "Trainers", "Length", "Learners", "Status", ""]}>
-              {rows.map((p) => (
-                <tr key={p.id} className="hover:bg-inset">
-                  <Td>
-                    <Link href={`/admin/programs/${p.id}`} className="font-semibold text-brand-600 hover:underline">
-                      {p.name}
-                    </Link>
-                    {p.waiting ? (
-                      <span className="block text-caption font-semibold text-info">Waiting for approval</span>
-                    ) : (
-                      p.hasDraft && <span className="block text-caption text-tertiary">Unpublished changes</span>
-                    )}
-                  </Td>
-                  <Td>{p.audience}</Td>
-                  <Td>{p.trainers.join(", ") || "–"}</Td>
-                  <Td className="whitespace-nowrap">{p.length}</Td>
-                  <Td>{p.learners || "–"}</Td>
-                  <Td>
-                    <Badge tone={PROGRAM_STATUS[p.status].tone}>{PROGRAM_STATUS[p.status].label}</Badge>
-                  </Td>
-                  <Td>
-                    <Link href={`/admin/programs/${p.id}`} aria-label={`Open ${p.name}`} className="text-muted hover:text-brand-600">
-                      <ChevronRight className="size-4" aria-hidden />
-                    </Link>
-                  </Td>
-                </tr>
-              ))}
-            </Table>
-          ) : (
-            <EmptyState icon={BookOpen} title={all.length ? "No programs match" : "No programs yet"} body={all.length ? "Clear the search or filters to see more." : "Trainers create programs from their Programs page."} />
-          )}
-        </div>
-      </Card>
+      )}
     </>
   );
 }

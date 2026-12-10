@@ -15,7 +15,7 @@ const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
  * Delete a program, published or not. When batches have run it, the box says how many batches and
  * trainees lose their records, and the name has to be typed first. `afterHref`: where to go once it's gone.
  */
-export function DeleteProgramButton({ programId, name, afterHref, size }: { programId: string; name: string; afterHref?: string; size?: "sm" | "md" }) {
+export function DeleteProgramButton({ programId, name, afterHref, size, iconOnly = false }: { programId: string; name: string; afterHref?: string; size?: "sm" | "md"; iconOnly?: boolean }) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [impact, setImpact] = useState<DeleteImpact | null>(null);
@@ -31,7 +31,10 @@ export function DeleteProgramButton({ programId, name, afterHref, size }: { prog
       <Button
         variant="secondary"
         size={size}
-        icon={<Trash2 className="size-4" aria-hidden />}
+        icon={<Trash2 className="size-4 shrink-0" aria-hidden />}
+        aria-label={iconOnly ? `Delete ${name}` : undefined}
+        title={iconOnly ? "Delete" : undefined}
+        className={iconOnly ? "w-10 !px-0" : undefined}
         onClick={() => {
           setError(null);
           setTyped("");
@@ -44,7 +47,7 @@ export function DeleteProgramButton({ programId, name, afterHref, size }: { prog
           });
         }}
       >
-        Delete
+        {!iconOnly && "Delete"}
       </Button>
       <Modal
         open={open}
