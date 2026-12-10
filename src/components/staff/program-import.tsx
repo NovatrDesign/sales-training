@@ -13,6 +13,7 @@ import { parseProgramSheet, SHEET_LIMITS, type SheetItem, type SheetPlan } from 
 import { readSheet } from "@/lib/xlsx";
 import { importProgram } from "@/server/actions/program-details";
 import { ProgramSteps } from "./program-steps";
+import { useConfirm } from "@/components/ui/confirm";
 
 type Option = { id: string; name: string };
 
@@ -26,6 +27,7 @@ function label(a: SheetItem) {
 
 /** "New program › Import from a sheet (.xlsx)" (Figma 1268:3015 › Start from). */
 export function ProgramImport({ departments }: { departments: Option[] }) {
+  const ask = useConfirm();
   const router = useRouter();
   const { toast } = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -98,7 +100,7 @@ export function ProgramImport({ departments }: { departments: Option[] }) {
           <p className="mt-2 text-body-strong font-normal text-muted">One row per activity. The program is saved as a draft for you to finish, then publish (admins) or submit for approval (trainers).</p>
         </div>
         <div className="flex items-center gap-3">
-          <Button type="button" variant="secondary" onClick={() => (!plan || window.confirm("Leave without importing?")) && router.push("/train/programs/new")}>
+          <Button type="button" variant="secondary" onClick={async () => (!plan || (await ask({ title: "Leave without importing?", message: "The file you chose isn't saved.", confirmLabel: "Leave", tone: "danger" }))) && router.push("/train/programs/new")}>
             Back
           </Button>
           <Button type="submit" loading={pending} disabled={blocked || !name.trim()}>
@@ -107,7 +109,7 @@ export function ProgramImport({ departments }: { departments: Option[] }) {
         </div>
       </div>
 
-      <ProgramSteps current={1} />
+      <ProgramSteps at={1} done={0} />
 
       {error && (
         <p role="alert" className="rounded-md border border-[#fda29b] bg-[#fef3f2] px-4 py-3 text-body font-medium text-error">

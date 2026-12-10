@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { asc, eq } from "drizzle-orm";
@@ -26,7 +27,7 @@ const tag = (a: Activity) => `${TYPE_LABEL[a.type === "reading" ? "lecture" : a.
  * there is one). Read-only: videos and documents play without saving progress, nothing can be submitted.
  */
 /** Shared by trainers (who can edit) and admins (read-only). The caller checks access. */
-export async function ProgramPreview({ id, want, base, canEdit }: { id: string; want?: string; base: "/train/programs" | "/admin/programs"; canEdit: boolean }) {
+export async function ProgramPreview({ id, want, base, canEdit, steps, submit }: { id: string; want?: string; base: "/train/programs" | "/admin/programs"; canEdit: boolean; steps?: ReactNode; submit?: ReactNode }) {
   const c = await loadCurriculum(id);
   if (!c) notFound();
   const unit = c.program.unitName;
@@ -60,12 +61,14 @@ export async function ProgramPreview({ id, want, base, canEdit }: { id: string; 
             {canEdit ? "Back to curriculum" : "Back to program"}
           </LinkButton>
           {canEdit && current && (
-            <LinkButton href={`${base}/${id}/items/${current.a.id}`} icon={<Pencil className="size-4" aria-hidden />}>
+            <LinkButton href={`${base}/${id}/items/${current.a.id}`} variant={submit ? "secondary" : "primary"} icon={<Pencil className="size-4" aria-hidden />}>
               Edit item
             </LinkButton>
           )}
+          {submit}
         </div>
       </div>
+      {steps}
 
       {!current ? (
         <Card>

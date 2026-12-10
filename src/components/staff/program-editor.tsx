@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, Check, Plus, Send, Undo2 } from "lucide-react";
+import { AlertTriangle, Check, Loader2, Plus, Send, Undo2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,8 @@ import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
 import { addDay, addSection, discardDraft, submitProgram, withdrawSubmission } from "@/server/actions/programs";
-import { unitLabel } from "@/lib/units";
+import { unitLabel, untitledUnit } from "@/lib/units";
+import { useConfirm } from "@/components/ui/confirm";
 
 type R = { ok: true } | { ok: false; error: string };
 
@@ -61,6 +62,34 @@ export function AddDay({ programId, next, unit }: { programId: string; next: num
   );
 }
 
+/** "+" at the end of the unit tabs: adds the next unit straight away and opens it. */
+export function AddDayTab({ programId, next, unit }: { programId: string; next: number; unit: string }) {
+  const router = useRouter();
+  const { toast } = useToast();
+  const [pending, start] = useTransition();
+  const label = `Add ${unitLabel(unit, next)}`;
+  return (
+    <button
+      type="button"
+      disabled={pending}
+      aria-label={label}
+      title={label}
+      onClick={() =>
+        start(async () => {
+          const res = await addDay(programId, untitledUnit(unit));
+          if (!res.ok) return toast({ tone: "error", message: res.error });
+          toast({ tone: "success", message: `${unitLabel(unit, next)} added. Name it with the pencil.` });
+          router.push(`?day=${next}`);
+          router.refresh();
+        })
+      }
+      className="inline-flex size-8 shrink-0 items-center justify-center self-center rounded-full text-brand-600 hover:bg-surface hover:shadow-sm disabled:opacity-50"
+    >
+      {pending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Plus className="size-4" aria-hidden />}
+    </button>
+  );
+}
+
 /** "Add section" in a unit's header row: an optional named part inside the unit. */
 export function AddSection({ programId, dayId, unit }: { programId: string; dayId: string; unit: string }) {
   const { pending, go } = useAction();
@@ -93,22 +122,24 @@ export function AddSection({ programId, dayId, unit }: { programId: string; dayI
 }
 
 export function DiscardDraft({ programId }: { programId: string }) {
+  const ask = useConfirm();
   const { pending, go } = useAction();
   return (
-    <Button variant="secondary" loading={pending} onClick={() => window.confirm("Discard every unpublished change and go back to the published version?") && go(() => discardDraft(programId), "Draft discarded.")}>
+    <Button variant="secondary" loading={pending} onClick={async () => (await ask({ title: "Discard the draft?", message: "Every unpublished change is lost and the program goes back to the published version.", confirmLabel: "Discard draft", tone: "danger" })) && go(() => discardDraft(programId), "Draft discarded.")}>
       Discard draft
     </Button>
   );
 }
 
 export function WithdrawButton({ programId }: { programId: string }) {
+  const ask = useConfirm();
   const { pending, go } = useAction();
   return (
     <Button
       variant="secondary"
       icon={<Undo2 className="size-4" aria-hidden />}
       loading={pending}
-      onClick={() => window.confirm("Withdraw this version from review so you can keep editing? You'll need to submit it again.") && go(() => withdrawSubmission(programId), "Withdrawn. You can edit again.")}
+      onClick={async () => (await ask({ title: "Withdraw from review?", message: "You can keep editing, then submit it again. The admin won't see it until you do.", confirmLabel: "Withdraw" })) && go(() => withdrawSubmission(programId), "Withdrawn. You can edit again.")}
     >
       Withdraw
     </Button>

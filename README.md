@@ -150,7 +150,12 @@ Other rules implemented from the PRD:
   or one entry as JSON. The design's Overrides tab isn't there because scores can't be overridden.
 - **Program approval**: trainers submit a version for approval and it's locked while it waits.
   An admin publishes it or sends it back with notes, and the trainers on the program are told.
-  Running batches keep the version they started with.
+  Running batches keep the version they started with. Submitting (or publishing) happens from
+  the full program preview, reached with "Preview and submit" on the curriculum. On a new
+  program the Details / Structure / Content / Submit steps link to their pages, and Content is
+  only ticked once you've moved on to the preview with nothing blocking. The "+" after the unit
+  tabs adds the next unit.
+- **Confirmations** use the app's own centred dialog (`useConfirm`), never the browser's.
 - **Admins build too**: admins have New program and Import on Programs and use the same builder
   as trainers, but Publish puts a version live straight away (audited as `program.publish`). An
   admin who creates a program owns it without being listed as one of its trainers. Admins also

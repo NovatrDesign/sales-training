@@ -11,11 +11,13 @@ import { useToast } from "@/components/ui/toast";
 import { uploadFile } from "@/lib/upload-client";
 import { checkUpload } from "@/lib/uploads";
 import { updateTraineeProfile, type TraineeProfileInput } from "@/server/actions/trainee-account";
+import { useConfirm } from "@/components/ui/confirm";
 
 type Locked = { label: string; value: string }[];
 
 /** "Edit profile" for trainees (Figma 1265:3324). */
 export function TraineeProfileForm({ initial, locked, locations, blobEnabled }: { initial: TraineeProfileInput; locked: Locked; locations: string[]; blobEnabled: boolean }) {
+  const ask = useConfirm();
   const router = useRouter();
   const { toast } = useToast();
   const [v, setV] = useState(initial);
@@ -73,7 +75,7 @@ export function TraineeProfileForm({ initial, locked, locations, blobEnabled }: 
           <p className="mt-2 text-body-strong font-normal text-muted">Your trainer and L&amp;D admin see these details.</p>
         </div>
         <div className="flex items-center gap-3">
-          <Button type="button" variant="secondary" onClick={() => (!dirty || window.confirm("Discard your changes?")) && router.push("/learn/profile")}>
+          <Button type="button" variant="secondary" onClick={async () => (!dirty || (await ask({ title: "Discard your changes?", confirmLabel: "Discard", tone: "danger" }))) && router.push("/learn/profile")}>
             Cancel
           </Button>
           <Button type="submit" loading={pending} disabled={uploading}>

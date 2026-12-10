@@ -13,6 +13,7 @@ import { cn } from "@/lib/cn";
 import { formatDay, istInstant, nthWorkingDay } from "@/lib/time";
 import { addToBatch, createBatch } from "@/server/actions/batches";
 import { unitCount } from "@/lib/units";
+import { useConfirm } from "@/components/ui/confirm";
 
 export type Person = { id: string; name: string; email: string; jobTitle: string | null; departmentId: string | null; department: string | null };
 /** Who a batch can take: its program's audience (null = all employees) and the batch's department. */
@@ -214,6 +215,7 @@ export function CreateBatchForm({
   defaultDepartmentId: string | null;
   today: string;
 }) {
+  const ask = useConfirm();
   const router = useRouter();
   const { toast } = useToast();
   const [pending, start] = useTransition();
@@ -280,7 +282,7 @@ export function CreateBatchForm({
           <p className="mt-2 text-body-strong font-normal text-muted">A batch is a group of trainees who take one program together.</p>
         </div>
         <div className="flex items-center gap-3">
-          <Button type="button" variant="secondary" onClick={() => (!dirty || window.confirm("Discard this batch?")) && router.push("/train/batches")}>
+          <Button type="button" variant="secondary" onClick={async () => (!dirty || (await ask({ title: "Discard this batch?", message: "What you've filled in so far is lost.", confirmLabel: "Discard", tone: "danger" }))) && router.push("/train/batches")}>
             Cancel
           </Button>
           <Button type="submit" loading={pending} disabled={!program || blockedPicked || (!!trainers && !trainerIds.length)}>

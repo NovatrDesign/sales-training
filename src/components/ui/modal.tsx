@@ -5,6 +5,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/cn";
 import { useMounted } from "./use-mounted";
+import { useConfirm } from "./confirm";
 
 /**
  * Modal (Handoff §4.1, §8): 150 ms fade and 8 px rise; scrim click and Esc close unless the
@@ -33,8 +34,9 @@ export function Modal({
   const panel = useRef<HTMLDivElement>(null);
   const trigger = useRef<Element | null>(null);
 
-  const requestClose = () => {
-    if (dirty && !window.confirm("Discard your changes?")) return;
+  const ask = useConfirm();
+  const requestClose = async () => {
+    if (dirty && !(await ask({ title: "Discard your changes?", confirmLabel: "Discard", tone: "danger" }))) return;
     onClose();
   };
 
@@ -47,7 +49,7 @@ export function Modal({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopPropagation();
-        requestClose();
+        void requestClose();
       }
       if (e.key === "Tab" && el) {
         const f = el.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select, textarea, [tabindex]:not([tabindex="-1"])');

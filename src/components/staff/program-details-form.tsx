@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useState, useTransition, type ReactNode } from "react";
 import { Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -11,6 +11,7 @@ import { createProgram, updateProgramDetails } from "@/server/actions/program-de
 import { ProgramSteps } from "./program-steps";
 import { RadioCard } from "./radio-card";
 import { cleanUnitName, OPEN_RULES, UNIT_PRESETS, unitLabel, unitPlural, type OpenRule } from "@/lib/units";
+import { useConfirm } from "@/components/ui/confirm";
 
 type Option = { id: string; name: string };
 type Source = Option & { days: number; items: number };
@@ -23,7 +24,10 @@ export function ProgramDetailsForm({
   departments,
   sources = [],
   initial,
+  steps,
 }: {
+  /** setup progress, for a program that has never been published */
+  steps?: ReactNode;
   mode: { kind: "create" } | { kind: "edit"; programId: string };
   /** departments offered under "Who is it for" */
   departments: Option[];
@@ -31,6 +35,7 @@ export function ProgramDetailsForm({
   sources?: Source[];
   initial?: { name: string; description: string; passMark: number | null; departmentIds: string[] | null; unitName: string; openRule: OpenRule };
 }) {
+  const ask = useConfirm();
   const router = useRouter();
   const { toast } = useToast();
   const [pending, start] = useTransition();
@@ -102,7 +107,7 @@ export function ProgramDetailsForm({
         </div>
       </div>
 
-      {creating && <ProgramSteps current={1} />}
+      {creating ? <ProgramSteps at={1} done={0} /> : steps}
 
       <div className="flex min-w-0 flex-col gap-[26px]">
         <div className="flex min-w-0 flex-col gap-[26px]">
@@ -226,7 +231,7 @@ export function ProgramDetailsForm({
           </>
         ) : (
           <>
-            <Button type="button" variant="secondary" onClick={() => (!dirty || window.confirm("Discard your changes?")) && router.push(`/train/programs/${mode.programId}`)}>
+            <Button type="button" variant="secondary" onClick={async () => (!dirty || (await ask({ title: "Discard your changes?", confirmLabel: "Discard", tone: "danger" }))) && router.push(`/train/programs/${mode.programId}`)}>
               Cancel
             </Button>
             <Button type="submit" loading={pending}>

@@ -7,8 +7,8 @@ import { eq } from "drizzle-orm";
 import { AlertTriangle, Clock, Eye, Pencil, Plus, Undo2, MessageSquareHeart } from "lucide-react";
 import { db, schema as s } from "@/db";
 import { LinkButton } from "@/components/ui/button";
-import { ProgramSteps } from "@/components/staff/program-steps";
-import { AddDay, AddSection, DiscardDraft, SubmitButton, WithdrawButton } from "@/components/staff/program-editor";
+import { ProgramSteps, stepsDone } from "@/components/staff/program-steps";
+import { AddDay, AddDayTab, AddSection, DiscardDraft, WithdrawButton } from "@/components/staff/program-editor";
 import { CurriculumDnd, DayHeaderRow, EmptySectionRow, ItemRow, SectionHeaderRow } from "@/components/staff/curriculum-rows";
 import { Badge, CategoryTag } from "@/components/ui/badge";
 import { Card, PageHeader } from "@/components/ui/card";
@@ -37,7 +37,7 @@ export default async function CurriculumPage({ params, searchParams }: { params:
   const shown = c.days.filter((d) => !dayParam || d.order === dayParam);
   const items = c.days.flatMap((d) => d.items);
   const isDraft = c.version.status === "draft";
-  const { ok, issues } = checkCurriculum(c);
+  const { issues } = checkCurriculum(c);
   const neverPublished = c.program.status === "draft";
   const waiting = isDraft && !!c.version.submittedAt;
   const archived = c.program.status === "archived";
@@ -67,7 +67,7 @@ export default async function CurriculumPage({ params, searchParams }: { params:
             <LinkButton href={`/train/programs/${id}/feedback`} variant="secondary" icon={<MessageSquareHeart className="size-4" aria-hidden />}>
               Feedback form
             </LinkButton>
-            {items.length > 0 && (
+            {items.length > 0 && (locked || !isDraft) && (
               <LinkButton href={`/train/programs/${id}/preview`} variant="secondary" icon={<Eye className="size-4" aria-hidden />}>
                 Preview
               </LinkButton>
@@ -78,13 +78,21 @@ export default async function CurriculumPage({ params, searchParams }: { params:
                 Add item
               </LinkButton>
             )}
-            {waiting ? isAdmin ? <LinkButton href={`/admin/programs/${id}`}>Review</LinkButton> : <WithdrawButton programId={id} /> : !archived && <SubmitButton programId={id} programName={c.program.name} ok={ok} issues={issues} disabled={!isDraft} canPublish={isAdmin} />}
+            {waiting ? (
+              isAdmin ? <LinkButton href={`/admin/programs/${id}`}>Review</LinkButton> : <WithdrawButton programId={id} />
+            ) : (
+              !archived && isDraft && items.length > 0 && (
+                <LinkButton href={`/train/programs/${id}/preview`} icon={<Eye className="size-4" aria-hidden />}>
+                  {isAdmin ? "Preview and publish" : "Preview and submit"}
+                </LinkButton>
+              )
+            )}
           </>
         }
       />
       <PermissionNotice user={user} permission="programs.edit" />
 
-      {neverPublished && <ProgramSteps publish={isAdmin} current={!items.length ? 2 : issues.some((i) => i.level === "error") ? 3 : 4} />}
+      {neverPublished && <ProgramSteps programId={id} publish={isAdmin} at={waiting ? 4 : !items.length ? 2 : 3} done={stepsDone({ submitted: waiting, items: items.length, blocked: issues.some((i) => i.level === "error"), onPreview: false })} />}
       {archived && (
         <p className="rounded-lg border border-subtle bg-surface px-4 py-3 text-body text-secondary">This program is archived, so it can&apos;t be edited. Ask an admin to restore it.</p>
       )}
@@ -142,6 +150,7 @@ export default async function CurriculumPage({ params, searchParams }: { params:
             </Link>
           );
         })}
+        {!locked && <AddDayTab programId={id} next={c.days.length + 1} unit={unit} />}
       </nav>
 
       <Card padding={0} className="overflow-hidden">

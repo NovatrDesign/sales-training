@@ -8,6 +8,7 @@ import { Field, Input, Select, Toggle } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
 import { addTeam, createDepartment, deleteDepartment, removeTeam, setProgramAudience, updateDepartment } from "@/server/actions/departments";
+import { useConfirm } from "@/components/ui/confirm";
 
 type Head = { id: string; label: string };
 type CopySource = { id: string; name: string; programs: string[] };
@@ -384,6 +385,7 @@ export function AssignProgramButton({ departmentId, options }: { departmentId: s
 }
 
 export function UnassignProgram({ departmentId, programId, name }: { departmentId: string; programId: string; name: string }) {
+  const ask = useConfirm();
   const router = useRouter();
   const { toast } = useToast();
   const [pending, start] = useTransition();
@@ -392,8 +394,8 @@ export function UnassignProgram({ departmentId, programId, name }: { departmentI
       label={`Remove ${name} from this department`}
       disabled={pending}
       className="size-8 text-muted"
-      onClick={() => {
-        if (!window.confirm(`Take ${name} off this department’s programs? Batches and anyone already enrolled aren’t affected.`)) return;
+      onClick={async () => {
+        if (!(await ask({ title: `Take ${name} off this department’s programs?`, message: "Batches and anyone already enrolled aren’t affected.", confirmLabel: "Take it off", tone: "danger" }))) return;
         start(async () => {
           const res = await setProgramAudience(departmentId, programId, false);
           toast(res.ok ? { tone: "success", message: `${name} was removed from this department.` } : { tone: "error", message: res.error });

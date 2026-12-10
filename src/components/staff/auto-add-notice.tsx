@@ -6,9 +6,11 @@ import { useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { stopAutoAdd } from "@/server/actions/batches";
+import { useConfirm } from "@/components/ui/confirm";
 
 /** Shown on a "Whole company" batch: new trainees join automatically while it runs. */
 export function AutoAddNotice({ batchId, scope, canStop }: { batchId: string; scope: string; canStop: boolean }) {
+  const ask = useConfirm();
   const router = useRouter();
   const { toast } = useToast();
   const [pending, start] = useTransition();
@@ -23,8 +25,8 @@ export function AutoAddNotice({ batchId, scope, canStop }: { batchId: string; sc
           size="sm"
           variant="secondary"
           loading={pending}
-          onClick={() => {
-            if (!confirm("Stop adding new trainees to this batch automatically? People already in it stay.")) return;
+          onClick={async () => {
+            if (!(await ask({ title: "Stop adding new trainees automatically?", message: "People already in this batch stay.", confirmLabel: "Stop adding" }))) return;
             start(async () => {
               const res = await stopAutoAdd(batchId);
               if (!res.ok) return toast({ tone: "error", message: res.error });

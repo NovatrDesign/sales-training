@@ -11,6 +11,7 @@ import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
 import { untitledUnit } from "@/lib/units";
 import { deleteDay, deleteItem, deleteSection, moveItem, moveSection, placeItem, placeSection, renameDay, renameSection } from "@/server/actions/programs";
+import { useConfirm } from "@/components/ui/confirm";
 
 /*
  * The curriculum table's rows: drag an item or section by its grip (or focus the grip and press ↑/↓),
@@ -151,6 +152,7 @@ export function ItemRow({
   sectionLine: "through" | "end" | null;
   children: ReactNode;
 }) {
+  const ask = useConfirm();
   const { programId, drag, run } = useCurriculum();
   const row = useRef<HTMLTableRowElement>(null);
   const { over, props } = useDrop(
@@ -199,7 +201,7 @@ export function ItemRow({
             <button
               type="button"
               className={cn(iconBtn, "hover:text-error")}
-              onClick={() => window.confirm(`Delete “${title}” from the draft?`) && run(() => deleteItem(programId, activityId), "Item deleted from the draft.")}
+              onClick={async () => (await ask({ title: `Delete “${title}”?`, message: "It's removed from the draft. The published version isn't affected until you publish.", confirmLabel: "Delete", tone: "danger" })) && run(() => deleteItem(programId, activityId), "Item deleted from the draft.")}
               aria-label={`Delete ${title}`}
               title="Delete"
             >
@@ -254,6 +256,7 @@ export function DayHeaderRow({
   extra?: ReactNode;
   links?: ReactNode;
 }) {
+  const ask = useConfirm();
   const { programId, run, pending } = useCurriculum();
   const [editing, setEditing] = useState(false);
   const untitled = /^untitled\b/i.test(title.trim());
@@ -321,7 +324,7 @@ export function DayHeaderRow({
                     type="button"
                     className={cn(iconBtn, "hover:text-error")}
                     disabled={itemCount > 0}
-                    onClick={() => window.confirm(`Delete ${label}?`) && run(() => deleteDay(programId, dayId), `${label} deleted.`)}
+                    onClick={async () => (await ask({ title: `Delete ${label}?`, confirmLabel: "Delete", tone: "danger" })) && run(() => deleteDay(programId, dayId), `${label} deleted.`)}
                     aria-label={`Delete ${label}`}
                     title={itemCount > 0 ? "Move or delete its items first" : `Delete ${label}`}
                   >
@@ -365,6 +368,7 @@ export function SectionHeaderRow({
   cols: number;
   links?: ReactNode;
 }) {
+  const ask = useConfirm();
   const { programId, drag, run, pending } = useCurriculum();
   const row = useRef<HTMLTableRowElement>(null);
   const [editing, setEditing] = useState(false);
@@ -431,8 +435,8 @@ export function SectionHeaderRow({
                 <button
                   type="button"
                   className={cn(iconBtn, "hover:text-error")}
-                  onClick={() =>
-                    window.confirm(itemCount ? `Remove the section “${title}”? Its ${itemCount} item${itemCount === 1 ? "" : "s"} stay in the unit.` : `Remove the section “${title}”?`) &&
+                  onClick={async () =>
+                    (await ask({ title: `Remove the section “${title}”?`, message: itemCount ? `Its ${itemCount} item${itemCount === 1 ? "" : "s"} stay in the unit.` : undefined, confirmLabel: "Remove", tone: "danger" })) &&
                     run(() => deleteSection(programId, sectionId), "Section removed.")
                   }
                   aria-label={`Remove section ${title}`}

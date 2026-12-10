@@ -11,6 +11,7 @@ import { useToast } from "@/components/ui/toast";
 import { uploadFile } from "@/lib/upload-client";
 import { checkUpload } from "@/lib/uploads";
 import { updateTrainerProfile, type TrainerProfileInput } from "@/server/actions/trainer-account";
+import { useConfirm } from "@/components/ui/confirm";
 
 type Value = Omit<TrainerProfileInput, "replyWithinHours"> & { replyWithinHours: number };
 
@@ -23,6 +24,7 @@ const REPLY = [
 
 /** "Edit profile" (Figma 1269:3048). */
 export function TrainerProfileForm({ initial, email, google, blobEnabled, today }: { initial: Value; email: string; google: boolean; blobEnabled: boolean; today: string }) {
+  const ask = useConfirm();
   const router = useRouter();
   const { toast } = useToast();
   const [v, setV] = useState<Value>(initial);
@@ -90,7 +92,7 @@ export function TrainerProfileForm({ initial, email, google, blobEnabled, today 
           <p className="mt-2 text-body-strong font-normal text-muted">Trainees see your name, photo and bio on queries you answer.</p>
         </div>
         <div className="flex items-center gap-3">
-          <Button type="button" variant="secondary" onClick={() => (!dirty || window.confirm("Discard your changes?")) && router.push("/train/profile")}>
+          <Button type="button" variant="secondary" onClick={async () => (!dirty || (await ask({ title: "Discard your changes?", confirmLabel: "Discard", tone: "danger" }))) && router.push("/train/profile")}>
             Cancel
           </Button>
           <Button type="submit" loading={pending} disabled={uploading}>

@@ -9,6 +9,7 @@ import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
 import { assignRetraining, cancelRetraining } from "@/server/actions/trainees";
+import { useConfirm } from "@/components/ui/confirm";
 
 export type RetrainItem = { id: string; title: string; meta: string; dayOrder: number; kind: "video" | "doc" };
 export type RetakeOption = { id: string; title: string; dayOrder: number; score: number | null; below: boolean };
@@ -189,6 +190,7 @@ export function AssignRetrainingButton({
 }
 
 export function CancelPlanButton({ planId }: { planId: string }) {
+  const ask = useConfirm();
   const router = useRouter();
   const { toast } = useToast();
   const [pending, start] = useTransition();
@@ -196,8 +198,8 @@ export function CancelPlanButton({ planId }: { planId: string }) {
     <button
       type="button"
       disabled={pending}
-      onClick={() => {
-        if (!window.confirm("Cancel this retraining plan?")) return;
+      onClick={async () => {
+        if (!(await ask({ title: "Cancel this retraining plan?", confirmLabel: "Cancel plan", cancelLabel: "Keep it", tone: "danger" }))) return;
         start(async () => {
           const res = await cancelRetraining(planId);
           toast({ tone: res.ok ? "success" : "error", message: res.ok ? "Plan cancelled." : (res.error ?? "Couldn't cancel the plan.") });
