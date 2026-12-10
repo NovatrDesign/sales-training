@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Figtree } from "next/font/google";
 import { ToastProvider } from "@/components/ui/toast";
 import { ConfirmProvider } from "@/components/ui/confirm";
+import { UndoProvider } from "@/components/ui/undo";
 import "./globals.css";
 
 const figtree = Figtree({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-figtree" });
@@ -18,7 +19,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en-IN" data-portal="trainee" className={figtree.variable}>
       <body>
         <ToastProvider>
-          <ConfirmProvider>{children}</ConfirmProvider>
+          <UndoProvider>
+            <ConfirmProvider>{children}</ConfirmProvider>
+          </UndoProvider>
         </ToastProvider>
       </body>
     </html>

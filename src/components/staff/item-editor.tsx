@@ -809,12 +809,11 @@ export function ItemEditor({
                   />
                   <button
                     type="button"
-                    onClick={() =>
-                      set(
-                        "rubric",
-                        v.rubric.filter((_, j) => j !== i),
-                      )
-                    }
+                    onClick={() => {
+                      const gone = v.rubric[i]!;
+                      setV((x) => ({ ...x, rubric: x.rubric.filter((_, j) => j !== i) }));
+                      toast({ tone: "success", message: `Rubric line ${i + 1} removed.`, action: { label: "Undo", onClick: () => setV((x) => ({ ...x, rubric: [...x.rubric.slice(0, i), gone, ...x.rubric.slice(i)] })) } });
+                    }}
                     className="rounded-md p-1.5 text-tertiary hover:bg-inset hover:text-error"
                     aria-label={`Remove rubric line ${i + 1}`}
                   >
@@ -890,12 +889,11 @@ export function ItemEditor({
                     </div>
                     <button
                       type="button"
-                      onClick={() =>
-                        set(
-                          "questions",
-                          v.questions.filter((_, j) => j !== i),
-                        )
-                      }
+                      onClick={() => {
+                        const gone = v.questions[i]!;
+                        setV((x) => ({ ...x, questions: x.questions.filter((_, j) => j !== i) }));
+                        toast({ tone: "success", message: `Question ${i + 1} deleted.`, action: { label: "Undo", onClick: () => setV((x) => ({ ...x, questions: [...x.questions.slice(0, i), gone, ...x.questions.slice(i)] })) } });
+                      }}
                       className="mt-1.5 rounded-md p-1.5 text-tertiary hover:bg-inset hover:text-error"
                       aria-label={`Delete question ${i + 1}`}
                     >

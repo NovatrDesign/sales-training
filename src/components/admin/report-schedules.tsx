@@ -1,22 +1,17 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
-import { useToast } from "@/components/ui/toast";
-import { stopReportSchedule } from "@/server/actions/report-schedules";
+import { useUndoDelete } from "@/components/ui/undo";
 
 /** Stop a monthly report email, after confirming. */
 export function StopScheduleButton({ id, label }: { id: string; label: string }) {
   const [open, setOpen] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [pending, start] = useTransition();
-  const router = useRouter();
-  const { toast } = useToast();
+  const undo = useUndoDelete();
   return (
     <>
-      <Button variant="secondary" size="sm" onClick={() => (setError(null), setOpen(true))}>
+      <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
         Stop
       </Button>
       <Modal
@@ -31,28 +26,16 @@ export function StopScheduleButton({ id, label }: { id: string; label: string })
             </Button>
             <Button
               variant="destructive"
-              loading={pending}
-              onClick={() =>
-                start(async () => {
-                  const res = await stopReportSchedule(id);
-                  if (!res.ok) return setError(res.error);
-                  setOpen(false);
-                  toast({ tone: "success", message: "Monthly report stopped." });
-                  router.refresh();
-                })
-              }
+              onClick={() => {
+                setOpen(false);
+                undo({ key: `report-schedule:${id}`, op: { kind: "report-schedule", scheduleId: id }, message: `${label} stopped.` });
+              }}
             >
               Stop sending
             </Button>
           </>
         }
-      >
-        {error && (
-          <p role="alert" className="text-body font-medium text-error">
-            {error}
-          </p>
-        )}
-      </Modal>
+      />
     </>
   );
 }

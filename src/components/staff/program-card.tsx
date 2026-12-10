@@ -2,6 +2,7 @@ import { BookOpen } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Badge, type Tone } from "@/components/ui/badge";
+import { UndoHide } from "@/components/ui/undo";
 
 /** A program on the Programs page (trainer and admin): icon, status badges, name, facts, counts and actions. */
 export type ProgramCardProps = {
@@ -23,7 +24,9 @@ export function ProgramGrid({ items, view }: { items: ProgramCardProps[]; view: 
     return (
       <ul className="grid gap-[26px] md:grid-cols-2 xl:grid-cols-3">
         {items.map(({ id, ...p }) => (
-          <ProgramCard key={id} {...p} />
+          <UndoHide key={id} k={`program:${id}`}>
+            <ProgramCard {...p} />
+          </UndoHide>
         ))}
       </ul>
     );
@@ -43,7 +46,8 @@ export function ProgramGrid({ items, view }: { items: ProgramCardProps[]; view: 
         </thead>
         <tbody className="divide-y divide-subtle">
           {items.map((p) => (
-            <tr key={p.id} className="align-middle hover:bg-inset/60">
+            <UndoHide key={p.id} k={`program:${p.id}`}>
+            <tr className="align-middle hover:bg-inset/60">
               <td className="px-5 py-3.5">
                 <span className="flex items-start gap-3">
                   <span className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
@@ -70,6 +74,7 @@ export function ProgramGrid({ items, view }: { items: ProgramCardProps[]; view: 
                 <span className="flex justify-end gap-2 [&_a]:h-[33px] [&_a]:px-3 [&_button]:h-[33px]">{p.actions}</span>
               </td>
             </tr>
+            </UndoHide>
           ))}
         </tbody>
       </table>

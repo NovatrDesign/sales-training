@@ -6,8 +6,8 @@ import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
-import { useToast } from "@/components/ui/toast";
-import { deleteImpact, deleteProgram, type DeleteImpact } from "@/server/actions/program-delete";
+import { useUndoDelete } from "@/components/ui/undo";
+import { deleteImpact, type DeleteImpact } from "@/server/actions/program-delete";
 
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
@@ -20,10 +20,9 @@ export function DeleteProgramButton({ programId, name, afterHref, size, iconOnly
   const [error, setError] = useState<string | null>(null);
   const [impact, setImpact] = useState<DeleteImpact | null>(null);
   const [typed, setTyped] = useState("");
-  const [pending, start] = useTransition();
   const [loading, load] = useTransition();
   const router = useRouter();
-  const { toast } = useToast();
+  const undo = useUndoDelete();
   const used = !!impact && impact.batches > 0;
   const confirmed = !used || typed.trim().toLowerCase() === name.trim().toLowerCase();
   return (
@@ -53,7 +52,7 @@ export function DeleteProgramButton({ programId, name, afterHref, size, iconOnly
         open={open}
         onClose={() => setOpen(false)}
         title={`Delete ${name}?`}
-        description="Its days, items, questions and rubrics are deleted for good. This can't be undone."
+        description="Its days, items, questions and rubrics are deleted for good. You get a few seconds to undo it."
         footer={
           <>
             <Button variant="secondary" onClick={() => setOpen(false)} data-autofocus>
@@ -61,18 +60,12 @@ export function DeleteProgramButton({ programId, name, afterHref, size, iconOnly
             </Button>
             <Button
               variant="destructive"
-              loading={pending}
               disabled={loading || !impact || !confirmed}
-              onClick={() =>
-                start(async () => {
-                  const r = await deleteProgram(programId);
-                  if (!r.ok) return setError(r.error);
-                  setOpen(false);
-                  toast({ tone: "success", message: `${name} was deleted.` });
-                  if (afterHref) router.push(afterHref);
-                  else router.refresh();
-                })
-              }
+              onClick={() => {
+                setOpen(false);
+                undo({ key: `program:${programId}`, op: { kind: "program", programId }, message: `${name} was deleted.` });
+                if (afterHref) router.push(afterHref);
+              }}
             >
               Delete program
             </Button>

@@ -10,8 +10,9 @@ import { Input, Textarea } from "@/components/ui/form";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
 import { untitledUnit } from "@/lib/units";
-import { deleteDay, deleteItem, deleteSection, moveItem, moveSection, placeItem, placeSection, renameDay, renameSection } from "@/server/actions/programs";
+import { moveItem, moveSection, placeItem, placeSection, renameDay, renameSection } from "@/server/actions/programs";
 import { useConfirm } from "@/components/ui/confirm";
+import { useUndoDelete, useUndoHidden } from "@/components/ui/undo";
 
 /*
  * The curriculum table's rows: drag an item or section by its grip (or focus the grip and press ↑/↓),
@@ -154,6 +155,8 @@ export function ItemRow({
 }) {
   const ask = useConfirm();
   const { programId, drag, run } = useCurriculum();
+  const undo = useUndoDelete();
+  const gone = useUndoHidden(`item:${activityId}`);
   const row = useRef<HTMLTableRowElement>(null);
   const { over, props } = useDrop(
     (d) => d.kind === "item" && d.id !== activityId,
@@ -172,7 +175,7 @@ export function ItemRow({
   if (inSection) trunks.push({ x: TREE.section, end: sectionLine === "end" });
   const gripLeft = inSection ? 68 : 36;
   return (
-    <tr ref={row} {...(locked ? {} : props)} className={cn("group border-b border-subtle align-top", marker(over))}>
+    <tr ref={row} {...(locked ? {} : props)} className={cn("group border-b border-subtle align-top", marker(over), gone && "hidden")}>
       <td className="relative w-[104px] py-3" style={{ paddingLeft: gripLeft }}>
         <Lines trunks={trunks} elbow={{ from: inSection ? TREE.section : TREE.day, to: gripLeft + (locked ? 8 : 0), y }} />
         {locked ? (
@@ -201,7 +204,7 @@ export function ItemRow({
             <button
               type="button"
               className={cn(iconBtn, "hover:text-error")}
-              onClick={async () => (await ask({ title: `Delete “${title}”?`, message: "It's removed from the draft. The published version isn't affected until you publish.", confirmLabel: "Delete", tone: "danger" })) && run(() => deleteItem(programId, activityId), "Item deleted from the draft.")}
+              onClick={async () => (await ask({ title: `Delete “${title}”?`, message: "It's removed from the draft. The published version isn't affected until you publish.", confirmLabel: "Delete", tone: "danger" })) && undo({ key: `item:${activityId}`, op: { kind: "item", programId, activityId }, message: `“${title}” deleted from the draft.` })}
               aria-label={`Delete ${title}`}
               title="Delete"
             >
@@ -258,6 +261,8 @@ export function DayHeaderRow({
 }) {
   const ask = useConfirm();
   const { programId, run, pending } = useCurriculum();
+  const undo = useUndoDelete();
+  const gone = useUndoHidden(`day:${dayId}`);
   const [editing, setEditing] = useState(false);
   const untitled = /^untitled\b/i.test(title.trim());
   const [value, setValue] = useState(untitled ? "" : title);
@@ -268,7 +273,7 @@ export function DayHeaderRow({
     false,
   );
   return (
-    <tr {...(locked ? {} : props)} className={cn("group border-b border-subtle bg-brand-25", marker(over))}>
+    <tr {...(locked ? {} : props)} className={cn("group border-b border-subtle bg-brand-25", marker(over), gone && "hidden")}>
       <td colSpan={cols} className="relative px-4 py-2.5">
         {branches && (
           <span aria-hidden className="pointer-events-none absolute w-px bg-brand-500/35" style={{ left: TREE.day, top: "calc(50% + 10px)", bottom: 0 }} />
@@ -324,7 +329,7 @@ export function DayHeaderRow({
                     type="button"
                     className={cn(iconBtn, "hover:text-error")}
                     disabled={itemCount > 0}
-                    onClick={async () => (await ask({ title: `Delete ${label}?`, confirmLabel: "Delete", tone: "danger" })) && run(() => deleteDay(programId, dayId), `${label} deleted.`)}
+                    onClick={async () => (await ask({ title: `Delete ${label}?`, confirmLabel: "Delete", tone: "danger" })) && undo({ key: `day:${dayId}`, op: { kind: "day", programId, dayId }, message: `${label} deleted.` })}
                     aria-label={`Delete ${label}`}
                     title={itemCount > 0 ? "Move or delete its items first" : `Delete ${label}`}
                   >
@@ -370,6 +375,8 @@ export function SectionHeaderRow({
 }) {
   const ask = useConfirm();
   const { programId, drag, run, pending } = useCurriculum();
+  const undo = useUndoDelete();
+  const gone = useUndoHidden(`section:${sectionId}`);
   const row = useRef<HTMLTableRowElement>(null);
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(title);
@@ -384,7 +391,7 @@ export function SectionHeaderRow({
   );
   const gripLeft = 44;
   return (
-    <tr ref={row} {...(locked ? {} : props)} className={cn("group border-b border-subtle bg-inset", marker(over))}>
+    <tr ref={row} {...(locked ? {} : props)} className={cn("group border-b border-subtle bg-inset", marker(over), gone && "hidden")}>
       <td colSpan={cols} className="relative py-2 pr-4" style={{ paddingLeft: gripLeft }}>
         <Lines trunks={[{ x: TREE.day, end: dayLine === "end" }]} elbow={{ from: TREE.day, to: gripLeft, y: "50%" }} />
         {hasItems && <span aria-hidden className="pointer-events-none absolute w-px bg-brand-500/35" style={{ left: TREE.section, top: "calc(50% + 14px)", bottom: 0 }} />}
@@ -437,7 +444,7 @@ export function SectionHeaderRow({
                   className={cn(iconBtn, "hover:text-error")}
                   onClick={async () =>
                     (await ask({ title: `Remove the section “${title}”?`, message: itemCount ? `Its ${itemCount} item${itemCount === 1 ? "" : "s"} stay in the unit.` : undefined, confirmLabel: "Remove", tone: "danger" })) &&
-                    run(() => deleteSection(programId, sectionId), "Section removed.")
+                    undo({ key: `section:${sectionId}`, op: { kind: "section", programId, sectionId }, message: `Section “${title}” removed.` })
                   }
                   aria-label={`Remove section ${title}`}
                   title="Remove section"

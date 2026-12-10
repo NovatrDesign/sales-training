@@ -18,6 +18,7 @@ import { filterRows, monthOptions, monthWindow, overviewStats, PERIODS, reportFi
 import { requireUser } from "@/server/session";
 import { STATUS_LABEL } from "@/server/trainees";
 import { passes } from "@/lib/pass-mark";
+import { UndoHide } from "@/components/ui/undo";
 
 export const metadata: Metadata = { title: "Reports" };
 
@@ -154,7 +155,8 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           <div className="px-6">
             <Table head={["Report", "Format", "Sent to", "Last sent", ""]}>
               {schedules.map((x) => (
-                <tr key={x.id}>
+                <UndoHide key={x.id} k={`report-schedule:${x.id}`}>
+                <tr>
                   <Td className="font-semibold text-primary">{x.label}</Td>
                   <Td>{x.format === "xlsx" ? "Excel" : "CSV"}</Td>
                   <Td className="min-w-[200px] break-all">{x.recipients.join(", ")}</Td>
@@ -163,6 +165,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                     <StopScheduleButton id={x.id} label={x.label} />
                   </Td>
                 </tr>
+                </UndoHide>
               ))}
             </Table>
           </div>

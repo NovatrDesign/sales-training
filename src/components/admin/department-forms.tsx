@@ -7,7 +7,9 @@ import { Button, IconButton } from "@/components/ui/button";
 import { Field, Input, Select, Toggle } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
-import { addTeam, createDepartment, deleteDepartment, removeTeam, setProgramAudience, updateDepartment } from "@/server/actions/departments";
+import { addTeam, createDepartment, setProgramAudience, updateDepartment } from "@/server/actions/departments";
+import { useUndoDelete, useUndoHiddenSet } from "@/components/ui/undo";
+import { cn } from "@/lib/cn";
 import { useConfirm } from "@/components/ui/confirm";
 
 type Head = { id: string; label: string };
@@ -245,6 +247,8 @@ export function EditDepartmentButton({ id, name: initialName, headUserId, heads 
 }
 
 export function TeamList({ departmentId, teams }: { departmentId: string; teams: { id: string; name: string; people: number }[] }) {
+  const undo = useUndoDelete();
+  const hidden = useUndoHiddenSet();
   const router = useRouter();
   const { toast } = useToast();
   const [name, setName] = useState("");
@@ -268,12 +272,12 @@ export function TeamList({ departmentId, teams }: { departmentId: string; teams:
       {teams.length ? (
         <ul className="-my-2 divide-y divide-subtle">
           {teams.map((t) => (
-            <li key={t.id} className="flex items-center justify-between gap-3 py-2">
+            <li key={t.id} className={cn("flex items-center justify-between gap-3 py-2", hidden.has(`team:${t.id}`) && "hidden")}>
               <span className="text-body text-secondary">
                 <span className="font-semibold text-primary">{t.name}</span> · {t.people}
               </span>
               {t.people === 0 && (
-                <IconButton label={`Remove ${t.name}`} disabled={pending} onClick={() => run(() => removeTeam(t.id), `${t.name} was removed.`)} className="size-8 text-muted">
+                <IconButton label={`Remove ${t.name}`} disabled={pending} onClick={() => undo({ key: `team:${t.id}`, op: { kind: "team", teamId: t.id }, message: `${t.name} was removed.` })} className="size-8 text-muted">
                   <X className="size-4" aria-hidden />
                 </IconButton>
               )}
@@ -386,21 +390,14 @@ export function AssignProgramButton({ departmentId, options }: { departmentId: s
 
 export function UnassignProgram({ departmentId, programId, name }: { departmentId: string; programId: string; name: string }) {
   const ask = useConfirm();
-  const router = useRouter();
-  const { toast } = useToast();
-  const [pending, start] = useTransition();
+  const undo = useUndoDelete();
   return (
     <IconButton
       label={`Remove ${name} from this department`}
-      disabled={pending}
       className="size-8 text-muted"
       onClick={async () => {
         if (!(await ask({ title: `Take ${name} off this department’s programs?`, message: "Batches and anyone already enrolled aren’t affected.", confirmLabel: "Take it off", tone: "danger" }))) return;
-        start(async () => {
-          const res = await setProgramAudience(departmentId, programId, false);
-          toast(res.ok ? { tone: "success", message: `${name} was removed from this department.` } : { tone: "error", message: res.error });
-          router.refresh();
-        });
+        undo({ key: `department-program:${departmentId}:${programId}`, op: { kind: "department-program", departmentId, programId }, message: `${name} was removed from this department.` });
       }}
     >
       <X className="size-4" aria-hidden />
@@ -415,9 +412,8 @@ export function UnassignProgram({ departmentId, programId, name }: { departmentI
 export function DeleteDepartmentButton({ id, name, blocker, programsLeftEmpty, teams }: { id: string; name: string; blocker: string | null; programsLeftEmpty: string[]; teams: number }) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [pending, start] = useTransition();
+  const undo = useUndoDelete();
   const router = useRouter();
-  const { toast } = useToast();
   return (
     <>
       <Button variant="secondary" icon={<Trash2 className="size-4" aria-hidden />} onClick={() => (setError(null), setOpen(true))}>
@@ -427,7 +423,7 @@ export function DeleteDepartmentButton({ id, name, blocker, programsLeftEmpty, t
         open={open}
         onClose={() => setOpen(false)}
         title={blocker ? `${name} can't be deleted yet` : `Delete ${name}?`}
-        description={blocker ? undefined : "This can't be undone. The audit log keeps a record of it."}
+        description={blocker ? undefined : "You get a few seconds to undo it. The audit log keeps a record of it."}
         footer={
           blocker ? (
             <Button variant="secondary" onClick={() => setOpen(false)}>
@@ -435,21 +431,16 @@ export function DeleteDepartmentButton({ id, name, blocker, programsLeftEmpty, t
             </Button>
           ) : (
             <>
-              <Button variant="secondary" onClick={() => setOpen(false)} disabled={pending}>
+              <Button variant="secondary" onClick={() => setOpen(false)}>
                 Keep it
               </Button>
               <Button
                 variant="destructive"
-                loading={pending}
-                onClick={() =>
-                  start(async () => {
-                    const res = await deleteDepartment(id);
-                    if (!res.ok) return setError(res.error);
-                    setOpen(false);
-                    toast({ tone: "success", message: `${name} was deleted.` });
-                    router.push("/admin/departments");
-                  })
-                }
+                onClick={() => {
+                  setOpen(false);
+                  undo({ key: `department:${id}`, op: { kind: "department", departmentId: id }, message: `${name} was deleted.` });
+                  router.push("/admin/departments");
+                }}
               >
                 Delete department
               </Button>

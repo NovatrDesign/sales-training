@@ -8,8 +8,9 @@ import { Button, IconButton } from "@/components/ui/button";
 import { Field, Select, Textarea } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
-import { addProgramTrainer, approveProgram, archiveProgram, removeProgramTrainer, restoreProgram, sendBackProgram } from "@/server/actions/admin-programs";
+import { addProgramTrainer, approveProgram, archiveProgram, restoreProgram, sendBackProgram } from "@/server/actions/admin-programs";
 import { cn } from "@/lib/cn";
+import { useUndoDelete, useUndoHiddenSet } from "@/components/ui/undo";
 
 type Res = { ok: true } | { ok: false; error: string };
 
@@ -33,6 +34,8 @@ function useRun() {
 
 export function ProgramTrainers({ programId, trainers, options }: { programId: string; trainers: { id: string; name: string; owner: boolean }[]; options: { id: string; name: string; email: string }[] }) {
   const { pending, error, run } = useRun();
+  const undo = useUndoDelete();
+  const hidden = useUndoHiddenSet();
   const [pick, setPick] = useState("");
   const free = options.filter((o) => !trainers.some((t) => t.id === o.id));
   return (
@@ -40,7 +43,7 @@ export function ProgramTrainers({ programId, trainers, options }: { programId: s
       {trainers.length ? (
         <ul className="flex flex-col gap-3">
           {trainers.map((t) => (
-            <li key={t.id} className="flex items-center justify-between gap-3">
+            <li key={t.id} className={cn("flex items-center justify-between gap-3", hidden.has(`program-trainer:${programId}:${t.id}`) && "hidden")}>
               <span className="flex items-center gap-3">
                 <Avatar name={t.name} size={32} />
                 <span className="text-body text-secondary">
@@ -49,7 +52,7 @@ export function ProgramTrainers({ programId, trainers, options }: { programId: s
                 </span>
               </span>
               {!t.owner && (
-                <IconButton label={`Remove ${t.name}`} disabled={pending} className="size-8 text-muted" onClick={() => run(() => removeProgramTrainer(programId, t.id), `${t.name} was removed.`)}>
+                <IconButton label={`Remove ${t.name}`} disabled={pending} className="size-8 text-muted" onClick={() => undo({ key: `program-trainer:${programId}:${t.id}`, op: { kind: "program-trainer", programId, userId: t.id }, message: `${t.name} was removed from this program.` })}>
                   <X className="size-4" aria-hidden />
                 </IconButton>
               )}

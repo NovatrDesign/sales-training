@@ -13,6 +13,7 @@ import { deleteBlockers, departmentDetail, departmentsOverview, headOptions, sol
 import { requireUser } from "@/server/session";
 import { ViewToggle } from "@/components/ui/view-toggle";
 import { viewOf } from "@/server/view";
+import { UndoHide } from "@/components/ui/undo";
 
 export const metadata: Metadata = { title: "Departments" };
 
@@ -41,7 +42,8 @@ async function DepartmentList() {
         <Card padding={0} className="overflow-hidden px-6">
           <Table head={["Department", "People", "Trainers", "Head", "Live programs", "Completion", ""]}>
             {departments.map((d) => (
-              <tr key={d.id} className="hover:bg-inset">
+              <UndoHide key={d.id} k={`department:${d.id}`}>
+              <tr className="hover:bg-inset">
                 <Td>
                   <Link href={`/admin/departments/${d.id}`} className="font-semibold text-primary hover:text-brand-600 hover:underline">
                     {d.name}
@@ -65,6 +67,7 @@ async function DepartmentList() {
                   </Link>
                 </Td>
               </tr>
+              </UndoHide>
             ))}
           </Table>
           <p className="-mx-6 border-t border-subtle px-6 py-3 text-caption text-tertiary">
@@ -74,7 +77,8 @@ async function DepartmentList() {
       ) : departments.length ? (
         <div className="grid gap-4 md:grid-cols-2">
           {departments.map((d) => (
-            <Link key={d.id} href={`/admin/departments/${d.id}`} className="group rounded-xl border border-subtle bg-surface p-5 transition-shadow hover:shadow-md">
+            <UndoHide key={d.id} k={`department:${d.id}`}>
+            <Link href={`/admin/departments/${d.id}`} className="group rounded-xl border border-subtle bg-surface p-5 transition-shadow hover:shadow-md">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <h2 className="text-title-md font-semibold text-primary group-hover:text-brand-600">{d.name}</h2>
@@ -91,6 +95,7 @@ async function DepartmentList() {
                 <span className="whitespace-nowrap text-caption font-semibold text-secondary">{d.completion == null ? "No one training" : `${d.completion}% completion`}</span>
               </div>
             </Link>
+            </UndoHide>
           ))}
           <div className="rounded-xl border border-dashed border-input bg-inset p-5">
             <h2 className="flex items-center gap-2 text-title-md font-semibold text-primary">
@@ -140,7 +145,8 @@ async function DepartmentView({ id }: { id: string }) {
             {d.programs.length ? (
               <Table head={["Program", "Who", "Batches here", "Status", ""]} className="-mb-6">
                 {d.programs.map((p) => (
-                  <tr key={p.id}>
+                  <UndoHide key={p.id} k={`department-program:${d.dept.id}:${p.id}`}>
+                  <tr>
                     <Td className="font-semibold text-primary">{p.name}</Td>
                     <Td>{p.who}</Td>
                     <Td>{p.batches}</Td>
@@ -149,6 +155,7 @@ async function DepartmentView({ id }: { id: string }) {
                     </Td>
                     <Td className="w-12">{!p.allEmployees && <UnassignProgram departmentId={d.dept.id} programId={p.id} name={p.name} />}</Td>
                   </tr>
+                  </UndoHide>
                 ))}
               </Table>
             ) : (

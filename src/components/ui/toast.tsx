@@ -5,7 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { cn } from "@/lib/cn";
 
 type ToastTone = "success" | "error" | "info" | "offline";
-type ToastItem = { id: number; tone: ToastTone; message: string; action?: { label: string; onClick: () => void } };
+type ToastItem = { id: number; tone: ToastTone; message: string; action?: { label: string; onClick: () => void }; duration?: number };
 type Ctx = { toast: (t: Omit<ToastItem, "id">) => void };
 
 const ToastContext = createContext<Ctx>({ toast: () => {} });
@@ -13,7 +13,7 @@ export const useToast = () => useContext(ToastContext);
 
 const icons = { success: CheckCircle2, error: AlertCircle, info: Info, offline: WifiOff };
 
-/** Toasts (Handoff §4.1, §8): bottom right, auto-hide after 5 s, optional Undo action. */
+/** Toasts (Handoff §4.1, §8): bottom right, auto-hide after 5 s (or `duration`), optional Undo action. */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([]);
   const dismiss = useCallback((id: number) => setItems((xs) => xs.filter((x) => x.id !== id)), []);
@@ -21,7 +21,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     (t: Omit<ToastItem, "id">) => {
       const id = Date.now() + Math.random();
       setItems((xs) => [...xs.slice(-2), { ...t, id }]);
-      if (t.tone !== "offline") setTimeout(() => dismiss(id), 5000);
+      if (t.tone !== "offline") setTimeout(() => dismiss(id), t.duration ?? 5000);
     },
     [dismiss],
   );

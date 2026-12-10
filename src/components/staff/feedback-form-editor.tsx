@@ -68,7 +68,11 @@ export function FeedbackFormEditor({ programId, initial, isDefault, locked }: { 
                   <button type="button" onClick={() => move(i, 1)} disabled={i === qs.length - 1} className="rounded-md p-2 text-tertiary hover:bg-inset disabled:opacity-30" aria-label={`Move question ${i + 1} down`}>
                     <ArrowDown className="size-4" />
                   </button>
-                  <button type="button" onClick={() => setQs((x) => x.filter((_, j) => j !== i))} disabled={qs.length === 1} className="rounded-md p-2 text-tertiary hover:bg-inset hover:text-error disabled:opacity-30" aria-label={`Delete question ${i + 1}`}>
+                  <button type="button" onClick={() => {
+                    const gone = qs[i]!;
+                    setQs((x) => x.filter((_, j) => j !== i));
+                    toast({ tone: "success", message: `Question ${i + 1} deleted.`, action: { label: "Undo", onClick: () => setQs((x) => [...x.slice(0, i), gone, ...x.slice(i)]) } });
+                  }} disabled={qs.length === 1} className="rounded-md p-2 text-tertiary hover:bg-inset hover:text-error disabled:opacity-30" aria-label={`Delete question ${i + 1}`}>
                     <Trash2 className="size-4" />
                   </button>
                 </div>

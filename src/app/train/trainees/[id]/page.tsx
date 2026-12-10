@@ -22,6 +22,7 @@ import { trainerCan } from "@/server/permissions";
 import { mainEnrolment, STATUS_LABEL, statusOf, traineeForTrainer } from "@/server/trainees";
 import { cn } from "@/lib/cn";
 import { passes, passMarkText, scoreTone } from "@/lib/pass-mark";
+import { UndoHide } from "@/components/ui/undo";
 
 export const metadata: Metadata = { title: "Trainee" };
 
@@ -236,7 +237,8 @@ export default async function TraineeProfile({ params, searchParams }: { params:
             <Card title="Retraining" titleId="retraining">
               <ul className="flex flex-col gap-4">
                 {activePlans.map((v) => (
-                  <li key={v.plan.id} className="rounded-md bg-inset px-4 py-3">
+                  <UndoHide key={v.plan.id} k={`retraining:${v.plan.id}`}>
+                  <li className="rounded-md bg-inset px-4 py-3">
                     <div className="flex items-start justify-between gap-3">
                       <p className="text-body font-semibold text-primary">{v.plan.reason ?? "Revisit plan"}</p>
                       <Badge tone={v.overdue ? "error" : "warning"}>{v.overdue ? "Overdue" : `Due ${formatDay(istInstant(v.plan.dueDate, 12)).slice(4)}`}</Badge>
@@ -269,6 +271,7 @@ export default async function TraineeProfile({ params, searchParams }: { params:
                       {may["retraining.assign"] && <CancelPlanButton planId={v.plan.id} />}
                     </div>
                   </li>
+                  </UndoHide>
                 ))}
                 {pastPlans.map((v) => (
                   <li key={v.plan.id} className="flex items-center justify-between gap-3 text-body">
