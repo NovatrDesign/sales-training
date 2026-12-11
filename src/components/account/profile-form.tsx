@@ -160,7 +160,7 @@ export function ProfileForm({
         </Card>
 
         <Card title="Work details" titleId="work" className="self-start">
-          <p className="text-body text-secondary">Managed by your L&amp;D admin. Ask them to change these.</p>
+          <p className="text-body text-secondary">Managed by your admin. Ask them to change these.</p>
           <dl className="mt-4 flex flex-col gap-4">
             {locked.map((r) => (
               <div key={r.label}>
