@@ -23,6 +23,9 @@ const STATUS: Record<string, { label: string; tone: Tone }> = {
   archived: { label: "Archived", tone: "neutral" },
 };
 
+/** Departments on the dashboard; the rest are one click away on the Departments page. */
+const TOP_DEPARTMENTS = 5;
+
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 export default async function AdminDashboard({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
@@ -34,6 +37,8 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
   // "This month" is live (who is training today); an earlier month looks back at that month.
   const month = sp.month && sp.month < thisMonth ? monthWindow(sp.month) : null;
   const d = await adminDashboard(now, month);
+  // the departments that need a look first: most learners at risk, then most learners, then by name
+  const topDepartments = [...d.departments].sort((a, b) => b.atRisk - a.atRisk || b.learners - a.learners || a.name.localeCompare(b.name)).slice(0, TOP_DEPARTMENTS);
   const lastMonth = month0 === 0 ? `${year - 1}-12` : `${year}-${String(month0).padStart(2, "0")}`;
   const periodOptions = d.monthsWithBatches
     .filter((m) => m < thisMonth)
@@ -99,7 +104,7 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
           <Card tour="admin-departments" title="Departments" titleId="departments" action={<CardLink href="/admin/departments">Manage</CardLink>}>
             {d.departments.length ? (
               <Table head={["Department", "Learners", "Programs", "Completion", "At risk"]}>
-                {d.departments.map((r) => (
+                {topDepartments.map((r) => (
                   <tr key={r.id}>
                     <Td>
                       <Link href={`/admin/departments/${r.id}`} className="font-semibold text-primary hover:text-brand-600 hover:underline">
@@ -122,7 +127,18 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
                   </tr>
                 ))}
               </Table>
-            ) : (
+            ) : null}
+            {d.departments.length > TOP_DEPARTMENTS && (
+              <p className="-mb-2 mt-3 flex items-center justify-between gap-3 border-t border-divider pt-3 text-caption text-tertiary">
+                <span>
+                  Showing the {TOP_DEPARTMENTS} with the most learners at risk, then the most learners
+                </span>
+                <Link href="/admin/departments" className="font-semibold text-brand-600 hover:underline">
+                  See all {d.departments.length} departments
+                </Link>
+              </p>
+            )}
+            {d.departments.length === 0 && (
               <EmptyState icon={Building2} title="No departments yet" body="Add departments to group learners and target programs." className="py-6" />
             )}
           </Card>
