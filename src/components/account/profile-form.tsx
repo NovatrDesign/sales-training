@@ -20,14 +20,12 @@ export function ProfileForm({
   base,
   initial,
   locked,
-  locations,
   today,
   blobEnabled,
 }: {
   base: string;
-  initial: ProfileInput & { designation: string; location: string; joinedOn: string | null };
+  initial: ProfileInput & { designation: string; joinedOn: string | null };
   locked: Locked;
-  locations: string[];
   today: string;
   blobEnabled: boolean;
 }) {
@@ -129,18 +127,6 @@ export function ProfileForm({
             <Field label="Designation">{(f) => <Input {...f} value={v.designation} onChange={(e) => set("designation", e.target.value)} placeholder="e.g. Sales associate" maxLength={80} autoComplete="organization-title" />}</Field>
             <Field label="Joining date" hint="The day you joined the company.">
               {(f) => <Input {...f} type="date" value={v.joinedOn ?? ""} max={today} min="1950-01-01" onChange={(e) => set("joinedOn", e.target.value || null)} />}
-            </Field>
-            <Field label="Work location">
-              {(f) => (
-                <>
-                  <Input {...f} value={v.location} onChange={(e) => set("location", e.target.value)} placeholder="e.g. Bengaluru" maxLength={80} list="locations" />
-                  <datalist id="locations">
-                    {locations.map((l) => (
-                      <option key={l} value={l} />
-                    ))}
-                  </datalist>
-                </>
-              )}
             </Field>
           </div>
         </Card>

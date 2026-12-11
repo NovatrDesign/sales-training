@@ -11,7 +11,6 @@ type Person = {
   email: string;
   photoUrl: string | null;
   jobTitle: string | null;
-  location: string | null;
   joinedCompanyOn: string | null;
   role: keyof typeof ROLE_NAME;
 };
@@ -37,7 +36,6 @@ export function ProfileCard({
     ["Department", department ?? "Not set", true],
     ["Designation", user.jobTitle || "Not set", false],
     ["Joining date", user.joinedCompanyOn ? formatYmd(user.joinedCompanyOn) : "Not set", false],
-    ["Location", user.location || "Not set", false],
     ...(manager !== undefined ? ([["Manager", manager ?? "Not set", true]] as [string, string, boolean][]) : []),
     ...extra.map(([k, v]) => [k, v, false] as [string, string, boolean]),
   ];

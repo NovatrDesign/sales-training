@@ -18,7 +18,6 @@ const profileInput = z.object({
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a joining date.")
     .nullable(),
-  location: z.string().trim().max(80),
   photoUrl: z.string().max(400).nullable(),
 });
 export type ProfileInput = z.input<typeof profileInput>;
@@ -40,7 +39,6 @@ export async function updateProfile(input: ProfileInput): Promise<Result> {
         lastName: d.lastName,
         jobTitle: d.designation || null,
         joinedCompanyOn: d.joinedOn,
-        location: d.location || null,
         photoUrl: d.photoUrl,
         updatedAt: new Date(),
       })
