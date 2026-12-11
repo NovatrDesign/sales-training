@@ -134,6 +134,13 @@
       "when": 1796901818997,
       "tag": "0018_profile_joining_date",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796978459608,
+      "tag": "0019_company_departments",
+      "breakpoints": true
     }
   ]
 }

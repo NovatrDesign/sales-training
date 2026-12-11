@@ -232,6 +232,10 @@ Other rules implemented from the PRD:
   date. Phone, short bio, availability and "topics you answer" are no longer shown; what was saved
   stays in the database, and availability still steers query routing with its defaults.
   Migration 0018 adds the joining date.
+- **Company departments**: migration 0019 adds Novatr's 48 departments from the org chart (CEO's
+  Office through Finance) as top-level departments with no teams or head, skipping any name that
+  already exists. Admins then put people in them from Users and roles, and add teams and heads on
+  each department's page.
 - **Cards or list**: the Programs pages (trainer and admin), Departments and the Training Studio
   have a cards/list switch next to their filters. The choice is remembered per page in a cookie.
 - **Sidebar icons** are Phosphor icons; the current page's icon is filled.
