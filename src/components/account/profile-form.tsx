@@ -6,7 +6,7 @@ import { useRef, useState, useTransition } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Field, Input, Select } from "@/components/ui/form";
+import { Field, Input } from "@/components/ui/form";
 import { useToast } from "@/components/ui/toast";
 import { uploadFile } from "@/lib/upload-client";
 import { checkUpload } from "@/lib/uploads";
@@ -20,15 +20,13 @@ export function ProfileForm({
   base,
   initial,
   locked,
-  teams,
   locations,
   today,
   blobEnabled,
 }: {
   base: string;
-  initial: ProfileInput & { designation: string; location: string; teamId: string | null; joinedOn: string | null };
+  initial: ProfileInput & { designation: string; location: string; joinedOn: string | null };
   locked: Locked;
-  teams: { id: string; name: string }[];
   locations: string[];
   today: string;
   blobEnabled: boolean;
@@ -129,18 +127,6 @@ export function ProfileForm({
             <Field label="First name">{(f) => <Input {...f} value={v.firstName} onChange={(e) => set("firstName", e.target.value)} maxLength={60} required autoComplete="given-name" />}</Field>
             <Field label="Last name">{(f) => <Input {...f} value={v.lastName} onChange={(e) => set("lastName", e.target.value)} maxLength={60} autoComplete="family-name" />}</Field>
             <Field label="Designation">{(f) => <Input {...f} value={v.designation} onChange={(e) => set("designation", e.target.value)} placeholder="e.g. Sales associate" maxLength={80} autoComplete="organization-title" />}</Field>
-            <Field label="Team" hint={teams.length ? undefined : "Your department has no teams yet."}>
-              {(f) => (
-                <Select {...f} value={v.teamId ?? ""} onChange={(e) => set("teamId", e.target.value || null)} disabled={!teams.length}>
-                  <option value="">No team</option>
-                  {teams.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name}
-                    </option>
-                  ))}
-                </Select>
-              )}
-            </Field>
             <Field label="Joining date" hint="The day you joined the company.">
               {(f) => <Input {...f} type="date" value={v.joinedOn ?? ""} max={today} min="1950-01-01" onChange={(e) => set("joinedOn", e.target.value || null)} />}
             </Field>

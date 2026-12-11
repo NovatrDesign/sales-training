@@ -23,13 +23,11 @@ type Person = {
 export function ProfileCard({
   user,
   department,
-  team,
   manager,
   extra = [],
 }: {
   user: Person;
   department: string | null;
-  team: string | null;
   manager?: string | null;
   /** role-specific rows, e.g. the trainee's current batch */
   extra?: [string, string][];
@@ -37,7 +35,6 @@ export function ProfileCard({
   const rows: [string, string, boolean][] = [
     ["Email", user.email, true],
     ["Department", department ?? "Not set", true],
-    ["Team", team ?? "Not set", false],
     ["Designation", user.jobTitle || "Not set", false],
     ["Joining date", user.joinedCompanyOn ? formatYmd(user.joinedCompanyOn) : "Not set", false],
     ["Location", user.location || "Not set", false],

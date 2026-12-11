@@ -48,7 +48,7 @@ export default async function TrainerProfile() {
         }
       />
       <div className="grid gap-[26px] lg:grid-cols-[360px_minmax(0,1fr)]">
-        <ProfileCard user={user} department={profile.department} team={profile.team} />
+        <ProfileCard user={user} department={profile.department} />
 
         <div className="flex min-w-0 flex-col gap-[26px]">
           <div className="grid grid-cols-2 gap-[26px] xl:grid-cols-4">

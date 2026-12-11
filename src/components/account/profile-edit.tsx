@@ -13,14 +13,13 @@ export async function ProfileEdit({ user, base, extraLocked = [] }: { user: type
   return (
     <ProfileForm
       base={base}
-      initial={{ firstName: user.firstName, lastName: user.lastName, designation: user.jobTitle ?? "", teamId: user.teamId, joinedOn: user.joinedCompanyOn, location: user.location ?? "", photoUrl: user.photoUrl }}
+      initial={{ firstName: user.firstName, lastName: user.lastName, designation: user.jobTitle ?? "", joinedOn: user.joinedCompanyOn, location: user.location ?? "", photoUrl: user.photoUrl }}
       locked={[
         { label: "Email", value: user.email },
         { label: "Department", value: p.department ?? "Not set" },
         ...(user.role === "trainee" ? [{ label: "Manager", value: p.manager ?? "Not set" }] : []),
         ...extraLocked,
       ]}
-      teams={p.teams}
       locations={locs.map((x) => x.l!).sort()}
       today={istYmd(new Date())}
       blobEnabled={!!process.env.BLOB_READ_WRITE_TOKEN}

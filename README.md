@@ -227,9 +227,9 @@ Other rules implemented from the PRD:
   and monthly reports about it stop. Files trainees uploaded stay in storage. Archive instead to hide
   a program but keep its records.
 - **Profiles** look the same for trainees, trainers and admins: photo, name, designation,
-  department, team, joining date, location (and manager for trainees). Email and department are
-  locked; people set their own designation, team (from their department's teams) and joining
-  date. Phone, short bio, availability and "topics you answer" are no longer shown; what was saved
+  department, joining date, location (and manager for trainees). Email and department are
+  locked; people set their own designation and joining
+  date. Teams aren't shown on profiles (they're still kept per department). Phone, short bio, availability and "topics you answer" are no longer shown; what was saved
   stays in the database, and availability still steers query routing with its defaults.
   Migration 0018 adds the joining date.
 - **Company departments**: migration 0019 adds Novatr's 48 departments from the org chart (CEO's
