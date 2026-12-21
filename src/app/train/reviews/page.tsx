@@ -104,6 +104,9 @@ export default async function ReviewQueue({ searchParams }: { searchParams: Prom
                     <Link href={`/train/reviews/${r.id}`} className="font-semibold text-primary hover:text-brand-600 hover:underline">
                       {r.title}
                     </Link>
+                    <span className="mt-0.5 block text-caption text-tertiary">
+                      {r.program} · {r.module}
+                    </span>
                     <span className="mt-1 flex flex-wrap gap-1.5">
                       <Badge tone={r.kind === "assignment" ? "brand" : "info"}>{r.kind === "assignment" ? "Assignment" : "Short answers"}</Badge>
                       {r.attempt > 1 && <Badge tone="warning">Resubmission {r.attempt}</Badge>}

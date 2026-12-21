@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, eq, inArray, lt } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { trainerBatches } from "@/server/staff";
+import { moduleLabel } from "@/lib/units";
 
 export const OVERDUE_HOURS = 48;
 export type QueueFilter = "all" | "overdue" | "resubmissions";
@@ -14,6 +15,9 @@ export type QueueRow = {
   traineeId: string;
   batchId: string;
   batchName: string;
+  /** the program and the unit the item sits in, e.g. "Module 03 · Discovery calls" */
+  program: string;
+  module: string;
   submittedAt: Date;
   attempt: number;
   overdue: boolean;
@@ -40,6 +44,10 @@ export async function reviewQueue(trainerId: string, opts: { filter?: QueueFilte
     batchId: s.batches.id,
     batchName: s.batches.name,
     title: s.activities.title,
+    programName: s.programs.name,
+    unitName: s.programs.unitName,
+    dayOrder: s.days.order,
+    dayTitle: s.days.title,
   };
   const [subs, attempts] = await Promise.all([
     db
@@ -49,6 +57,9 @@ export async function reviewQueue(trainerId: string, opts: { filter?: QueueFilte
       .innerJoin(s.users, eq(s.users.id, s.enrolments.userId))
       .innerJoin(s.batches, eq(s.batches.id, s.enrolments.batchId))
       .innerJoin(s.activities, eq(s.activities.id, s.submissions.activityId))
+      .innerJoin(s.days, eq(s.days.id, s.activities.dayId))
+      .innerJoin(s.programVersions, eq(s.programVersions.id, s.days.versionId))
+      .innerJoin(s.programs, eq(s.programs.id, s.programVersions.programId))
       .where(and(inArray(s.enrolments.batchId, batchIds), inArray(s.submissions.status, ["submitted", "under_review"]))),
     opts.filter === "resubmissions"
       ? []
@@ -59,6 +70,9 @@ export async function reviewQueue(trainerId: string, opts: { filter?: QueueFilte
           .innerJoin(s.users, eq(s.users.id, s.enrolments.userId))
           .innerJoin(s.batches, eq(s.batches.id, s.enrolments.batchId))
           .innerJoin(s.activities, eq(s.activities.id, s.assessmentAttempts.activityId))
+          .innerJoin(s.days, eq(s.days.id, s.activities.dayId))
+          .innerJoin(s.programVersions, eq(s.programVersions.id, s.days.versionId))
+          .innerJoin(s.programs, eq(s.programs.id, s.programVersions.programId))
           .where(and(inArray(s.enrolments.batchId, batchIds), eq(s.assessmentAttempts.needsReview, true))),
   ]);
 
@@ -72,6 +86,8 @@ export async function reviewQueue(trainerId: string, opts: { filter?: QueueFilte
       traineeId: r.traineeId,
       batchId: r.batchId,
       batchName: r.batchName,
+      program: r.programName,
+      module: moduleLabel(r.unitName, r.dayOrder, r.dayTitle),
       submittedAt: at,
       attempt: r.attempt,
       overdue: now.getTime() - at.getTime() > OVERDUE_HOURS * 3_600_000,
@@ -81,6 +97,18 @@ export async function reviewQueue(trainerId: string, opts: { filter?: QueueFilte
   if (opts.filter === "overdue") rows = rows.filter((r) => r.overdue);
   if (opts.filter === "resubmissions") rows = rows.filter((r) => r.attempt > 1);
   return rows.sort((a, b) => a.submittedAt.getTime() - b.submittedAt.getTime());
+}
+
+/** The program and unit an item sits in, for the review screen. */
+export async function itemPlace(activityId: string) {
+  const [r] = await db
+    .select({ program: s.programs.name, unit: s.programs.unitName, order: s.days.order, title: s.days.title })
+    .from(s.activities)
+    .innerJoin(s.days, eq(s.days.id, s.activities.dayId))
+    .innerJoin(s.programVersions, eq(s.programVersions.id, s.days.versionId))
+    .innerJoin(s.programs, eq(s.programs.id, s.programVersions.programId))
+    .where(eq(s.activities.id, activityId));
+  return r ? { program: r.program, module: moduleLabel(r.unit, r.order, r.title) } : null;
 }
 
 /** The next item in the queue after this one, for Skip and after scoring. */

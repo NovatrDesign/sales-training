@@ -171,3 +171,31 @@ card shows attendance; Program progress shows progress).
 ratings and feedback added to the local database only): the trainee dashboard has no chips, and the
 Ratings list, program view, batch pills and comments work for a trainer and an admin. No console
 errors.
+
+---
+
+## 2026-12-21: PR #3 merged to main
+
+- At the user's request, merged [NovatrDesign/sales-training#3](https://github.com/NovatrDesign/sales-training/pull/3)
+  (merge commit `d78407f`). Vercel deployed it to production: the Ratings page is live for
+  trainers and admins, and the trainee dashboard no longer shows the Attendance and Progress chips.
+
+---
+
+## 2026-12-21: module shown in the review section
+
+**Request**: "in review section also mention the module in program".
+
+- Review queue (`/train/reviews`): each submission shows its program and module under the title,
+  e.g. "Foundation Program · Module 03 · Discovery calls" (the program's own unit name is used:
+  Day, Module, Week…). Data from `reviewQueue` in `src/server/reviews.ts` (new `program` and
+  `module` fields).
+- Review screen (`/train/reviews/[id]`): the program and module lead the line under the title, for
+  assignments and short answers (`itemPlace` in `src/server/reviews.ts`).
+- Review queue export (CSV): new Program and Module columns.
+- Trainer dashboard, "Waiting for review" card: the module (e.g. "Module 03") after the title
+  (`src/server/staff.ts`, `src/app/train/page.tsx`).
+- Shared label helper `moduleLabel` in `src/lib/units.ts`, with a test.
+
+**Checks**: typecheck, tests and build pass. Checked in Chromium as a trainer on local sample data:
+the queue, a review screen, the dashboard card and the CSV export all show the program and unit.
