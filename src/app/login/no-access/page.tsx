@@ -10,13 +10,18 @@ export const metadata: Metadata = { title: "No access" };
 export default async function NoAccessPage({ searchParams }: { searchParams: Promise<{ email?: string; reason?: string }> }) {
   const { email, reason } = await searchParams;
   const notAdded = reason === "not-added";
+  const deactivated = reason === "deactivated";
   const mail = supportMailto("Access to Novatr Learn", `Please add ${email ?? "me"} to Novatr Learn.`);
   return (
     <AuthCard
       icon={ShieldX}
       title="You don't have access yet"
       intro={
-        notAdded ? (
+        deactivated ? (
+          <>
+            The account <span className="font-semibold text-strong">{email}</span> has been deactivated. Ask the L&amp;D admin to reactivate it if you still need access.
+          </>
+        ) : notAdded ? (
           <>
             <span className="font-semibold text-strong">{email}</span> is a Novatr account, but an admin needs to add you to a department or batch before you can sign in.
           </>

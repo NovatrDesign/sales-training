@@ -235,6 +235,8 @@ export type ActivityConfig = {
   /** reading: "pdf" | "slides" | "reading" */
   format?: "pdf" | "slides" | "reading";
   fileUrl?: string;
+  /** any type: a Google Drive, Docs, Sheets or Slides link. For PDFs and slides it can stand in for the file */
+  driveUrl?: string;
   pages?: number;
   outline?: { title: string; page: number }[];
   /** assignment */

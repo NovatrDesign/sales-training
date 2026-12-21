@@ -107,7 +107,7 @@ const KIND: Partial<Record<Act["type"], [string, string]>> = {
 function dayStatus(items: Act[]): { label: string; tone: "success" | "warning" | "error" } {
   if (!items.length) return { label: "Empty", tone: "error" };
   const missing = items.some(
-    (a) => (a.type === "lecture" && !a.youtubeId && !a.jwMediaId) || (a.type === "reading" && !(a.config as { fileUrl?: string }).fileUrl) || (a.type === "assessment" && !a.questions),
+    (a) => (a.type === "lecture" && !a.youtubeId && !a.jwMediaId) || (a.type === "reading" && !(a.config as { fileUrl?: string; driveUrl?: string }).fileUrl && !(a.config as { driveUrl?: string }).driveUrl) || (a.type === "assessment" && !a.questions),
   );
   if (missing) return { label: "Missing content", tone: "error" };
   return { label: "Ready", tone: "success" };

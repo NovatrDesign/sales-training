@@ -737,6 +737,26 @@ export function ItemEditor({
               </Field>
             )}
 
+            <Field
+              label="Google Drive link (optional)"
+              hint={
+                kind === "pdf" || kind === "slides" || kind === "reading"
+                  ? "Use it instead of uploading a file, or as extra material. Share it with “Anyone at Novatr with the link” so trainees can open it."
+                  : "A Drive file, folder, Doc, Sheet or Slides deck trainees see with this item. Share it with “Anyone at Novatr with the link”."
+              }
+            >
+              {(f) => (
+                <Input
+                  {...f}
+                  type="url"
+                  value={v.driveUrl ?? ""}
+                  onChange={(e) => set("driveUrl", e.target.value)}
+                  placeholder="https://drive.google.com/…"
+                  maxLength={1000}
+                />
+              )}
+            </Field>
+
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Key coverage (optional)">
                 {(f) => (
@@ -1077,7 +1097,7 @@ export function ItemEditor({
                   checked={v.required}
                   onChange={(on) => set("required", on)}
                 />
-                <Field label="Counts as watched at">
+                <Field label="Counts as watched at" hint="The video is marked complete once the trainee has watched this much of it. Skipping ahead doesn't count.">
                   {(f) => (
                     <Select
                       {...f}

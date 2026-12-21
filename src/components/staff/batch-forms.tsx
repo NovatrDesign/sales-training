@@ -41,6 +41,7 @@ export function PeoplePicker({
   exclude = [],
   csv = true,
   audience,
+  inline = false,
 }: {
   pool: Person[];
   value: string[];
@@ -48,6 +49,11 @@ export function PeoplePicker({
   exclude?: string[];
   csv?: boolean;
   audience?: Audience;
+  /**
+   * Show the matches in the flow of the page instead of floating over it. Inside a modal a floating
+   * list is cut off by the modal's scrolling body and covers the names under it.
+   */
+  inline?: boolean;
 }) {
   const { toast } = useToast();
   const [q, setQ] = useState("");
@@ -132,7 +138,14 @@ export function PeoplePicker({
               }}
             />
             {open && q.trim() && (
-              <ul id={`${f.id}-list`} role="listbox" className="absolute inset-x-0 top-full z-20 mt-1 max-h-72 overflow-auto rounded-md border border-subtle bg-surface py-1 shadow-lg">
+              <ul
+                id={`${f.id}-list`}
+                role="listbox"
+                className={cn(
+                  "mt-1 overflow-auto rounded-md border border-subtle bg-surface py-1",
+                  inline ? "max-h-60" : "absolute inset-x-0 top-full z-20 max-h-72 shadow-lg",
+                )}
+              >
                 {results.length ? (
                   results.map((p, i) => {
                     const why = blockedReason(p, audience);
@@ -529,7 +542,7 @@ export function AddPeopleButton({
               )}
             </Field>
           )}
-          <PeoplePicker pool={pool} value={people} onChange={setPeople} exclude={enrolled[target] ?? []} audience={batches.find((b) => b.id === target)?.audience} />
+          <PeoplePicker inline pool={pool} value={people} onChange={setPeople} exclude={enrolled[target] ?? []} audience={batches.find((b) => b.id === target)?.audience} />
           {error && (
             <p role="alert" className="text-caption font-medium text-error">
               {error}

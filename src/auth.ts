@@ -7,6 +7,9 @@ import { authConfig } from "./auth.config";
 import { db, schema } from "./db";
 import { LOCKOUT, verifyPassword } from "./lib/password";
 import { getOrgSettings } from "./server/org-settings";
+import { audit } from "./server/audit";
+import { autoEnrol } from "./server/enrol";
+import { nameFromGoogle } from "./lib/google-name";
 
 export const allowedDomain = () => (process.env.ALLOWED_EMAIL_DOMAIN ?? "novatr.com").toLowerCase();
 export const isAllowedEmail = (email: string) => email.toLowerCase().endsWith("@" + allowedDomain());
@@ -21,25 +24,34 @@ class LockedLogin extends CredentialsSignin {
 class PasswordOff extends CredentialsSignin {
   code = "password_off";
 }
-/** Right password, but an admin hasn't added this trainee to a department or batch yet. */
-class NotProvisioned extends CredentialsSignin {
-  code = "no_access";
-}
 
 async function findUser(email: string) {
   return db.query.users.findFirst({ where: eq(schema.users.email, email.toLowerCase()) });
 }
 
 /**
- * PRD 5.1 / 8.1: a Novatr account with no department and no batch has not been provisioned
- * by an admin and lands on No access.
+ * First Google sign-in from a verified Novatr account with no account yet: make them a trainee,
+ * so they land on the trainee dashboard. Admins can change their role or department later.
  */
-async function isProvisioned(user: typeof schema.users.$inferSelect) {
-  if (user.status === "deactivated") return false;
-  if (user.role !== "trainee") return true;
-  if (user.departmentId) return true;
-  const e = await db.query.enrolments.findFirst({ where: eq(schema.enrolments.userId, user.id) });
-  return !!e;
+async function createTraineeFromGoogle(email: string, profile: { given_name?: unknown; family_name?: unknown; name?: unknown; picture?: unknown }) {
+  const [created] = await db
+    .insert(schema.users)
+    .values({
+      email,
+      ...nameFromGoogle(profile, email),
+      role: "trainee",
+      status: "active",
+      photoUrl: typeof profile.picture === "string" ? profile.picture : null,
+      lastActiveAt: new Date(),
+    })
+    .onConflictDoNothing()
+    .returning();
+  // two sign-ins at once: the other one made the account
+  if (!created) return findUser(email);
+  await audit({ actorId: created.id, action: "user.self_signup", targetType: "user", targetId: created.id, after: { email, role: "trainee" }, authMethod: "google" });
+  // "Whole company" batches take new trainees automatically
+  await autoEnrol([created.id], created.id);
+  return created;
 }
 
 const credentialsSchema = z.object({
@@ -82,8 +94,6 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           if (lock) throw new LockedLogin();
           throw new InvalidLogin();
         }
-        // Only checked after the password matches, so it never reveals whether an account exists.
-        if (!(await isProvisioned(user))) throw new NotProvisioned();
 
         await db
           .update(schema.users)
@@ -107,8 +117,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       const noAccess = `/login/no-access?email=${encodeURIComponent(email)}`;
       // Google sign-in accepts only verified accounts on the Workspace domain.
       if (!profile?.email_verified || !isAllowedEmail(email) || profile.hd !== allowedDomain()) return noAccess;
-      const user = await findUser(email);
-      if (!user || !(await isProvisioned(user))) return noAccess + "&reason=not-added";
+      // Anyone on the Novatr Workspace gets in: a new account is made a trainee, and a trainee not yet
+      // in a department or batch still reaches the trainee dashboard. Deactivated people stay out.
+      const user = (await findUser(email)) ?? (await createTraineeFromGoogle(email, profile));
+      if (!user) return noAccess + "&reason=not-added";
+      if (user.status === "deactivated") return noAccess + "&reason=deactivated";
       await db
         .update(schema.users)
         .set({ lastActiveAt: new Date(), status: "active", photoUrl: user.photoUrl ?? (profile.picture as string | undefined) ?? null })

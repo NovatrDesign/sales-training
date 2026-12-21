@@ -5,6 +5,7 @@ import { and, asc, eq, inArray, ne } from "drizzle-orm";
 import { z } from "zod";
 import { requirePermission } from "@/server/permissions";
 import { db, schema as s } from "@/db";
+import { driveLink } from "@/lib/drive";
 import { youtubeId } from "@/lib/program-sheet";
 import { audit } from "@/server/audit";
 import { adminIds, notifyUsers } from "@/server/notify";
@@ -392,6 +393,8 @@ const itemInput = z.object({
   startsAt: z.string().max(40).optional(),
   durationMinutes: z.number().int().min(5).max(600).optional(),
   room: z.string().trim().max(200).optional(),
+  // any type: a Google Drive link
+  driveUrl: z.string().trim().max(1000).optional(),
   // tool testing
   toolUrl: z.string().trim().max(500).optional(),
   toolName: z.string().trim().max(120).optional(),
@@ -483,6 +486,11 @@ export async function saveItem(input: ItemInput): Promise<{ ok: true; href: stri
         if (d.toolName) config.toolName = d.toolName;
         if (d.confirmLabel) config.confirmLabel = d.confirmLabel;
         break;
+    }
+    if (d.driveUrl) {
+      const link = driveLink(d.driveUrl);
+      if (!link) return { ok: false, error: "The Google Drive link must be a https://drive.google.com or https://docs.google.com link. Copy it with Share › Copy link." };
+      config.driveUrl = link;
     }
     row.config = config;
 

@@ -198,7 +198,7 @@ export function checkCurriculum(c: Curriculum): { ok: string[]; issues: Issue[] 
   const noVideo = items.filter((a) => a.type === "lecture" && !a.youtubeId && !a.jwMediaId);
   if (noVideo.length) issues.push({ level: "error", text: `${noVideo.length} video${noVideo.length === 1 ? " has" : "s have"} no video set · ${noVideo.slice(0, 2).map((a) => `${dd(a.dayOrder)} ${a.title}`).join(", ")}` });
   else if (items.some((a) => a.type === "lecture")) ok.push("Every video has a source");
-  const noFile = items.filter((a) => a.type === "reading" && !(a.config as { fileUrl?: string }).fileUrl);
+  const noFile = items.filter((a) => a.type === "reading" && !(a.config as { fileUrl?: string; driveUrl?: string }).fileUrl && !(a.config as { driveUrl?: string }).driveUrl);
   if (noFile.length) issues.push({ level: "error", text: `${noFile.length} PDF${noFile.length === 1 ? " or slide deck has" : "s or slide decks have"} no file · ${noFile.slice(0, 2).map((a) => `${dd(a.dayOrder)} ${a.title}`).join(", ")}` });
   const noQs = items.filter((a) => a.type === "assessment" && !a.questions);
   if (noQs.length) issues.push({ level: "error", text: `${noQs.length} quiz${noQs.length === 1 ? " has" : "zes have"} no questions · ${noQs.slice(0, 2).map((a) => a.title).join(", ")}` });

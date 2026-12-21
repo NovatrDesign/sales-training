@@ -123,6 +123,8 @@ function detail(e: Ev, n: Lookup): string {
       return "Reset their password";
     case "user.invite":
       return `${target} as ${ROLE[String(a.role)] ?? "a user"}${a.via === "import" ? ", from a CSV import" : ""}`;
+    case "user.self_signup":
+      return `${target} joined as a trainee with Google`;
     case "user.invite_resend":
       return `Invite sent again to ${target}`;
     case "user.role_change":

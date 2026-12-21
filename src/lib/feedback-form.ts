@@ -27,6 +27,18 @@ export const DEFAULT_FEEDBACK_QUESTIONS: FeedbackQuestion[] = [
 
 export const MAX_FEEDBACK_QUESTIONS = 12;
 
+/**
+ * Every form ends with an optional "Any other comments?" box, whatever the program's questions.
+ * It isn't one of the editable questions and doesn't count towards the limit; its id is reserved.
+ */
+export const COMMENTS_QUESTION: FeedbackQuestion = { id: "comments", kind: "text", text: "Any other comments?", required: false };
+
+/** The form a trainee fills in: the program's questions, then the closing comments box. */
+export const traineeFormOf = (stored: FeedbackQuestion[] | null | undefined): FeedbackQuestion[] => [
+  ...formOf(stored).filter((q) => q.id !== COMMENTS_QUESTION.id),
+  COMMENTS_QUESTION,
+];
+
 export const feedbackQuestionSchema = z.object({
   id: z.string().regex(/^[a-z0-9-]{1,40}$/),
   kind: z.enum(["stars", "text"]),
@@ -40,6 +52,7 @@ export const feedbackFormSchema = z
   .min(1, "Keep at least one question.")
   .max(MAX_FEEDBACK_QUESTIONS, `Up to ${MAX_FEEDBACK_QUESTIONS} questions.`)
   .refine((qs) => new Set(qs.map((q) => q.id)).size === qs.length, "Two questions share an id. Reload and try again.")
+  .refine((qs) => qs.every((q) => q.id !== COMMENTS_QUESTION.id), "Every form already ends with “Any other comments?”, so it can't be added as a question.")
   .refine((qs) => qs.every((q) => !q.key || q.kind === "stars"), "Built-in rating questions must stay star ratings.");
 
 export const formOf = (stored: FeedbackQuestion[] | null | undefined): FeedbackQuestion[] => (stored?.length ? stored : DEFAULT_FEEDBACK_QUESTIONS);

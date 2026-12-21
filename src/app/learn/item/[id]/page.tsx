@@ -12,6 +12,7 @@ import { VideoPlayer } from "@/components/learn/items/video-player";
 import { DocumentViewer } from "@/components/learn/items/document-viewer";
 import { RequestStart } from "@/components/learn/items/request-start";
 import { OfficeViewer } from "@/components/learn/items/office-viewer";
+import { DriveViewer } from "@/components/learn/items/drive-viewer";
 import { OFFICE_EXT, officeViewerFor } from "@/server/file-links";
 import { MarkComplete } from "@/components/learn/items/mark-complete";
 import { AssignmentView } from "@/components/learn/items/assignment-view";
@@ -135,6 +136,8 @@ export default async function ItemPage({ params }: Params) {
           )}
           {titleRow}
           {statusCard && <LectureStatus item={item} state={state} userId={user.id} />}
+          {/* the Drive link as extra material; a reading with no file already shows it as its content */}
+          {!locked && a.config.driveUrl && !(a.type === "reading" && !a.config.fileUrl) && <DriveViewer url={a.config.driveUrl} title={a.title} />}
           {!locked && <AboutCards coverage={a.coverage} outcome={a.outcome} />}
         </div>
 
@@ -223,6 +226,8 @@ async function ItemBody({ item, state, userId, blobEnabled }: { item: ItemState;
             <OfficeViewer src={await officeViewerFor(a.config.fileUrl)} fileUrl={a.config.fileUrl} title={a.title} />
           ) : a.config.fileUrl ? (
             <DocumentViewer activityId={a.id} fileUrl={a.config.fileUrl} pages={a.config.pages ?? 0} outline={a.config.outline ?? []} startPage={item.positionSeconds || 1} title={a.title} shape={a.config.format === "slides" ? "slides" : "page"} />
+          ) : a.config.driveUrl ? (
+            <DriveViewer main url={a.config.driveUrl} title={a.title} />
           ) : (
             <p className="rounded-xl border border-subtle bg-surface p-6 text-body text-secondary">This document hasn&apos;t been uploaded yet.</p>
           )}
