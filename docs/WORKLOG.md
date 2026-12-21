@@ -136,3 +136,11 @@ profiles and reports keep coming from trainees who choose to rate. README (Ratin
 complete opens no window, and the "Rate this lecture" button shows.
 
 **Branch**: merged `origin/main` (with PR #1) into the branch first, so the branch is level with main.
+
+---
+
+## 2026-12-21: PR #2 merged to main
+
+- At the user's request, merged [NovatrDesign/sales-training#2](https://github.com/NovatrDesign/sales-training/pull/2)
+  (merge commit `d041661`). Vercel deployed it to production. The rating window no longer opens
+  by itself after each item; feedback is asked once, at the end of the program.
