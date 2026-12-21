@@ -29,6 +29,7 @@ export async function AdminShell({ user, children }: { user: User; children: Rea
       label: "Content",
       items: [
         { label: "Programs", href: "/admin/programs", icon: "programs", badge: waiting || undefined, also: ["/train/programs"] },
+        { label: "Ratings", href: "/train/ratings", icon: "ratings" },
         { label: "Batches", href: "/train/batches", icon: "batches" },
       ],
     },
