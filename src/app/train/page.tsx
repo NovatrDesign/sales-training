@@ -172,7 +172,7 @@ export default async function TrainerDashboard({ searchParams }: { searchParams:
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-body font-semibold text-primary group-hover:text-brand-600">{w.trainee}</p>
                           <p className="mt-0.5 truncate text-caption text-tertiary">
-                            {w.title} ·{" "}
+                            {w.title} · {w.module} ·{" "}
                             <span className={old ? "font-semibold text-error" : undefined}>{w.submittedAt ? formatRelative(w.submittedAt, now) : "just now"}</span>
                           </p>
                         </div>

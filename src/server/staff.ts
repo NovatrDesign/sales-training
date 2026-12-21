@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { addDaysYmd, elapsedWorkingDays, istInstant, istYmd, nthWorkingDay, planStart } from "@/lib/time";
+import { unitLabel } from "@/lib/units";
 import { getOrgSettings } from "@/server/org-settings";
 import { progressChange, snapshotsAsOf, weekAgo } from "@/server/progress-history";
 
@@ -205,9 +206,12 @@ export async function trainerDashboard(userId: string, batchFilter: string | nul
     enrolmentRows({ batchIds }, now),
     batchIds.length
       ? db
-          .select({ id: s.submissions.id, submittedAt: s.submissions.submittedAt, title: s.activities.title, enrolmentId: s.submissions.enrolmentId })
+          .select({ id: s.submissions.id, submittedAt: s.submissions.submittedAt, title: s.activities.title, enrolmentId: s.submissions.enrolmentId, unit: s.programs.unitName, dayOrder: s.days.order })
           .from(s.submissions)
           .innerJoin(s.activities, eq(s.activities.id, s.submissions.activityId))
+          .innerJoin(s.days, eq(s.days.id, s.activities.dayId))
+          .innerJoin(s.programVersions, eq(s.programVersions.id, s.days.versionId))
+          .innerJoin(s.programs, eq(s.programs.id, s.programVersions.programId))
           .innerJoin(s.enrolments, eq(s.enrolments.id, s.submissions.enrolmentId))
           .innerJoin(s.users, eq(s.users.id, s.enrolments.userId))
           .where(and(inArray(s.enrolments.batchId, batchIds), eq(s.users.role, "trainee"), inArray(s.submissions.status, ["submitted", "under_review"])))
@@ -276,7 +280,7 @@ export async function trainerDashboard(userId: string, batchFilter: string | nul
     waiting: pending
       .slice(-3)
       .reverse()
-      .map((p) => ({ id: p.id, title: p.title, submittedAt: p.submittedAt, trainee: byEnrolment.get(p.enrolmentId)?.name ?? "Trainee" })),
+      .map((p) => ({ id: p.id, title: p.title, module: unitLabel(p.unit, p.dayOrder), submittedAt: p.submittedAt, trainee: byEnrolment.get(p.enrolmentId)?.name ?? "Trainee" })),
     joinees,
     batchIds,
   };

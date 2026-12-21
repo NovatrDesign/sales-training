@@ -23,6 +23,9 @@ export function cleanUnitName(raw: string): string {
 /** "Module 03" */
 export const unitLabel = (unit: string, n: number) => `${unit} ${pad(n)}`;
 
+/** "Module 03 · Discovery calls"; just "Module 03" when the unit has no name. */
+export const moduleLabel = (unit: string, n: number, title: string | null | undefined) => [unitLabel(unit, n), title?.trim()].filter(Boolean).join(" · ");
+
 /** "Modules", "Days", "Classes", "Activities" */
 export function unitPlural(unit: string): string {
   if (/(s|x|z|ch|sh)$/i.test(unit)) return `${unit}es`;

@@ -12,8 +12,8 @@ export async function GET() {
   const rows = await reviewQueue(user.id);
   return csvResponse(
     [
-      ["Trainee", "Submission", "Type", "Attempt", "Batch", "Submitted", "Over 48 h"],
-      ...rows.map((r) => [r.trainee, r.title, r.kind === "assignment" ? "Assignment" : "Short answers", r.attempt, r.batchName, formatDateTime(r.submittedAt), r.overdue ? "Yes" : "No"]),
+      ["Trainee", "Submission", "Program", "Module", "Type", "Attempt", "Batch", "Submitted", "Over 48 h"],
+      ...rows.map((r) => [r.trainee, r.title, r.program, r.module, r.kind === "assignment" ? "Assignment" : "Short answers", r.attempt, r.batchName, formatDateTime(r.submittedAt), r.overdue ? "Yes" : "No"]),
     ],
     `review-queue-${istYmd(new Date())}.csv`,
   );

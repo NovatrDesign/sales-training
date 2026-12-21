@@ -7,7 +7,7 @@ import { buttonClass } from "@/components/ui/button";
 import { Card, EmptyState, PageHeader } from "@/components/ui/card";
 import { ASSIGNMENT_PASS_PERCENT } from "@/lib/scoring";
 import { formatDateTime } from "@/lib/time";
-import { loadAttemptForReview, loadSubmissionForReview, nextInQueue } from "@/server/reviews";
+import { itemPlace, loadAttemptForReview, loadSubmissionForReview, nextInQueue } from "@/server/reviews";
 import { PermissionNotice } from "@/components/staff/permission-notice";
 import { requireUser } from "@/server/session";
 
@@ -34,7 +34,8 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
     const maxPoints = rubric.length ? rubric.reduce((n, r) => n + r.maxPoints, 0) : (activity.config.maxPoints ?? 10);
     const passPoints = Math.ceil((maxPoints * ASSIGNMENT_PASS_PERCENT) / 100);
     const done = sub.sub.status !== "submitted" && sub.sub.status !== "under_review";
-    const subtitle = `${name} · ${batch.name}${sub.sub.submittedAt ? ` · submitted ${formatDateTime(sub.sub.submittedAt)}` : ""}${sub.sub.attempt > 1 ? ` · resubmission ${sub.sub.attempt}` : ""}`;
+    const place = await itemPlace(activity.id);
+    const subtitle = `${place ? `${place.program} · ${place.module} · ` : ""}${name} · ${batch.name}${sub.sub.submittedAt ? ` · submitted ${formatDateTime(sub.sub.submittedAt)}` : ""}${sub.sub.attempt > 1 ? ` · resubmission ${sub.sub.attempt}` : ""}`;
 
     const left = (
       <>
@@ -161,6 +162,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
   const att = await loadAttemptForReview(user.id, id);
   if (!att) notFound();
   const name = `${att.user.firstName} ${att.user.lastName}`.trim();
+  const attPlace = await itemPlace(att.activity.id);
   const short = att.questions.filter((q) => q.kind === "short" && typeof att.attempt.answers[q.id] === "string" && (att.attempt.answers[q.id] as string).trim());
   const autoMarks = att.questions.filter((q) => q.kind === "mcq").reduce((n, q) => n + (att.attempt.marks?.[q.id] ?? 0), 0);
   const autoTotal = att.questions.filter((q) => q.kind === "mcq").reduce((n, q) => n + q.marks, 0);
@@ -169,7 +171,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
     <>
       <PageHeader
         title={`${att.activity.title} · short answers`}
-        subtitle={`${name} · ${att.batch.name}${att.attempt.submittedAt ? ` · submitted ${formatDateTime(att.attempt.submittedAt)}` : ""}`}
+        subtitle={`${attPlace ? `${attPlace.program} · ${attPlace.module} · ` : ""}${name} · ${att.batch.name}${att.attempt.submittedAt ? ` · submitted ${formatDateTime(att.attempt.submittedAt)}` : ""}`}
         breadcrumb={crumbs}
         current={shortName(name)}
       />
