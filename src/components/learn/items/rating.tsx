@@ -48,15 +48,15 @@ export function RateItem({
   const [canRate, setCanRate] = useState(canRateInitially);
   const [open, setOpen] = useState(false);
   useEffect(() => setCanRate(canRateInitially), [canRateInitially]);
+  // Finishing an item shows the "Rate this …" button, but never opens the rating by itself: the only
+  // feedback trainees are asked for is the end-of-training form, once the whole program is over.
   useEffect(() => {
     const on = (e: Event) => {
-      if ((e as CustomEvent<string>).detail !== activityId) return;
-      setCanRate(true);
-      if (!given) setOpen(true);
+      if ((e as CustomEvent<string>).detail === activityId) setCanRate(true);
     };
     window.addEventListener(ITEM_COMPLETE_EVENT, on);
     return () => window.removeEventListener(ITEM_COMPLETE_EVENT, on);
-  }, [activityId, given]);
+  }, [activityId]);
 
   if (!canRate) return null;
   return (

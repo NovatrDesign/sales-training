@@ -327,7 +327,9 @@ Other rules implemented from the PRD:
   pass mark; a second assessment below it within 7 days suggests a retraining plan in that alert
   (no plan is created automatically).
 - **Ratings**: trainees rate a lecture once it's complete and a live session once they've
-  checked in (stars, quick tags, comment). They show on the trainer profile, the batch report
+  checked in (stars, quick tags, comment). Rating is optional and only opens from the "Rate this
+  lecture/session" button; nothing pops up when an item is finished, so the only feedback
+  trainees are asked for is the end-of-training form once the whole program is over. They show on the trainer profile, the batch report
   and the trainee's own profile, in batch and department report exports (Excel/CSV, a Ratings
   sheet), and in the item editor (average, tags and comments across every version of the item;
   items are linked across versions by `activities.origin_id`). With very few ratings in a batch, a comment may still be

@@ -116,3 +116,23 @@ explanation as a hint under the field in the editor.
 - Still to check on the live site: a first Google sign-in with a new @novatr.com account, and a
   shared Drive file showing inside an item.
 - Stopped watching the pull request now that it's merged.
+
+---
+
+## 2026-12-21: no rating pop-up after every item
+
+**Request**: "the feedback form should come at the end of whole session, not at every session".
+
+**What was happening**: the end-of-training feedback form already shows only once, on the trainee
+dashboard after the whole program is over (`feedbackDue` in `src/server/feedback.ts`). What showed
+after every video, document and live session was the per-item rating window ("Rate this lecture"),
+which opened by itself the moment an item was finished.
+
+**Change**: `src/components/learn/items/rating.tsx` no longer opens the rating window when an item
+is completed. The optional "Rate this lecture/session" button still appears, so ratings for trainer
+profiles and reports keep coming from trainees who choose to rate. README (Ratings) updated.
+
+**Checks**: typecheck and tests pass. In Chromium on local sample data: marking a document
+complete opens no window, and the "Rate this lecture" button shows.
+
+**Branch**: merged `origin/main` (with PR #1) into the branch first, so the branch is level with main.
