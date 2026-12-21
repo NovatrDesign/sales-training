@@ -144,3 +144,30 @@ complete opens no window, and the "Rate this lecture" button shows.
 - At the user's request, merged [NovatrDesign/sales-training#2](https://github.com/NovatrDesign/sales-training/pull/2)
   (merge commit `d041661`). Vercel deployed it to production. The rating window no longer opens
   by itself after each item; feedback is asked once, at the end of the program.
+
+---
+
+## 2026-12-21: trainee header chips removed, Ratings page added
+
+**1. Trainee dashboard (screenshot 1)**: removed the "Attendance" and "Progress" chips beside the
+greeting in `src/app/learn/page.tsx`. The same numbers are still on the dashboard (Overall score
+card shows attendance; Program progress shows progress).
+
+**2. "Ratings" in the sidebar, below Programs** (trainers and admins)
+
+- New page `src/app/train/ratings/page.tsx`, data in `src/server/program-ratings.ts`.
+- List: each program with batches, feedback forms sent, average overall / trainer / content
+  ratings, and the average item rating with the count.
+- Program view (`?program=`): the end-of-training feedback results (reuses `FeedbackCard`,
+  including "Any other comments?") and every rated video, document and live session, lowest rated
+  first, with tag counts and the comments (collapsed). Ratings from every version of an item are
+  combined. Batch pills narrow it to one batch (`&batch=`).
+- Trainers see the programs they're on; admins see every program. Anonymous throughout.
+- Sidebar: `src/app/train/layout.tsx` (trainer) and `src/components/shell/admin-shell.tsx` (admin),
+  star icon added in `src/components/shell/icons.ts`. `src/auth.config.ts` lets admins open
+  `/train/ratings` (as with programs and batches).
+
+**Checks**: typecheck, tests (51) and build pass. In Chromium on local sample data (with some test
+ratings and feedback added to the local database only): the trainee dashboard has no chips, and the
+Ratings list, program view, batch pills and comments work for a trainer and an admin. No console
+errors.

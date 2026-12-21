@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import { CalendarCheck2, ChartLine, GraduationCap } from "lucide-react";
-import { Chip } from "@/components/ui/badge";
+import { GraduationCap } from "lucide-react";
 import { EmptyState, PageHeader } from "@/components/ui/card";
 import { ContinueLearning, OverallScore, ProgramProgress, TodayAndPending, TrainingTimeline } from "@/components/learn/dashboard/blocks";
 import { MonthCalendar, type CalendarEvent } from "@/components/learn/dashboard/calendar";
@@ -91,14 +90,6 @@ export default async function TraineeDashboard() {
       <PageHeader
         title={`Hi ${user.firstName}, here's your plan for today!`}
         subtitle={subtitle}
-        actions={
-          <>
-            <Chip icon={<CalendarCheck2 className="size-4 text-secondary" aria-hidden />}>
-              {state.scores.attendance.percent != null ? `${state.scores.attendance.percent}%` : "–"} Attendance
-            </Chip>
-            <Chip icon={<ChartLine className="size-4 text-secondary" aria-hidden />}>{state.stats.percent}% Progress</Chip>
-          </>
-        }
       />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,766fr)_minmax(0,330fr)]">
         <div className="flex min-w-0 flex-col gap-6">

@@ -11,6 +11,7 @@ import {
   Scroll,
   ShieldCheck,
   SquaresFour,
+  Star,
   User,
   Users,
   type Icon,
@@ -35,5 +36,6 @@ const ICONS: Record<string, Icon> = {
   departments: Buildings,
   roles: ShieldCheck,
   audit: Scroll,
+  ratings: Star,
 };
 export const iconFor = (name: string) => ICONS[name] ?? House;

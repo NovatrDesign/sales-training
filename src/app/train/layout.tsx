@@ -30,7 +30,13 @@ export default async function Layout({ children }: { children: React.ReactNode }
         { label: "Trainees", href: "/train/trainees", icon: "users" },
       ],
     },
-    { label: "Content", items: [{ label: "Programs", href: "/train/programs", icon: "programs" }] },
+    {
+      label: "Content",
+      items: [
+        { label: "Programs", href: "/train/programs", icon: "programs" },
+        { label: "Ratings", href: "/train/ratings", icon: "ratings" },
+      ],
+    },
     { label: "Help", items: [{ label: "Queries", href: "/train/queries", icon: "message", badge: openQueries || undefined }] },
     {
       label: "Account",

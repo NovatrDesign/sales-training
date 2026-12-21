@@ -326,6 +326,16 @@ Other rules implemented from the PRD:
   sooner when the app sends any other notification. Trainers hear right away when a trainee scores below the
   pass mark; a second assessment below it within 7 days suggests a retraining plan in that alert
   (no plan is created automatically).
+- **Ratings page**: trainers and admins have "Ratings" under Programs in the sidebar
+  (`/train/ratings`; admins open it inside their own shell). It lists each program the person can
+  see (trainers: the programs they're on; admins: every program) with its batches, the number of
+  end-of-training forms sent, the average overall, trainer and content ratings, and the average
+  item rating. Opening a program shows its feedback results question by question (written answers
+  included) and every rated video, document and live session, lowest rated first, with tags and
+  comments; ratings from every version of an item add up. It can be narrowed to one batch.
+  Nothing on it says who rated.
+- **Trainee dashboard header**: the Attendance and Progress chips next to the greeting are gone;
+  both are still on the dashboard (Overall score card and Program progress).
 - **Ratings**: trainees rate a lecture once it's complete and a live session once they've
   checked in (stars, quick tags, comment). Rating is optional and only opens from the "Rate this
   lecture/session" button; nothing pops up when an item is finished, so the only feedback
