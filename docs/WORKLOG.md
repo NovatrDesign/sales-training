@@ -105,3 +105,14 @@ explanation as a hint under the field in the editor.
   small and typechecked; please try it once on the deployed site with a new @novatr.com account.
 
 **Open**: README updated (Decisions, Environment, Known gaps).
+
+---
+
+## 2026-12-21: merged to main
+
+- At the user's request, merged [NovatrDesign/sales-training#1](https://github.com/NovatrDesign/sales-training/pull/1)
+  into `main` (merge commit `33bb5d7`). Vercel deployed it to production.
+- No database migration was needed (Drive links live in the item's `config`).
+- Still to check on the live site: a first Google sign-in with a new @novatr.com account, and a
+  shared Drive file showing inside an item.
+- Stopped watching the pull request now that it's merged.
