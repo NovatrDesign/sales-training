@@ -71,7 +71,9 @@ See `.env.example`. Required in production: `DATABASE_URL`, `AUTH_SECRET`, `AUTH
 
 - **Google sign-in** needs an OAuth client in Google Cloud (type "Web application") with the
   redirect URI `<AUTH_URL>/api/auth/callback/google`. Only `ALLOWED_EMAIL_DOMAIN` accounts are
-  accepted (checked against the verified email and the Workspace `hd` claim).
+  accepted (checked against the verified email and the Workspace `hd` claim). Anyone on that
+  Workspace who signs in with Google and has no account yet gets a trainee account and lands on
+  the trainee dashboard (see Decisions).
 - **JW Player** lectures need `NEXT_PUBLIC_JWPLAYER_LIBRARY`. YouTube lectures work without it.
 - **Support contact**: `NEXT_PUBLIC_SUPPORT_EMAIL` appears on the login and no-access screens;
   links are hidden when it's blank.
@@ -252,6 +254,25 @@ Other rules implemented from the PRD:
 - **Query pop-ups**: a new query, a follow-up, a reply or a hand-over pops up as a card under the
   top bar for trainees, trainers and admins, and stays in the bell. The page checks every 15
   seconds while it's open and visible, so a card can take that long to appear.
+- **Joining with Google**: the first Google sign-in from a verified `@novatr.com` account with no
+  account makes them a trainee (name and photo from Google, status active, audited as
+  `user.self_signup`) and takes them to the trainee dashboard, where they wait to be enrolled.
+  "Whole company" batches pick them up straight away. Trainees no longer need a department or batch
+  before they can sign in, with Google or a password. Deactivated people still can't sign in and
+  are told their account is deactivated. Admins change roles and departments in Users and roles.
+- **Google Drive links**: every item type has an optional Google Drive link (a file, folder, Doc,
+  Sheet or Slides deck, stored as `config.driveUrl`; only `https://drive.google.com` and
+  `https://docs.google.com` links are accepted). A PDF, slides or reading item can use it instead of
+  an uploaded file: trainees see Google's preview in the item's frame, with "Open in Google Drive".
+  On any other item it shows as a card under the item. Google only shows the file to people it's
+  shared with, so share it with "Anyone at Novatr with the link". Forms open in a new tab.
+- **Counts as watched at** (videos): how much of the video a trainee has to watch before it's
+  marked complete (default 90%). Only normal playback counts; skipping ahead doesn't.
+- **Feedback comments**: every end-of-training feedback form ends with an optional "Any other
+  comments?" box, whatever the program's questions. It isn't editable, doesn't count towards the
+  12-question limit, and its answers show in the results like any written question.
+- **Adding trainees in a pop-up**: the search matches show inside the pop-up, below the search
+  box, instead of floating over it (they were cut off by the pop-up's scrolling body).
 - **Settings** (admin): when unanswered queries also
   show in the admin queue, whether password sign-in is on (it can't be turned off until Google
   sign-in is set up), and how long sessions last (from each person's next sign-in). Every change
@@ -269,8 +290,8 @@ Other rules implemented from the PRD:
   saved history at the month's end when every one of them has it, otherwise as of today (the
   card says which). Live programs and open queries are always as of today.
 - **Settings** only offers what the app can act on. Not built from the design: removing leavers
-  automatically when they leave Google Workspace (deactivate them in Users and roles), a default
-  role for first-time Google sign-ins (only people added by an admin can sign in), Google Drive,
+  automatically when they leave Google Workspace (deactivate them in Users and roles), a choice of
+  role for first-time Google sign-ins (they always join as trainees), a Google Drive API sync (items take Drive links),
   a JW Player API sync, checking video links against YouTube, and the department-head and
   leaderboard privacy switches (neither feature exists). Ratings are always anonymous, so
   there's no switch for them. Service keys are set in the

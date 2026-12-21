@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox, Input, Select } from "@/components/ui/form";
 import { useToast } from "@/components/ui/toast";
-import { DEFAULT_FEEDBACK_QUESTIONS, MAX_FEEDBACK_QUESTIONS, type FeedbackQuestion } from "@/lib/feedback-form";
+import { COMMENTS_QUESTION, DEFAULT_FEEDBACK_QUESTIONS, MAX_FEEDBACK_QUESTIONS, type FeedbackQuestion } from "@/lib/feedback-form";
 import { saveFeedbackForm } from "@/server/actions/feedback";
 
 const newId = () => `q-${Math.random().toString(36).slice(2, 10)}`;
@@ -79,6 +79,15 @@ export function FeedbackFormEditor({ programId, initial, isDefault, locked }: { 
               )}
             </li>
           ))}
+          <li className="flex items-start gap-3 rounded-lg border border-dashed border-subtle p-3.5">
+            <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-inset text-tertiary" aria-hidden>
+              <MessageSquareText className="size-4" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-body font-medium text-primary">{COMMENTS_QUESTION.text}</p>
+              <p className="text-caption text-tertiary">Written answer, optional. Every form ends with this box, so trainees can add anything the questions didn&apos;t cover.</p>
+            </div>
+          </li>
         </ol>
         {canEdit && qs.length < MAX_FEEDBACK_QUESTIONS && (
           <div className="mt-4 flex flex-wrap gap-2.5">

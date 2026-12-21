@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema as s } from "@/db";
-import { checkAnswers, feedbackFormSchema, formOf, type FeedbackQuestion } from "@/lib/feedback-form";
+import { checkAnswers, feedbackFormSchema, formOf, traineeFormOf, type FeedbackQuestion } from "@/lib/feedback-form";
 import { audit } from "@/server/audit";
 import { feedbackDue } from "@/server/feedback";
 import { loadProgramState } from "@/server/learning";
@@ -24,7 +24,7 @@ export async function submitFeedback(enrolmentId: string, raw: Record<string, un
     if (!enrolment) return { ok: false, error: "That training isn't yours." };
     const state = await loadProgramState(enrolment.id, user.id);
     if (!state || !feedbackDue(state, new Date())) return { ok: false, error: "The feedback form opens when your training ends." };
-    const form = formOf(state.program.feedbackQuestions);
+    const form = traineeFormOf(state.program.feedbackQuestions);
     const checked = checkAnswers(form, raw ?? {});
     if (!checked.ok) return checked;
     const a = checked.answers;

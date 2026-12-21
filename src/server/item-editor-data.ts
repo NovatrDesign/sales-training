@@ -86,6 +86,7 @@ export async function itemEditorData(programId: string, activityId: string | nul
     allowMarkComplete: !!cf.allowMarkComplete,
     format: cf.format ?? "pdf",
     fileUrl: cf.fileUrl,
+    driveUrl: cf.driveUrl ?? "",
     fileName: cf.fileUrl ? decodeURIComponent(cf.fileUrl.split("/").pop() ?? "") : null,
     pages: cf.pages,
     steps: cf.steps ?? [],

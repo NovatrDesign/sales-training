@@ -5,6 +5,7 @@ import { asc, eq } from "drizzle-orm";
 import { CalendarDays, Check, Clock, ExternalLink, Eye, MapPin, Pencil } from "lucide-react";
 import { db, schema as s } from "@/db";
 import { DocumentViewer } from "@/components/learn/items/document-viewer";
+import { DriveViewer } from "@/components/learn/items/drive-viewer";
 import { OfficeViewer } from "@/components/learn/items/office-viewer";
 import { OFFICE_EXT, officeViewerFor } from "@/server/file-links";
 import { VideoPlayer } from "@/components/learn/items/video-player";
@@ -125,6 +126,7 @@ export async function ProgramPreview({ id, want, base, canEdit, steps, submit }:
               </p>
             </div>
             <Body a={current.a} passMark={c.program.passMark} />
+            {current.a.config.driveUrl && !(current.a.type === "reading" && !current.a.config.fileUrl) && <DriveViewer url={current.a.config.driveUrl} title={current.a.title} />}
             <Card title="About this item" titleId="about">
               <dl className="grid gap-4 text-body sm:grid-cols-2">
                 <div>
@@ -182,8 +184,10 @@ async function Body({ a, passMark }: { a: Activity; passMark: number | null }) {
         <OfficeViewer key={a.id} src={await officeViewerFor(cf.fileUrl)} fileUrl={cf.fileUrl} title={a.title} />
       ) : cf.fileUrl ? (
         <DocumentViewer key={a.id} preview activityId={a.id} fileUrl={cf.fileUrl} pages={cf.pages ?? 0} outline={cf.outline ?? []} startPage={1} title={a.title} shape={cf.format === "slides" ? "slides" : "page"} />
+      ) : cf.driveUrl ? (
+        <DriveViewer main url={cf.driveUrl} title={a.title} />
       ) : (
-        <Missing>No file uploaded yet. Upload it in the editor before publishing.</Missing>
+        <Missing>No file uploaded yet. Upload it or add a Google Drive link in the editor before publishing.</Missing>
       );
     case "assessment": {
       const qs = await db.query.questions.findMany({ where: eq(s.questions.activityId, a.id), orderBy: asc(s.questions.order) });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkAnswers, DEFAULT_FEEDBACK_QUESTIONS, feedbackFormSchema, formOf, type FeedbackQuestion } from "./feedback-form";
+import { checkAnswers, COMMENTS_QUESTION, DEFAULT_FEEDBACK_QUESTIONS, feedbackFormSchema, formOf, traineeFormOf, type FeedbackQuestion } from "./feedback-form";
 
 describe("feedback form", () => {
   it("uses the default questions when a program has none", () => {
@@ -29,5 +29,14 @@ describe("feedback form", () => {
     expect(feedbackFormSchema.safeParse([q, q]).success).toBe(false);
     expect(feedbackFormSchema.safeParse([]).success).toBe(false);
     expect(feedbackFormSchema.safeParse(DEFAULT_FEEDBACK_QUESTIONS).success).toBe(true);
+  });
+
+  it("ends every trainee form with one optional comments box, which can't be added as a question", () => {
+    const form = traineeFormOf(null);
+    expect(form.at(-1)).toEqual(COMMENTS_QUESTION);
+    expect(form.slice(0, -1)).toEqual(DEFAULT_FEEDBACK_QUESTIONS);
+    expect(traineeFormOf([COMMENTS_QUESTION, { id: "a", kind: "stars", text: "Rate it", required: true }]).filter((q) => q.id === "comments")).toHaveLength(1);
+    expect(checkAnswers(form, { overall: 4, trainer: 5, content: 3, comments: " Great " })).toEqual({ ok: true, answers: { overall: 4, trainer: 5, content: 3, comments: "Great" } });
+    expect(feedbackFormSchema.safeParse([...DEFAULT_FEEDBACK_QUESTIONS, COMMENTS_QUESTION]).success).toBe(false);
   });
 });

@@ -37,3 +37,71 @@ back to the other account at the end of the month without losing context.
 **Result**: the latest build is healthy. No code changed.
 
 **Open**: no task given yet beyond syncing; waiting on the next request.
+
+---
+
+## 2026-12-21: 12:03 IST check-in
+
+Nothing to push: the working tree was clean and the branch matched GitHub.
+
+---
+
+## 2026-12-21: five requests (Drive links, watched setting, feedback comments, pop-up list, Google sign-in)
+
+**1. Google Drive link on every item type**
+
+- New optional field "Google Drive link" in the item editor for all types
+  (`src/components/staff/item-editor.tsx`). Stored as `config.driveUrl` (jsonb, so no migration).
+- Validation in `saveItem` (`src/server/actions/programs.ts`): only `https://drive.google.com` and
+  `https://docs.google.com` links. Helpers and tests in `src/lib/drive.ts` and `src/lib/drive.test.ts`
+  (link check, file/folder/Doc/Sheet/Slides/Form detection, share link to preview URL).
+- Trainee item page (`src/app/learn/item/[id]/page.tsx`) and the staff program preview
+  (`src/components/staff/program-preview.tsx`): a PDF, slides or reading item without an uploaded
+  file shows the Drive preview in its frame. Every other item shows a "Google Drive" card with
+  "Open in Google Drive". New component `src/components/learn/items/drive-viewer.tsx`.
+- A reading with a Drive link and no file no longer counts as "missing content" when publishing
+  (`src/server/programs.ts`, `src/server/admin-programs.ts`).
+
+**2. "Counts as watched at"**: no change in behaviour. It's how much of a video (50–100%, default 90%)
+a trainee must watch before it's marked complete; skipping ahead doesn't count. Added that
+explanation as a hint under the field in the editor.
+
+**3. Comments at the end of the feedback form**
+
+- `src/lib/feedback-form.ts`: `COMMENTS_QUESTION` ("Any other comments?", optional, written) and
+  `traineeFormOf()`, which adds it to the end of every program's form. The id `comments` is
+  reserved, so it can't be added as a question.
+- Used for the trainee dashboard form (`src/app/learn/page.tsx`) and when saving answers
+  (`src/server/actions/feedback.ts`). Answers are stored with the form, so results show them like
+  any other written question.
+- The form editor shows the fixed box at the end of the list
+  (`src/components/staff/feedback-form-editor.tsx`). New test in `src/lib/feedback-form.test.ts`.
+
+**4. Overlapping names in "Add trainees" (screenshot 2)**
+
+- Cause: the search matches floated over the pop-up's scrolling body, so they were cut off and
+  covered each other. `PeoplePicker` (`src/components/staff/batch-forms.tsx`) has a new `inline`
+  option that shows the matches below the search box. The "Add trainees" pop-up uses it; the
+  create-batch page keeps the floating list.
+
+**5. Google sign-in with a Novatr email goes straight to the trainee dashboard**
+
+- `src/auth.ts`: the first Google sign-in from a verified `@novatr.com` Workspace account with no
+  account creates a trainee (name from Google or the email address, `src/lib/google-name.ts` with
+  tests; photo from Google; status active). It's audited as `user.self_signup` (shown in the audit
+  log, `src/server/audit-log.ts`) and added to any "Whole company" batch.
+- Trainees no longer need a department or batch to sign in (Google or password). Deactivated
+  people are still turned away, now with their own message on `/login/no-access`.
+
+**Checks**
+
+- `npm run typecheck`: passed. `npm test`: 13 files, 51 tests passed. `npm run build`: passed.
+- Ran the app on a local Postgres with the sample data and checked in Chromium: the "Add trainees"
+  pop-up (matches listed cleanly inside it), the item editor (new field, saving a PDF item with
+  only a Drive link), the feedback form editor (comments box at the end), and the trainee item
+  pages (Drive preview frame for a reading, Drive card under a video). Google previews themselves
+  can't load in this sandbox (Google is blocked here), so they need a look on the deployed site.
+- Not tested end to end: a real Google sign-in (needs the Google OAuth app). The code path is
+  small and typechecked; please try it once on the deployed site with a new @novatr.com account.
+
+**Open**: README updated (Decisions, Environment, Known gaps).
