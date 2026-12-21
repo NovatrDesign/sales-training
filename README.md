@@ -331,8 +331,9 @@ Other rules implemented from the PRD:
   see (trainers: the programs they're on; admins: every program) with its batches, the number of
   end-of-training forms sent, the average overall, trainer and content ratings, and the average
   item rating. Opening a program shows its feedback results question by question (written answers
-  included) and every rated video, document and live session, lowest rated first, with tags and
-  comments; ratings from every version of an item add up. It can be narrowed to one batch.
+  included) and every rated video, document and live session grouped by module (the program's
+  unit name, e.g. "Module 03 · Discovery calls", with the module's average), lowest rated first
+  inside each module, with tags and comments; ratings from every version of an item add up. It can be narrowed to one batch.
   Nothing on it says who rated.
 - **Trainee dashboard header**: the Attendance and Progress chips next to the greeting are gone;
   both are still on the dashboard (Overall score card and Program progress).

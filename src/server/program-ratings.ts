@@ -2,6 +2,7 @@ import "server-only";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { feedbackSummary, type FeedbackSummary } from "@/server/feedback";
+import { moduleLabel } from "@/lib/units";
 
 /**
  * The Ratings page: for each program, its end-of-training feedback and the ratings trainees gave
@@ -75,14 +76,19 @@ export type RatedItem = {
   id: string;
   title: string;
   type: string;
+  /** the unit it sits in, e.g. "Module 03 · Discovery calls", and its number for sorting */
+  module: string;
+  moduleOrder: number;
   average: number;
   count: number;
   tags: [string, number][];
   comments: { text: string; stars: number; at: Date }[];
 };
 
-/** One program in full: its feedback results and every rated item, lowest rated first. */
-export async function programRatingDetail(programId: string, batchId?: string | null): Promise<{ feedback: FeedbackSummary; items: RatedItem[]; batches: { id: string; name: string }[] }> {
+/** One program in full: its feedback results and every rated item, module by module. */
+export async function programRatingDetail(programId: string, batchId?: string | null): Promise<{ feedback: FeedbackSummary; items: RatedItem[]; batches: { id: string; name: string }[]; unit: string }> {
+  const program = await db.query.programs.findFirst({ where: eq(s.programs.id, programId), columns: { unitName: true } });
+  const unit = program?.unitName ?? "Day";
   const batches = await db
     .select({ id: s.batches.id, name: s.batches.name })
     .from(s.batches)
@@ -97,6 +103,8 @@ export async function programRatingDetail(programId: string, batchId?: string | 
         root: sql<string>`coalesce(${s.activities.originId}, ${s.activities.id})`,
         title: s.activities.title,
         type: s.activities.type,
+        dayOrder: s.days.order,
+        dayTitle: s.days.title,
         stars: s.ratings.stars,
         tags: s.ratings.tags,
         comment: s.ratings.comment,
@@ -119,12 +127,15 @@ export async function programRatingDetail(programId: string, batchId?: string | 
       // newest rating first, so this is the item's latest title
       title: rs[0]!.title,
       type: rs[0]!.type,
+      module: moduleLabel(unit, rs[0]!.dayOrder, rs[0]!.dayTitle),
+      moduleOrder: rs[0]!.dayOrder,
       average: avg(rs.map((r) => r.stars))!,
       count: rs.length,
       tags: Object.entries(tags).sort((a, b) => b[1] - a[1]),
       comments: rs.filter((r) => r.comment?.trim()).map((r) => ({ text: r.comment!, stars: r.stars, at: r.at })),
     };
   });
-  items.sort((a, b) => a.average - b.average || b.count - a.count);
-  return { feedback, items, batches };
+  // module by module; inside a module, lowest rated first
+  items.sort((a, b) => a.moduleOrder - b.moduleOrder || a.average - b.average || b.count - a.count);
+  return { feedback, items, batches, unit };
 }

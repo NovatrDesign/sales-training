@@ -86,6 +86,17 @@ export default async function RatingsPage({ searchParams }: { searchParams: Prom
   const batchId = isUuid(sp.batch) ? sp.batch! : null;
   const d = await programRatingDetail(picked.id, batchId);
   const chosenBatch = d.batches.find((b) => b.id === batchId);
+  // item ratings grouped by the unit they sit in (Module 01, Module 02…), each with its average
+  const modules: { order: number; label: string; items: typeof d.items; average: number; count: number }[] = [];
+  for (const it of d.items) {
+    let m = modules.find((x) => x.order === it.moduleOrder);
+    if (!m) modules.push((m = { order: it.moduleOrder, label: it.module, items: [], average: 0, count: 0 }));
+    m.items.push(it);
+  }
+  for (const m of modules) {
+    m.count = m.items.reduce((n, it) => n + it.count, 0);
+    m.average = m.items.reduce((n, it) => n + it.average * it.count, 0) / m.count;
+  }
   const pill = (href: string, label: string, on: boolean) => (
     <Link
       key={href}
@@ -111,47 +122,57 @@ export default async function RatingsPage({ searchParams }: { searchParams: Prom
       )}
       <div className="grid gap-6 lg:grid-cols-2">
         <FeedbackCard f={d.feedback} />
-        <Card title="Item ratings" titleId="items" action={<span className="text-caption text-tertiary">Lowest rated first</span>}>
-          {d.items.length ? (
-            <ul className="flex flex-col gap-3">
-              {d.items.map((it) => (
-                <li key={it.id} className="rounded-lg border border-subtle p-3.5">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <span className="min-w-0">
-                      <span className="block text-micro font-medium text-tertiary">{TYPE[it.type] ?? it.type}</span>
-                      <span className="block text-body font-semibold text-primary">{it.title}</span>
-                    </span>
-                    <Score value={it.average} n={it.count} />
-                  </div>
-                  {it.tags.length > 0 && (
-                    <div className="mt-2 flex flex-wrap gap-1">
-                      {it.tags.map(([t, n]) => (
-                        <Badge key={t} tone="neutral">
-                          {t} · {n}
-                        </Badge>
-                      ))}
-                    </div>
-                  )}
-                  {it.comments.length > 0 && (
-                    <details className="mt-2 group">
-                      <summary className="cursor-pointer text-caption font-semibold text-brand-600 hover:underline">
-                        {it.comments.length} comment{it.comments.length === 1 ? "" : "s"}
-                      </summary>
-                      <ul className="mt-2 flex flex-col gap-2">
-                        {it.comments.map((c, i) => (
-                          <li key={i} className="rounded-md bg-inset px-3 py-2 text-body text-body">
-                            “{c.text}”
-                            <span className="mt-1 flex items-center gap-2 text-caption text-tertiary">
-                              <Stars value={c.stars} size={11} /> {formatDay(c.at)}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    </details>
-                  )}
-                </li>
+        <Card title="Item ratings" titleId="items" action={<span className="text-caption text-tertiary">By {d.unit.toLowerCase()}, lowest rated first</span>}>
+          {modules.length ? (
+            <div className="flex flex-col gap-5">
+              {modules.map((m) => (
+                <section key={m.order} aria-label={m.label}>
+                  <h3 className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-divider pb-2">
+                    <span className="text-body-strong font-semibold text-primary">{m.label}</span>
+                    <Score value={m.average} n={m.count} />
+                  </h3>
+                  <ul className="flex flex-col gap-3">
+                    {m.items.map((it) => (
+                      <li key={it.id} className="rounded-lg border border-subtle p-3.5">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <span className="min-w-0">
+                            <span className="block text-micro font-medium text-tertiary">{TYPE[it.type] ?? it.type}</span>
+                            <span className="block text-body font-semibold text-primary">{it.title}</span>
+                          </span>
+                          <Score value={it.average} n={it.count} />
+                        </div>
+                        {it.tags.length > 0 && (
+                          <div className="mt-2 flex flex-wrap gap-1">
+                            {it.tags.map(([t, n]) => (
+                              <Badge key={t} tone="neutral">
+                                {t} · {n}
+                              </Badge>
+                            ))}
+                          </div>
+                        )}
+                        {it.comments.length > 0 && (
+                          <details className="mt-2 group">
+                            <summary className="cursor-pointer text-caption font-semibold text-brand-600 hover:underline">
+                              {it.comments.length} comment{it.comments.length === 1 ? "" : "s"}
+                            </summary>
+                            <ul className="mt-2 flex flex-col gap-2">
+                              {it.comments.map((c, i) => (
+                                <li key={i} className="rounded-md bg-inset px-3 py-2 text-body text-body">
+                                  “{c.text}”
+                                  <span className="mt-1 flex items-center gap-2 text-caption text-tertiary">
+                                    <Stars value={c.stars} size={11} /> {formatDay(c.at)}
+                                  </span>
+                                </li>
+                              ))}
+                            </ul>
+                          </details>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
               ))}
-            </ul>
+            </div>
           ) : (
             <p className="text-body text-tertiary">No ratings yet. Trainees can rate a video or document once they finish it, and a live session once they&apos;ve attended.</p>
           )}
