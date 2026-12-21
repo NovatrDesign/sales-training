@@ -171,3 +171,11 @@ card shows attendance; Program progress shows progress).
 ratings and feedback added to the local database only): the trainee dashboard has no chips, and the
 Ratings list, program view, batch pills and comments work for a trainer and an admin. No console
 errors.
+
+---
+
+## 2026-12-21: PR #3 merged to main
+
+- At the user's request, merged [NovatrDesign/sales-training#3](https://github.com/NovatrDesign/sales-training/pull/3)
+  (merge commit `d78407f`). Vercel deployed it to production: the Ratings page is live for
+  trainers and admins, and the trainee dashboard no longer shows the Attendance and Progress chips.
