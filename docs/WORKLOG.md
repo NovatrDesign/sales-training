@@ -225,3 +225,11 @@ change went to the trainer review queue, which is a different screen.)
 - README (Ratings page) updated.
 
 **Checks**: typecheck, tests and build pass; checked the grouped view in Chromium on local data.
+
+---
+
+## 2026-12-21: PR #5 merged to main
+
+- At the user's request, merged [NovatrDesign/sales-training#5](https://github.com/NovatrDesign/sales-training/pull/5)
+  (merge commit `c420a4d`). Vercel deployed it to production: the Ratings page groups item ratings
+  by module.
