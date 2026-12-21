@@ -199,3 +199,29 @@ errors.
 
 **Checks**: typecheck, tests and build pass. Checked in Chromium as a trainer on local sample data:
 the queue, a review screen, the dashboard card and the CSV export all show the program and unit.
+
+---
+
+## 2026-12-21: PR #4 merged to main
+
+- At the user's request, merged [NovatrDesign/sales-training#4](https://github.com/NovatrDesign/sales-training/pull/4)
+  (merge commit `d2be698`). Vercel deployed it to production: the review section shows each
+  submission's program and module.
+
+---
+
+## 2026-12-21: Ratings page shows each item's module
+
+**Report**: "I can't see the changes". The live site had today's changes (the user confirmed
+Ratings shows in the sidebar). What was missing was the module on the **Ratings page**: the user
+couldn't tell which module each rated item belongs to. (The earlier "module in the review section"
+change went to the trainer review queue, which is a different screen.)
+
+**Change**:
+- `src/server/program-ratings.ts`: each rated item carries its module label (program's unit name,
+  number and title, e.g. "Module 03 · Discovery calls"); items sort by module, then lowest rated.
+- `src/app/train/ratings/page.tsx`: item ratings are grouped under a heading per module, each with
+  the module's average and rating count.
+- README (Ratings page) updated.
+
+**Checks**: typecheck, tests and build pass; checked the grouped view in Chromium on local data.
