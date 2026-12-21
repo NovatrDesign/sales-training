@@ -199,3 +199,11 @@ errors.
 
 **Checks**: typecheck, tests and build pass. Checked in Chromium as a trainer on local sample data:
 the queue, a review screen, the dashboard card and the CSV export all show the program and unit.
+
+---
+
+## 2026-12-21: PR #4 merged to main
+
+- At the user's request, merged [NovatrDesign/sales-training#4](https://github.com/NovatrDesign/sales-training/pull/4)
+  (merge commit `d2be698`). Vercel deployed it to production: the review section shows each
+  submission's program and module.
