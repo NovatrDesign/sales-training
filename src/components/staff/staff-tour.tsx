@@ -4,9 +4,8 @@ import { CoachMarks, type TourStep } from "@/components/learn/dashboard/onboardi
 
 const STEPS: Record<"admin" | "trainer", TourStep[]> = {
   admin: [
-    { target: "admin-stats", title: "Your organisation at a glance", body: "Active learners, live programs, completion against where trainees should be by now, and open queries. Pick an earlier month above to look back." },
+    { target: "admin-stats", title: "Your day starts here", body: "Programs waiting for your approval, queries that need an admin and learners at risk. Each tile opens its list." },
     { target: "admin-departments", title: "Every department", body: "Learners, programs, completion and who's at risk, per department. Open one for its report." },
-    { target: "admin-activity", title: "Who changed what", body: "Publishes, role changes and imports land here. The full history is in the Audit log." },
   ],
   trainer: [
     { target: "trainer-stats", title: "Your day starts here", body: "Work waiting for review, open queries and trainees who need help. Each tile opens its list." },

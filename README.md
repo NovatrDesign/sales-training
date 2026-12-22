@@ -339,6 +339,11 @@ Other rules implemented from the PRD:
   who need help), each opening its list, then batch progress, then the trainees who need attention
   (up to 5, with a link to all trainees). The number cards, the "Waiting for review" list and New
   joinees were removed (each batch's page still lists everyone in it).
+- **Admin dashboard** is to-do first too: three tiles (programs waiting for approval, queries in the
+  admin queue, learners at risk), one line of company totals (active learners, live programs, average
+  completion against expected), then the Departments table. The four number cards, the Programs table
+  and Recent activity were removed (they're on Programs and the Audit log). The to-do tile is shared
+  with the trainer dashboard (`src/components/staff/todo-tile.tsx`).
 - **Trainee dashboard header**: the Attendance and Progress chips next to the greeting are gone;
   both are still on the dashboard (Overall score card and Program progress).
 - **Ratings**: trainees rate a lecture once it's complete and a live session once they've
