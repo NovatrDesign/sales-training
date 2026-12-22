@@ -258,3 +258,11 @@ Nothing to push: the branch matched GitHub at `89b58e3`.
 - Tour text for the tiles updated (`src/components/staff/staff-tour.tsx`). README updated.
 
 **Checks**: typecheck, tests and build pass; checked the new dashboard in Chromium on local sample data.
+
+---
+
+## 2026-12-22: PR #6 merged to main
+
+- At the user's request, merged [NovatrDesign/sales-training#6](https://github.com/NovatrDesign/sales-training/pull/6)
+  (merge commit `0bf2812`). Vercel deployed it to production: trainers see the simpler to-do-first
+  dashboard.
