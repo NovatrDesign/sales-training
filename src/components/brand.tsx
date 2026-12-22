@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { cn } from "@/lib/cn";
 
 /** 4-point star motif in --brand-500 at 8% opacity; decorative only (Handoff §2.5). */
@@ -14,11 +15,13 @@ const N_PATH =
 
 /** The Novatr "N" (public/brand/n-logo.svg, also the favicon at src/app/icon.svg). */
 export function NLogo({ className }: { className?: string }) {
+  // its own id each time: with a shared one, every logo loses its colour when the first is hidden
+  const gradient = `n-${useId().replace(/[^\w-]/g, "")}`;
   return (
     <svg viewBox="0 0 16 16" fill="none" className={cn("size-4 shrink-0", className)} aria-hidden>
-      <path d={N_PATH} fill="url(#novatr-n-gradient)" />
+      <path d={N_PATH} fill={`url(#${gradient})`} />
       <defs>
-        <linearGradient id="novatr-n-gradient" x1="0" y1="8.16668" x2="95.5794" y2="8.16668" gradientUnits="userSpaceOnUse">
+        <linearGradient id={gradient} x1="0" y1="8.16668" x2="95.5794" y2="8.16668" gradientUnits="userSpaceOnUse">
           <stop stopColor="#7860FC" />
           <stop offset="0.5" stopColor="#21B7DE" />
           <stop offset="1" stopColor="#7FEB8C" />

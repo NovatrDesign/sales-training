@@ -79,6 +79,17 @@ export function elapsedWorkingDays(startYmd: string, plannedDays: number, now = 
   return count;
 }
 
+/**
+ * Working days of the plan that are over (yesterday and earlier), capped at `plannedDays`. Today is
+ * still in progress, so expected progress and "behind" never count it: nobody is late on day one.
+ */
+export function finishedWorkingDays(startYmd: string, plannedDays: number, now = new Date()): number {
+  const today = istYmd(now);
+  let count = 0;
+  while (count < plannedDays && nthWorkingDay(startYmd, count) < today) count++;
+  return count;
+}
+
 /** "Tue 02 Feb" */
 export function formatDay(d: Date): string {
   const f = istFields(d);

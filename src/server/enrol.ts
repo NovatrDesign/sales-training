@@ -4,6 +4,7 @@ import { db, schema as s } from "@/db";
 import { canJoin, listNames } from "@/lib/audience";
 import { formatDay, istInstant, istYmd, nthWorkingDay } from "@/lib/time";
 import { audit } from "@/server/audit";
+import { batchLength } from "@/server/batch-length";
 import { notifyUsers } from "@/server/notify";
 
 /** The program a batch runs. */
@@ -59,7 +60,7 @@ export async function enrol(batch: typeof s.batches.$inferSelect, traineeIds: st
   }
   const starts = istYmd(new Date()) >= batch.startDate ? "It has started." : `It starts ${formatDay(istInstant(batch.startDate, 12))}.`;
   await notifyUsers(fresh, { event: "batch_added", title: `You were added to ${batch.name}`, body: `${programName}. ${starts}`, href: "/learn" });
-  await audit({ actorId, action: "batch.add_trainees", targetType: "batch", targetId: batch.id, after: { userIds: fresh } });
+  await audit({ actorId, action: "batch.add_trainees", targetType: "batch", targetId: batch.id, after: { userIds: fresh, name: batch.name } });
   return fresh;
 }
 
@@ -79,7 +80,7 @@ export async function autoEnrol(userIds: string[], actorId: string) {
     });
     if (!people.length) return;
     const rows = await db
-      .select({ b: s.batches, days: s.programs.lengthDays, audience: s.programs.audienceDepartmentIds })
+      .select({ b: s.batches, days: batchLength, audience: s.programs.audienceDepartmentIds })
       .from(s.batches)
       .innerJoin(s.programVersions, eq(s.programVersions.id, s.batches.programVersionId))
       .innerJoin(s.programs, eq(s.programs.id, s.programVersions.programId))

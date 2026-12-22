@@ -4,7 +4,7 @@ import { db, schema as s } from "@/db";
 import { average } from "@/lib/scoring";
 import { formatMonth, istYmd, nthWorkingDay } from "@/lib/time";
 import { loadProgramStates } from "@/server/learning";
-import { enrolmentRows } from "@/server/staff";
+import { batchFinished, enrolmentRows } from "@/server/staff";
 import { statusOf, type TraineeStatus } from "@/server/trainees";
 import { passes } from "@/lib/pass-mark";
 
@@ -41,10 +41,9 @@ export type ReportRow = {
 export async function reportRows(now = new Date()): Promise<ReportRow[]> {
   const er = await enrolmentRows({ all: true }, now);
   if (!er.length) return [];
-  const [users, depts, enrolments, batches] = await Promise.all([
+  const [users, depts, batches] = await Promise.all([
     db.query.users.findMany({ where: inArray(s.users.id, [...new Set(er.map((r) => r.userId))]), columns: { id: true, email: true } }),
     db.query.departments.findMany(),
-    db.query.enrolments.findMany({ where: inArray(s.enrolments.id, er.map((r) => r.enrolmentId)), columns: { id: true, completedAt: true } }),
     db
       .select({ id: s.batches.id, override: s.batches.passMarkOverride, programId: s.programs.id, passMark: s.programs.passMark, selfPaced: s.programs.freeAccess })
       .from(s.batches)
@@ -80,7 +79,7 @@ export async function reportRows(now = new Date()): Promise<ReportRow[]> {
       passMark: b.override ?? b.passMark,
       status: statusOf(r),
       enrolmentStatus: r.status,
-      completedAt: enrolments.find((e) => e.id === r.enrolmentId)?.completedAt ?? null,
+      completedAt: r.completedAt,
     };
   });
 }
@@ -194,7 +193,8 @@ export async function departmentReport(deptId: string, period: Period, batchId: 
     rows.length ? db.query.queries.findMany({ where: inArray(s.queries.enrolmentId, rows.map((r) => r.enrolmentId)) }) : [],
   ]);
 
-  const state = (start: string, end: string): BatchState => (start > today ? "upcoming" : end < today ? "done" : "running");
+  // the same rule as the Batches page
+  const state = (rs: ReportRow[]): BatchState => (rs[0]!.batchStart > today ? "upcoming" : batchFinished(rs, rs[0]!.batchEnd, rs[0]!.selfPaced, today) ? "done" : "running");
   const title = /department/i.test(dept.name) ? dept.name : `${dept.name} department`;
   const batches = batchIds
     .map((id) => {
@@ -211,7 +211,7 @@ export async function departmentReport(deptId: string, period: Period, batchId: 
         completion: average(started.map((r) => r.percent)),
         expected: average(started.map((r) => r.expected)),
         avgScore: average(rs.filter((r) => r.score != null).map((r) => r.score!)),
-        state: state(rs[0]!.batchStart, rs[0]!.batchEnd),
+        state: state(rs),
       };
     })
     .sort((a, b) => b.start.localeCompare(a.start));

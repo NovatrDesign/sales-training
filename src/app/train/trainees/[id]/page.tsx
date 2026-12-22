@@ -19,6 +19,7 @@ import { loadProgramState } from "@/server/learning";
 import { loadPlans } from "@/server/retraining";
 import { fullName, requireUser } from "@/server/session";
 import { trainerCan } from "@/server/permissions";
+import { enrolmentRows } from "@/server/staff";
 import { mainEnrolment, STATUS_LABEL, statusOf, traineeForTrainer } from "@/server/trainees";
 import { cn } from "@/lib/cn";
 import { passes, passMarkText, scoreTone } from "@/lib/pass-mark";
@@ -45,10 +46,11 @@ export default async function TraineeProfile({ params, searchParams }: { params:
   const enrolmentIds = rows.map((r) => r.enrolmentId);
 
   const may = await trainerCan(trainer);
-  const [dept, allEnrolments, remarks, queries, pendingAttempts, plans] = await Promise.all([
+  const [everyRow, dept, allEnrolments, remarks, queries, pendingAttempts, plans] = await Promise.all([
+    enrolmentRows({ userId: user.id }),
     user.departmentId ? db.query.departments.findFirst({ where: eq(s.departments.id, user.departmentId) }) : null,
     db
-      .select({ program: s.programs.name, batch: s.batches.name, start: s.batches.startDate, status: s.enrolments.status })
+      .select({ enrolmentId: s.enrolments.id, program: s.programs.name, batch: s.batches.name, start: s.batches.startDate })
       .from(s.enrolments)
       .innerJoin(s.batches, eq(s.batches.id, s.enrolments.batchId))
       .innerJoin(s.programVersions, eq(s.programVersions.id, s.batches.programVersionId))
@@ -115,7 +117,7 @@ export default async function TraineeProfile({ params, searchParams }: { params:
   }
 
   const training = (r: (typeof allEnrolments)[number]): { label: string; tone: Tone } =>
-    r.status === "completed" ? { label: "Completed", tone: "success" } : r.start > today ? { label: "Upcoming", tone: "neutral" } : { label: "Ongoing", tone: "brand" };
+    everyRow.find((x) => x.enrolmentId === r.enrolmentId)?.status === "completed" ? { label: "Completed", tone: "success" } : r.start > today ? { label: "Upcoming", tone: "neutral" } : { label: "Ongoing", tone: "brand" };
 
   return (
     <>
@@ -135,7 +137,7 @@ export default async function TraineeProfile({ params, searchParams }: { params:
         <Badge tone={status.tone} dot>
           {status.label}
         </Badge>
-        {row.status !== "completed" && may["retraining.assign"] && (
+        {may["retraining.assign"] && (
           <AssignRetrainingButton
             enrolmentId={row.enrolmentId}
             firstName={user.firstName}

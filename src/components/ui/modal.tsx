@@ -39,6 +39,11 @@ export function Modal({
     if (dirty && !(await ask({ title: "Discard your changes?", confirmLabel: "Discard", tone: "danger" }))) return;
     onClose();
   };
+  // the key handler below is set up once per opening, so it reads the latest `dirty` through this
+  const latestClose = useRef(requestClose);
+  useEffect(() => {
+    latestClose.current = requestClose;
+  });
 
   useEffect(() => {
     if (!open) return;
@@ -49,7 +54,7 @@ export function Modal({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopPropagation();
-        void requestClose();
+        void latestClose.current();
       }
       if (e.key === "Tab" && el) {
         const f = el.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select, textarea, [tabindex]:not([tabindex="-1"])');

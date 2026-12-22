@@ -9,7 +9,7 @@ import { ProgressBar } from "@/components/ui/progress";
 import { formatDay } from "@/lib/time";
 import { batchReport, remarksFor, reportPeople } from "@/server/reports";
 import { batchRatingCard } from "@/server/ratings";
-import { starsLabel } from "@/lib/ratings";
+import { HIDDEN_NOTE, starsLabel } from "@/lib/ratings";
 import { Stars } from "@/components/learn/items/rating";
 import { requireUser } from "@/server/session";
 import { trainerCan } from "@/server/permissions";
@@ -141,7 +141,7 @@ export default async function BatchReportPage({ params, searchParams }: { params
                 ))}
               </ul>
             ) : (
-              <p className="text-body text-tertiary">Shows once the first day opens.</p>
+              <p className="text-body text-tertiary">{r.videosOpen ? "Every video that has opened has been watched in full." : "Shows once the first videos open."}</p>
             )}
           </Card>
           <Card title="Ratings" titleId="ratings" action={<span className="text-caption text-tertiary">Anonymous</span>}>
@@ -165,7 +165,7 @@ export default async function BatchReportPage({ params, searchParams }: { params
                             "–"
                           )}
                         </dd>
-                        <dd className="text-caption text-tertiary">{x.count ? `${x.count} rating${x.count === 1 ? "" : "s"}` : "none yet"}</dd>
+                        <dd className="text-caption text-tertiary">{x.count ? `${x.count} rating${x.count === 1 ? "" : "s"}${x.average == null ? ` · ${HIDDEN_NOTE.toLowerCase()}` : ""}` : "none yet"}</dd>
                       </div>
                     );
                   })}
@@ -176,7 +176,7 @@ export default async function BatchReportPage({ params, searchParams }: { params
                       <span className="flex items-center justify-between gap-3">
                         <span className="min-w-0 font-medium text-strong">{it.title}</span>
                         <span className="shrink-0 font-semibold text-secondary">
-                          {starsLabel(it.average!)} · {it.count}
+                          {it.average == null ? <span className="font-normal text-tertiary">Too few ratings</span> : starsLabel(it.average)} · {it.count}
                         </span>
                       </span>
                       {Object.keys(it.tags).length > 0 && (

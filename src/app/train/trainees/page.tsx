@@ -72,6 +72,10 @@ export default async function TraineesPage({ searchParams }: { searchParams: Pro
                       <span>
                         <span className="block font-semibold text-brand-600 hover:underline">{r.name}</span>
                         <span className="block text-caption text-tertiary">{r.jobTitle ?? "Trainee"}</span>
+                        {/* the Status column is off screen on phones */}
+                        <Badge tone={STATUS_LABEL[r.traineeStatus].tone} dot className="mt-1 md:hidden">
+                          {STATUS_LABEL[r.traineeStatus].label}
+                        </Badge>
                       </span>
                     </Link>
                   </Td>

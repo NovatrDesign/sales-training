@@ -67,11 +67,14 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 
 /* ───────────── Trainee jobs ───────────── */
 
-type Live = { state: ProgramState; userId: string; percent: number; expected: number; attention: string | null };
+type Live = { state: ProgramState; userId: string; percent: number; expected: number; attention: string | null; completed: boolean };
 
-/** Every running enrolment of an active trainee, with its program state at `now`. */
+/** Finished enrolments are still saved to the progress history for this long, so it ends on 100%. */
+const AFTER_COMPLETION_MS = 7 * 24 * 3_600_000;
+
+/** Every running or just finished enrolment of an active trainee, with its program state at `now`. */
 async function liveEnrolments(now: Date): Promise<Live[]> {
-  const rows = (await enrolmentRows({ all: true }, now)).filter((r) => r.started && r.status !== "completed");
+  const rows = (await enrolmentRows({ all: true }, now)).filter((r) => r.started && (r.status !== "completed" || (r.completedAt && now.getTime() - r.completedAt.getTime() < AFTER_COMPLETION_MS)));
   if (!rows.length) return [];
   const active = await db.query.users.findMany({ where: and(inArray(s.users.id, [...new Set(rows.map((r) => r.userId))]), eq(s.users.status, "active"), eq(s.users.role, "trainee")) });
   const ok = new Set(active.map((u) => u.id));
@@ -82,7 +85,7 @@ async function liveEnrolments(now: Date): Promise<Live[]> {
   for (let i = 0; i < mine.length; i += 200) for (const [k, v] of await loadProgramStates(mine.slice(i, i + 200), now)) states.set(k, v);
   for (const r of mine) {
     const state = states.get(r.enrolmentId);
-    if (state) out.push({ state, userId: r.userId, percent: r.percent, expected: r.expected, attention: r.attention });
+    if (state) out.push({ state, userId: r.userId, percent: r.percent, expected: r.expected, attention: r.attention, completed: r.status === "completed" });
   }
   return out;
 }
@@ -277,9 +280,10 @@ export async function runJobs(trigger: "schedule" | "manual", now = new Date()) 
   let error: string | null = null;
   try {
     summary.heldEmails = await sendHeldEmails(now);
-    const live = await liveEnrolments(now);
+    const all = await liveEnrolments(now);
+    const live = all.filter((l) => !l.completed);
     summary.snapshots = await recordSnapshots(
-      live.map((l) => ({ enrolmentId: l.state.enrolment.id, percent: l.percent, expected: l.expected, score: l.state.scores.overall })),
+      all.map((l) => ({ enrolmentId: l.state.enrolment.id, percent: l.percent, expected: l.expected, score: l.state.scores.overall })),
       today,
     );
     summary.dayUnlocked = await dayUnlocked(live, now);

@@ -12,6 +12,7 @@ import { requireUser } from "@/server/session";
 import { adminDashboard, adminQueueCount } from "@/server/staff";
 import { waitingApprovalNames } from "@/server/admin-programs";
 import { monthWindow } from "@/server/admin-reports";
+import { emailConfigured } from "@/server/email";
 import { PeriodSelect } from "@/components/admin/period-select";
 import { StaffTour } from "@/components/staff/staff-tour";
 
@@ -41,6 +42,11 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
   const downloadHref = month ? `/admin/reports/download?month=${sp.month}` : "/admin/reports/download";
   const atRisk = d.departments.reduce((n, r) => n + r.atRisk, 0);
   const riskyDepartments = d.departments.filter((r) => r.atRisk).length;
+  // services that fail silently when their key is missing in production
+  const off = [
+    !emailConfigured() && "Emails aren't being sent: invites, password resets and notifications reach nobody.",
+    process.env.NODE_ENV === "production" && !process.env.CRON_SECRET && "Daily jobs aren't running: no reminders, summaries, monthly reports or progress history.",
+  ].filter((x): x is string => !!x);
 
   return (
     <>
@@ -49,7 +55,7 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
         subtitle={`All departments · ${month ? month.label : formatMonth(year, month0)}`}
         actions={
           <>
-            <PeriodSelect value={month ? sp.month! : ""} options={periodOptions} />
+            {periodOptions.length > 0 && <PeriodSelect value={month ? sp.month! : ""} options={periodOptions} />}
           <a href={downloadHref} className={buttonClass("secondary")} download>
             <Download className="size-4" aria-hidden />
             Download report
@@ -57,6 +63,22 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
           </>
         }
       />
+
+      {off.length > 0 && (
+        <div role="alert" className="flex items-start gap-3 rounded-xl bg-warning-bg px-5 py-4 text-body text-warning">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <div>
+            {off.map((x) => (
+              <p key={x} className="font-semibold">
+                {x}
+              </p>
+            ))}
+            <Link href="/admin/settings/integrations" className="mt-1 inline-block font-semibold underline">
+              See what to set up
+            </Link>
+          </div>
+        </div>
+      )}
 
       <div data-tour="admin-stats" className="grid gap-4 sm:grid-cols-3">
         <TodoTile

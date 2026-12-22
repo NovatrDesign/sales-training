@@ -2,11 +2,13 @@ import "server-only";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { feedbackSummary, type FeedbackSummary } from "@/server/feedback";
+import { enoughPeople } from "@/lib/ratings";
 import { moduleLabel } from "@/lib/units";
 
 /**
  * The Ratings page: for each program, its end-of-training feedback and the ratings trainees gave
- * its lectures, documents and live sessions, across every version and batch. Never says who.
+ * its lectures, documents and live sessions, across every version and batch. Never says who, and
+ * results stay hidden until enough people have answered (MIN_RESPONDENTS).
  */
 
 const avg = (xs: number[]) => (xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10) / 10 : null);
@@ -37,13 +39,14 @@ export async function programRatingOverview(programIds: string[]): Promise<Progr
       .innerJoin(s.programVersions, eq(s.programVersions.id, s.batches.programVersionId))
       .where(inArray(s.programVersions.programId, programIds)),
     db
-      .select({ programId: s.programVersions.programId, overall: s.trainingFeedback.overall, trainer: s.trainingFeedback.trainer, content: s.trainingFeedback.content })
+      .select({ programId: s.programVersions.programId, userId: s.enrolments.userId, overall: s.trainingFeedback.overall, trainer: s.trainingFeedback.trainer, content: s.trainingFeedback.content })
       .from(s.trainingFeedback)
+      .innerJoin(s.enrolments, eq(s.enrolments.id, s.trainingFeedback.enrolmentId))
       .innerJoin(s.batches, eq(s.batches.id, s.trainingFeedback.batchId))
       .innerJoin(s.programVersions, eq(s.programVersions.id, s.batches.programVersionId))
       .where(inArray(s.programVersions.programId, programIds)),
     db
-      .select({ programId: s.programVersions.programId, stars: s.ratings.stars })
+      .select({ programId: s.programVersions.programId, userId: s.ratings.userId, stars: s.ratings.stars })
       .from(s.ratings)
       .innerJoin(s.activities, eq(s.activities.id, s.ratings.activityId))
       .innerJoin(s.days, eq(s.days.id, s.activities.dayId))
@@ -54,18 +57,19 @@ export async function programRatingOverview(programIds: string[]): Promise<Progr
   return programs
     .map((p) => {
       const f = feedback.filter((x) => x.programId === p.id);
-      const r = ratings.filter((x) => x.programId === p.id).map((x) => x.stars);
+      const r = ratings.filter((x) => x.programId === p.id);
+      const showFeedback = enoughPeople(f.map((x) => x.userId));
       return {
         id: p.id,
         name: p.name,
         status: p.status,
         batches: batchRows.filter((b) => b.programId === p.id).length,
         feedback: f.length,
-        overall: avg(nums(f.map((x) => x.overall))),
-        trainer: avg(nums(f.map((x) => x.trainer))),
-        content: avg(nums(f.map((x) => x.content))),
+        overall: !showFeedback ? null : avg(nums(f.map((x) => x.overall))),
+        trainer: !showFeedback ? null : avg(nums(f.map((x) => x.trainer))),
+        content: !showFeedback ? null : avg(nums(f.map((x) => x.content))),
         ratings: r.length,
-        itemAverage: avg(r),
+        itemAverage: enoughPeople(r.map((x) => x.userId)) ? avg(r.map((x) => x.stars)) : null,
       };
     })
     .sort((a, b) => b.feedback + b.ratings - (a.feedback + a.ratings) || a.name.localeCompare(b.name));
@@ -79,7 +83,8 @@ export type RatedItem = {
   /** the unit it sits in, e.g. "Module 03 · Discovery calls", and its number for sorting */
   module: string;
   moduleOrder: number;
-  average: number;
+  /** null, with no tags or comments, until enough people have rated it */
+  average: number | null;
   count: number;
   tags: [string, number][];
   comments: { text: string; stars: number; at: Date }[];
@@ -105,6 +110,7 @@ export async function programRatingDetail(programId: string, batchId?: string | 
         type: s.activities.type,
         dayOrder: s.days.order,
         dayTitle: s.days.title,
+        userId: s.ratings.userId,
         stars: s.ratings.stars,
         tags: s.ratings.tags,
         comment: s.ratings.comment,
@@ -120,8 +126,9 @@ export async function programRatingDetail(programId: string, batchId?: string | 
   const byItem = new Map<string, typeof rows>();
   for (const r of rows) byItem.set(r.root, [...(byItem.get(r.root) ?? []), r]);
   const items: RatedItem[] = [...byItem.entries()].map(([id, rs]) => {
+    const show = enoughPeople(rs.map((r) => r.userId));
     const tags: Record<string, number> = {};
-    for (const r of rs) for (const t of r.tags) tags[t] = (tags[t] ?? 0) + 1;
+    if (show) for (const r of rs) for (const t of r.tags) tags[t] = (tags[t] ?? 0) + 1;
     return {
       id,
       // newest rating first, so this is the item's latest title
@@ -129,13 +136,13 @@ export async function programRatingDetail(programId: string, batchId?: string | 
       type: rs[0]!.type,
       module: moduleLabel(unit, rs[0]!.dayOrder, rs[0]!.dayTitle),
       moduleOrder: rs[0]!.dayOrder,
-      average: avg(rs.map((r) => r.stars))!,
+      average: show ? avg(rs.map((r) => r.stars)) : null,
       count: rs.length,
       tags: Object.entries(tags).sort((a, b) => b[1] - a[1]),
-      comments: rs.filter((r) => r.comment?.trim()).map((r) => ({ text: r.comment!, stars: r.stars, at: r.at })),
+      comments: !show ? [] : rs.filter((r) => r.comment?.trim()).map((r) => ({ text: r.comment!, stars: r.stars, at: r.at })),
     };
   });
   // module by module; inside a module, lowest rated first
-  items.sort((a, b) => a.moduleOrder - b.moduleOrder || a.average - b.average || b.count - a.count);
+  items.sort((a, b) => a.moduleOrder - b.moduleOrder || (a.average ?? 6) - (b.average ?? 6) || b.count - a.count);
   return { feedback, items, batches, unit };
 }

@@ -18,7 +18,7 @@ type Given = { stars: number; tags: string[]; comment: string };
 
 export function Stars({ value, size = 16, className }: { value: number; size?: number; className?: string }) {
   return (
-    <span className={cn("inline-flex items-center gap-0.5", className)} role="img" aria-label={`${value} out of 5 stars`}>
+    <span className={cn("inline-flex items-center gap-0.5", className)} role="img" aria-label={`${Math.round(value * 10) / 10} out of 5 stars`}>
       {[1, 2, 3, 4, 5].map((n) => (
         <Star key={n} style={{ width: size, height: size }} className={n <= Math.round(value) ? "fill-[#f79009] text-[#f79009]" : "text-[#d0d5dd]"} aria-hidden />
       ))}

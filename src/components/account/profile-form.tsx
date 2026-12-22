@@ -12,6 +12,7 @@ import { uploadFile } from "@/lib/upload-client";
 import { checkUpload } from "@/lib/uploads";
 import { updateProfile, type ProfileInput } from "@/server/actions/profile";
 import { useConfirm } from "@/components/ui/confirm";
+import { useUnsavedGuard } from "@/components/ui/use-unsaved-guard";
 
 type Locked = { label: string; value: string }[];
 
@@ -39,6 +40,7 @@ export function ProfileForm({
   const fileRef = useRef<HTMLInputElement>(null);
   const set = <K extends keyof typeof v>(k: K, val: (typeof v)[K]) => setV((x) => ({ ...x, [k]: val }));
   const dirty = JSON.stringify(v) !== JSON.stringify(initial);
+  useUnsavedGuard(dirty && !pending);
 
   const pickPhoto = async (f: File) => {
     setError(null);

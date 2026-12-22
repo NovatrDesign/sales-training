@@ -1,7 +1,7 @@
 import { Stars } from "@/components/learn/items/rating";
 import { Card } from "@/components/ui/card";
 import { formatRelative } from "@/lib/time";
-import { starsLabel } from "@/lib/ratings";
+import { MIN_RESPONDENTS, starsLabel } from "@/lib/ratings";
 import type { FeedbackSummary } from "@/server/feedback";
 
 /** End-of-training feedback results, question by question; never says who answered. */
@@ -16,6 +16,7 @@ export function FeedbackCard({ f, of, note, now = new Date() }: { f: FeedbackSum
             {f.count}
             {of ? ` of ${of}` : ""} trainee{f.count === 1 && !of ? "" : "s"} answered{note ? `. ${note}` : ""}
           </p>
+          {f.hidden && <p className="text-body text-tertiary">Answers show here once {MIN_RESPONDENTS} people have answered, so nobody can be recognised.</p>}
           {stars.length > 0 && (
             <ul className="flex flex-col divide-y divide-subtle rounded-lg border border-subtle">
               {stars.map((q) => (

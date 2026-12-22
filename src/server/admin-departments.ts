@@ -79,7 +79,7 @@ export async function departmentDetail(id: string, now = new Date()) {
   const head = dept.headUserId ? await db.query.users.findFirst({ where: eq(s.users.id, dept.headUserId) }) : null;
   const active = users.filter((u) => u.status !== "deactivated");
   const teamName = new Map(teams.map((t) => [t.id, t.name]));
-  const progressOf = (userId: string) => avg(rows.filter((r) => r.userId === userId && r.started && r.status !== "completed").map((r) => r.percent));
+  const progressOf = (userId: string) => avg(rows.filter((r) => r.userId === userId && r.started).map((r) => r.percent));
 
   const targeting = programs.filter((p) => p.status !== "archived" && (p.audienceDepartmentIds == null || p.audienceDepartmentIds.includes(id)));
   return {

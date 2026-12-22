@@ -7,6 +7,7 @@ import { can, denied, outsideTrainerDepartment } from "@/server/permissions";
 import { db, schema as s } from "@/db";
 import { istYmd, nthWorkingDay } from "@/lib/time";
 import { audit } from "@/server/audit";
+import { batchLength } from "@/server/batch-length";
 import { enrol } from "@/server/enrol";
 import { canJoin, listNames } from "@/lib/audience";
 import { traineePool } from "@/server/batch-form";
@@ -111,7 +112,7 @@ export async function addToBatch(input: z.input<typeof addInput>): Promise<Resul
   const outside = await outsideTrainerDepartment(user, parsed.data.traineeIds);
   if (outside.length) return { ok: false, error: `${listNames(outside)} ${outside.length === 1 ? "is" : "are"} in another department. Trainers can only add people from their own department.` };
   const [row] = await db
-    .select({ batch: s.batches, program: s.programs.name, length: s.programs.lengthDays })
+    .select({ batch: s.batches, program: s.programs.name, length: batchLength })
     .from(s.batches)
     .innerJoin(s.programVersions, eq(s.programVersions.id, s.batches.programVersionId))
     .innerJoin(s.programs, eq(s.programs.id, s.programVersions.programId))

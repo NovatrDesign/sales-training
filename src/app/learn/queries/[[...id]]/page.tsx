@@ -60,9 +60,9 @@ export default async function QueriesPage({ params, searchParams }: { params: Pr
           <header>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h1 className="text-title-md font-bold text-primary">My queries</h1>
-              <AskQueryButton label="Raise a query" blobEnabled={blobEnabled} />
+              {enrolIds.length > 0 && <AskQueryButton label="Raise a query" blobEnabled={blobEnabled} />}
             </div>
-            <p className="mt-1.5 text-body text-muted">Questions you&apos;ve raised. Your trainer answers them here.</p>
+            <p className="mt-1.5 text-body text-muted">{enrolIds.length ? "Questions you've raised. Your trainer answers them here." : "Queries go to your batch's trainer, so you can raise one once you're in a batch. Until then, ask your L&D admin."}</p>
           </header>
           <div>
             <Tabs
@@ -76,7 +76,7 @@ export default async function QueriesPage({ params, searchParams }: { params: Pr
             />
           </div>
           {list.length === 0 ? (
-            <EmptyState icon={MessageSquare} title="No questions yet" body="Ask your trainer anything about today's videos." />
+            <EmptyState icon={MessageSquare} title="No questions yet" body={enrolIds.length ? "Ask your trainer anything about today's videos." : "You're not in a batch right now."} />
           ) : (
             <ul className="flex flex-col gap-2">
               {list.map((q) => {
@@ -101,7 +101,7 @@ export default async function QueriesPage({ params, searchParams }: { params: Pr
           )}
         </section>
         <section aria-label="Conversation" className={cn("min-w-0 bg-surface", !selectedId && "max-lg:hidden")}>
-          {selected ? <Thread queryId={selected.id} userId={user.id} filterQs={qs(filter)} /> : <EmptyState icon={MessageSquare} title="No questions yet" body="When you raise a query, the conversation with your trainer shows here." className="h-full" />}
+          {selected ? <Thread queryId={selected.id} userId={user.id} filterQs={qs(filter)} /> : <EmptyState icon={MessageSquare} title="No questions yet" body={enrolIds.length ? "When you raise a query, the conversation with your trainer shows here." : "Once you're in a batch, your conversations with your trainer show here."} className="h-full" />}
         </section>
       </div>
   );

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ItemEditor, type EditorValue } from "@/components/staff/item-editor";
 import { Star } from "lucide-react";
 import { TYPE_LABEL } from "@/lib/categories";
+import { MIN_RESPONDENTS } from "@/lib/ratings";
 
 type Ratings = {
   average: number | null;
@@ -15,11 +16,17 @@ type Ratings = {
 /** What trainees said about this item, across every version (anonymous). */
 function RatingsPanel({ r }: { r: NonNullable<Ratings> }) {
   if (!r.count) return <p className="mt-3 text-body text-tertiary">No ratings yet. Trainees rate it once they finish it.</p>;
+  if (r.average == null)
+    return (
+      <p className="mt-3 text-body text-tertiary">
+        {r.count} rating{r.count === 1 ? "" : "s"} so far. The average, tags and comments show once {MIN_RESPONDENTS} people have rated it, so nobody can be recognised.
+      </p>
+    );
   return (
     <details className="mt-3 rounded-lg border border-subtle bg-surface px-4 py-3 text-body">
       <summary className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 text-secondary">
         <span className="inline-flex items-center gap-1 font-semibold text-primary">
-          <Star className="size-4 fill-[#fdb022] text-[#fdb022]" aria-hidden /> {r.average!.toFixed(1)}
+          <Star className="size-4 fill-[#fdb022] text-[#fdb022]" aria-hidden /> {r.average.toFixed(1)}
         </span>
         <span>
           from {r.count} rating{r.count === 1 ? "" : "s"}

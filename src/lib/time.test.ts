@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { dayUnlockAt, nthWorkingDay, formatDay, formatDateTime, formatRelative, istInstant } from "./time";
+import { dayUnlockAt, finishedWorkingDays, nthWorkingDay, formatDay, formatDateTime, formatRelative, istInstant } from "./time";
 
 describe("working days and unlocks (IST)", () => {
   it("skips weekends", () => {
@@ -18,6 +18,21 @@ describe("working days and unlocks (IST)", () => {
   it("unlocks everything at once", () => {
     const b = { startDate: "2027-02-01", unlockHour: 9, unlockRule: "all_at_once" as const };
     expect(dayUnlockAt(b, 5).getTime()).toBe(dayUnlockAt(b, 1).getTime());
+  });
+});
+
+describe("finishedWorkingDays (expected progress)", () => {
+  it("doesn't count today, so nobody is behind on the first day", () => {
+    // Tue 22 Dec 2026, 4:30 PM IST
+    const now = istInstant("2026-12-22", 16, 30);
+    expect(finishedWorkingDays("2026-12-22", 1, now)).toBe(0);
+    expect(finishedWorkingDays("2026-12-21", 1, now)).toBe(1);
+    expect(finishedWorkingDays("2026-12-21", 5, now)).toBe(1);
+  });
+  it("skips weekends and stops at the plan's length", () => {
+    expect(finishedWorkingDays("2026-12-18", 5, istInstant("2026-12-21", 10))).toBe(1);
+    expect(finishedWorkingDays("2026-12-18", 5, istInstant("2027-02-01", 10))).toBe(5);
+    expect(finishedWorkingDays("2026-12-25", 5, istInstant("2026-12-22", 10))).toBe(0);
   });
 });
 

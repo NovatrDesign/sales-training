@@ -46,7 +46,7 @@ export async function UserDetail({ id, me }: { id: string; me: string }) {
                         <span className="block font-semibold text-primary">{e.program}</span>
                         <span className="block text-caption text-tertiary">{e.batch}</span>
                       </span>
-                      <Badge tone={e.status === "completed" ? "success" : e.status === "on_track" ? "brand" : "warning"}>{ENROL_LABEL[e.status] ?? e.status}</Badge>
+                      <Badge tone={e.status === "completed" ? "success" : e.status === "on_track" ? "brand" : e.status === "upcoming" ? "neutral" : "warning"}>{ENROL_LABEL[e.status] ?? e.status}</Badge>
                     </li>
                   ))}
                 </ul>
