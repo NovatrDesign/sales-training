@@ -284,3 +284,11 @@ Nothing to push: the branch matched GitHub at `89b58e3`.
 
 **Checks**: typecheck, tests and build pass; checked the dashboard in Chromium as an admin on local
 sample data.
+
+---
+
+## 2026-12-22: PR #7 merged to main
+
+- At the user's request, merged [NovatrDesign/sales-training#7](https://github.com/NovatrDesign/sales-training/pull/7)
+  (merge commit `93a42ea`). Vercel deployed it to production: admins see the simpler to-do-first
+  dashboard.
