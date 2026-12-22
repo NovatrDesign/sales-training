@@ -335,6 +335,10 @@ Other rules implemented from the PRD:
   unit name, e.g. "Module 03 · Discovery calls", with the module's average), lowest rated first
   inside each module, with tags and comments; ratings from every version of an item add up. It can be narrowed to one batch.
   Nothing on it says who rated.
+- **Trainer dashboard** is to-do first: three tiles (submissions to review, open queries, trainees
+  who need help), each opening its list, then batch progress, then the trainees who need attention
+  (up to 5, with a link to all trainees). The number cards, the "Waiting for review" list and New
+  joinees were removed (each batch's page still lists everyone in it).
 - **Trainee dashboard header**: the Attendance and Progress chips next to the greeting are gone;
   both are still on the dashboard (Overall score card and Program progress).
 - **Ratings**: trainees rate a lecture once it's complete and a live session once they've
