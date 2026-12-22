@@ -266,3 +266,21 @@ Nothing to push: the branch matched GitHub at `89b58e3`.
 - At the user's request, merged [NovatrDesign/sales-training#6](https://github.com/NovatrDesign/sales-training/pull/6)
   (merge commit `0bf2812`). Vercel deployed it to production: trainers see the simpler to-do-first
   dashboard.
+
+---
+
+## 2026-12-22: simpler admin dashboard (to-do first)
+
+**Request**: suggest a simpler admin dashboard, like the trainer one. The user picked "To-do first".
+
+**Change**:
+- `src/app/admin/page.tsx`: three to-do tiles (programs waiting for approval → Programs, "Waiting for
+  approval" tab; queries in the admin queue → Queries; learners at risk → Departments), a one-line
+  summary (active learners · live programs · average completion vs expected), then the Departments
+  table. Removed the four number cards, the Programs table and Recent activity.
+- `src/server/admin-programs.ts`: new `waitingApprovalNames()` (shown on the approval tile).
+- `src/components/staff/todo-tile.tsx` (new): the tile, now shared by both dashboards.
+- Tour text updated; the "Recent activity" tour step removed. README updated.
+
+**Checks**: typecheck, tests and build pass; checked the dashboard in Chromium as an admin on local
+sample data.

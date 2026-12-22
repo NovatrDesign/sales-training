@@ -209,6 +209,17 @@ export async function trainerOptions() {
 }
 
 /** Versions waiting for an admin to approve them (nav badge). */
+/** Names of programs with a version waiting for approval, oldest submission first. */
+export async function waitingApprovalNames() {
+  const rows = await db
+    .select({ name: s.programs.name })
+    .from(s.programVersions)
+    .innerJoin(s.programs, eq(s.programs.id, s.programVersions.programId))
+    .where(and(eq(s.programVersions.status, "draft"), isNotNull(s.programVersions.submittedAt)))
+    .orderBy(asc(s.programVersions.submittedAt));
+  return rows.map((r) => r.name);
+}
+
 export async function waitingApprovalCount() {
   const [row] = await db.select({ n: count() }).from(s.programVersions).where(and(eq(s.programVersions.status, "draft"), isNotNull(s.programVersions.submittedAt)));
   return row?.n ?? 0;
