@@ -231,8 +231,8 @@ async function ProgramView({ id }: { id: string }) {
                         {v.batches ? ` · ${v.batches} batch${v.batches === 1 ? "" : "es"}` : ""}
                       </span>
                     </span>
-                    <Badge tone={v.status === "live" ? "success" : v.submittedAt ? "info" : v.status === "draft" ? "warning" : "neutral"}>
-                      {v.status === "live" ? "Live" : v.submittedAt ? "Waiting" : v.status === "draft" ? "Draft" : "Replaced"}
+                    <Badge tone={v.status === "live" ? "success" : v.status !== "draft" ? "neutral" : v.submittedAt ? "info" : "warning"}>
+                      {v.status === "live" ? "Live" : v.status !== "draft" ? (v.batches ? "Older, still used" : "Replaced") : v.submittedAt ? "Waiting" : "Draft"}
                     </Badge>
                   </li>
                 ))}

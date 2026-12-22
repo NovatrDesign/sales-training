@@ -3,6 +3,7 @@ import { and, asc, count, countDistinct, desc, eq, inArray, isNotNull } from "dr
 import { unitCount } from "@/lib/units";
 import { db, schema as s } from "@/db";
 import { istYmd, nthWorkingDay } from "@/lib/time";
+import { batchLength } from "@/server/batch-length";
 import { checkCurriculum, loadCurriculum } from "@/server/programs";
 
 const full = (u: { firstName: string; lastName: string }) => `${u.firstName} ${u.lastName}`.trim();
@@ -144,7 +145,7 @@ export async function adminProgramDetail(id: string, now = new Date()) {
     db.query.departments.findMany({ orderBy: asc(s.departments.name) }),
     programTrainerMap([id]),
     db
-      .select({ id: s.batches.id, name: s.batches.name, startDate: s.batches.startDate, versionId: s.batches.programVersionId, learners: countDistinct(s.enrolments.userId) })
+      .select({ id: s.batches.id, name: s.batches.name, startDate: s.batches.startDate, versionId: s.batches.programVersionId, length: batchLength, learners: countDistinct(s.enrolments.userId) })
       .from(s.batches)
       .innerJoin(s.programVersions, eq(s.programVersions.id, s.batches.programVersionId))
       .leftJoin(s.enrolments, eq(s.enrolments.batchId, s.batches.id))
@@ -165,7 +166,7 @@ export async function adminProgramDetail(id: string, now = new Date()) {
   const review = waiting ? await loadCurriculum(id).then((c) => (c && c.version.id === waiting.id ? checkCurriculum(c) : null)) : null;
   const days = shown ? await versionDays(shown.id) : [];
   const today = istYmd(now);
-  const open = batches.filter((b) => nthWorkingDay(b.startDate, Math.max(1, program.lengthDays) - 1) >= today);
+  const open = batches.filter((b) => nthWorkingDay(b.startDate, Math.max(1, b.length) - 1) >= today);
   return {
     program,
     audience: program.audienceDepartmentIds == null ? ["All employees"] : depts.filter((d) => program.audienceDepartmentIds!.includes(d.id)).map((d) => d.name),

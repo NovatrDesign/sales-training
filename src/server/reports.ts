@@ -80,12 +80,15 @@ export async function batchReport(trainerId: string, batchId: string) {
 
   // least-watched videos among days that have opened
   const lectures = items.filter((it) => it.activity.type === "lecture" && states.some((st) => st.days.find((d) => d.day.order === it.dayOrder)?.status !== "locked"));
-  const watched = lectures
+  const watchedAll = lectures
     .map((it) => {
       const xs = states.map((st) => st.items.find((x) => x.activity.id === it.activity.id)).filter((x) => x && x.status !== "locked").map((x) => (x!.completed ? 100 : x!.percent));
       return { id: it.activity.id, label: `${it.label} · ${it.activity.title}`, avg: average(xs) };
     })
-    .filter((x) => x.avg != null)
+    .filter((x) => x.avg != null);
+  // a video everyone finished isn't "least watched"
+  const watched = watchedAll
+    .filter((x) => x.avg! < 100)
     .sort((a, b) => a.avg! - b.avg!)
     .slice(0, 3);
 
@@ -117,6 +120,7 @@ export async function batchReport(trainerId: string, batchId: string) {
     },
     hardest: scored,
     leastWatched: watched,
+    videosOpen: watchedAll.length > 0,
   };
 }
 

@@ -6,6 +6,7 @@ import { z } from "zod";
 import { db, schema as s } from "@/db";
 import { istYmd, nthWorkingDay } from "@/lib/time";
 import { audit } from "@/server/audit";
+import { batchLength } from "@/server/batch-length";
 import { notifyUsers } from "@/server/notify";
 import { checkCurriculum, loadCurriculum, publishVersion, submittedDraft } from "@/server/programs";
 import { actionUser, fullName } from "@/server/session";
@@ -63,12 +64,12 @@ export async function archiveProgram(programId: string, reason: string): Promise
   if (!p) return { ok: false, error: "This program no longer exists." };
   if (p.status === "archived") return { ok: true };
   const batches = await db
-    .select({ name: s.batches.name, startDate: s.batches.startDate })
+    .select({ name: s.batches.name, startDate: s.batches.startDate, length: batchLength })
     .from(s.batches)
     .innerJoin(s.programVersions, eq(s.programVersions.id, s.batches.programVersionId))
     .where(eq(s.programVersions.programId, programId));
   const today = istYmd(new Date());
-  const open = batches.filter((b) => nthWorkingDay(b.startDate, Math.max(1, p.lengthDays) - 1) >= today);
+  const open = batches.filter((b) => nthWorkingDay(b.startDate, Math.max(1, b.length) - 1) >= today);
   if (open.length) return { ok: false, error: `${open.map((b) => b.name).join(", ")} ${open.length === 1 ? "is" : "are"} still running or about to start. Archive the program once ${open.length === 1 ? "it ends" : "they end"}.` };
   await db.update(s.programs).set({ status: "archived", updatedAt: new Date() }).where(eq(s.programs.id, programId));
   await audit({ actorId: admin.id, action: "program.archive", targetType: "program", targetId: programId, before: { status: p.status }, reason: z.string().trim().max(300).catch("").parse(reason) || null });

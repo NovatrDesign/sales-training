@@ -14,6 +14,7 @@ import { formatDay, istInstant, nthWorkingDay } from "@/lib/time";
 import { addToBatch, createBatch } from "@/server/actions/batches";
 import { unitCount } from "@/lib/units";
 import { useConfirm } from "@/components/ui/confirm";
+import { useUnsavedGuard } from "@/components/ui/use-unsaved-guard";
 
 export type Person = { id: string; name: string; email: string; jobTitle: string | null; departmentId: string | null; department: string | null };
 /** Who a batch can take: its program's audience (null = all employees) and the batch's department. */
@@ -217,6 +218,7 @@ export function CreateBatchForm({
   trainerName,
   trainers = null,
   defaultDepartmentId,
+  poolLimit = null,
   today,
 }: {
   /** Admins only: the trainers to choose from. Null when a trainer creates the batch (they run it). */
@@ -226,6 +228,8 @@ export function CreateBatchForm({
   pool: Person[];
   trainerName: string;
   defaultDepartmentId: string | null;
+  /** Who a trainer is limited to, e.g. "in Sales or with no department"; null when they can add anyone. */
+  poolLimit?: string | null;
   today: string;
 }) {
   const ask = useConfirm();
@@ -263,6 +267,8 @@ export function CreateBatchForm({
   const ends = begins && program ? nthWorkingDay(begins, Math.max(1, program.days) - 1) : null;
   const [rule, hour] = unlock.split(":") as ["day_by_day" | "all_at_once", string];
   const dirty = !!name || people.length > 0 || everyone;
+  useUnsavedGuard(dirty && !pending);
+  const ownPace = program?.openRule === "after_previous";
 
   const submit = () => {
     setError(null);
@@ -321,7 +327,11 @@ export function CreateBatchForm({
                 {(f) => (
                   <div className="relative">
                     <BookOpen className="pointer-events-none absolute left-3 top-1/2 z-10 size-[18px] -translate-y-1/2 text-tertiary" aria-hidden />
-                    <Select {...f} value={programId} onChange={(e) => setProgramId(e.target.value)} className="pl-10" required>
+                    <Select {...f} value={programId} onChange={(e) => {
+                        setProgramId(e.target.value);
+                        // the ways to open content differ by program
+                        setUnlock("day_by_day:9");
+                      }} className="pl-10" required>
                       {programs.map((p) => (
                         <option key={p.id} value={p.id}>
                           {`${p.name} · ${unitCount(p.days, p.unit)} · ${p.items} item${p.items === 1 ? "" : "s"}`}
@@ -341,7 +351,7 @@ export function CreateBatchForm({
                     program?.openRule === "all_open"
                       ? "This program opens everything on the start date."
                       : program?.openRule === "after_previous"
-                        ? `Each ${program.unit.toLowerCase()} opens once the previous one is finished. Due dates follow this daily time.`
+                        ? `Each ${program.unit.toLowerCase()} opens once the previous one is finished. Due dates fall one per working day, at this time.`
                         : undefined
                   }
                 >
@@ -349,10 +359,10 @@ export function CreateBatchForm({
                     <Select {...f} value={unlock} onChange={(e) => setUnlock(e.target.value)} disabled={program?.openRule === "all_open"}>
                       {HOURS.map((h) => (
                         <option key={h} value={`day_by_day:${h}`}>
-                          One {(program?.unit ?? "day").toLowerCase()} a day at {hourLabel(h)}
+                          {ownPace ? `At their own pace, due dates from ${hourLabel(h)}` : `One ${(program?.unit ?? "day").toLowerCase()} a day at ${hourLabel(h)}`}
                         </option>
                       ))}
-                      <option value="all_at_once:9">All at once on the start date</option>
+                      {!ownPace && <option value="all_at_once:9">All at once on the start date</option>}
                     </Select>
                   )}
                 </Field>
@@ -409,16 +419,21 @@ export function CreateBatchForm({
           )}
           <Card title="Trainees" titleId="trainees">
             <label className="mb-4 flex cursor-pointer items-start gap-3 rounded-lg border border-subtle p-3 has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50">
-              <input type="checkbox" className="mt-1 size-4 accent-brand-600" checked={everyone} onChange={(e) => setEveryone(e.target.checked)} />
+              <input type="checkbox" className="mt-1 size-4 accent-brand-600" checked={everyone} disabled={!everyone && !!poolLimit && !defaultDepartmentId && everyoneCount === 0} onChange={(e) => setEveryone(e.target.checked)} />
               <span>
                 <span className="block text-body font-semibold text-primary">
                   {audience.ids == null ? "Whole company" : `Everyone in ${audience.label}`}
                 </span>
                 <span className="block text-caption text-tertiary">
-                  Add all {everyoneCount} active trainee{everyoneCount === 1 ? "" : "s"} who can take this program. People who join later are added automatically while the batch runs.
+                  Add all {everyoneCount} active trainee{everyoneCount === 1 ? "" : "s"} who can take this program.{(!poolLimit || defaultDepartmentId) && " People who join later are added automatically while the batch runs."}
                 </span>
               </span>
             </label>
+            {poolLimit && (
+              <p className="mb-4 rounded-md bg-info-bg px-3.5 py-2.5 text-body text-info">
+                You can add trainees {poolLimit}.{everyoneCount === 0 && " None of them can take this program right now."} An admin can let trainers add people from other departments, in Users and roles › Trainer.
+              </p>
+            )}
             {!everyone && <PeoplePicker pool={pool} value={people} onChange={setPeople} audience={audience} />}
             <p className="mt-3 text-body text-tertiary">
               {traineeCount

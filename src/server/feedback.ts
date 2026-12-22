@@ -1,8 +1,9 @@
 import "server-only";
-import { desc, inArray } from "drizzle-orm";
+import { desc, eq, inArray } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import type { ProgramState } from "@/server/learning";
 import { formOf } from "@/lib/feedback-form";
+import { enoughPeople } from "@/lib/ratings";
 
 /**
  * The end-of-training feedback form shows once training is over: every unit done, or (for scheduled
@@ -22,13 +23,23 @@ export type FeedbackResult =
 
 export type FeedbackSummary = {
   count: number;
+  /** too few people answered to show results without giving away who said what; `questions` is empty */
+  hidden: boolean;
   /** one entry per question, newest form's order first; never says who answered */
   questions: FeedbackResult[];
 };
 
 /** Anonymous end-of-training feedback for one or more batches, question by question. */
 export async function feedbackSummary(batchIds: string[]): Promise<FeedbackSummary> {
-  const rows = batchIds.length ? await db.query.trainingFeedback.findMany({ where: inArray(s.trainingFeedback.batchId, batchIds), orderBy: desc(s.trainingFeedback.createdAt) }) : [];
+  const rows = batchIds.length
+    ? await db
+        .select({ userId: s.enrolments.userId, answers: s.trainingFeedback.answers, questions: s.trainingFeedback.questions, createdAt: s.trainingFeedback.createdAt })
+        .from(s.trainingFeedback)
+        .innerJoin(s.enrolments, eq(s.enrolments.id, s.trainingFeedback.enrolmentId))
+        .where(inArray(s.trainingFeedback.batchId, batchIds))
+        .orderBy(desc(s.trainingFeedback.createdAt))
+    : [];
+  if (!enoughPeople(rows.map((r) => r.userId))) return { count: rows.length, hidden: rows.length > 0, questions: [] };
   const out = new Map<string, { id: string; kind: "stars" | "text"; text: string; stars: number[]; comments: { text: string; at: Date }[]; answered: number }>();
   for (const r of rows) {
     // rows sent before forms were editable carry no question list: they used the default form
@@ -45,6 +56,7 @@ export async function feedbackSummary(batchIds: string[]): Promise<FeedbackSumma
   }
   return {
     count: rows.length,
+    hidden: false,
     questions: [...out.values()].map((e) =>
       e.kind === "stars"
         ? { id: e.id, kind: "stars" as const, text: e.text, average: e.stars.length ? e.stars.reduce((a, b) => a + b, 0) / e.stars.length : null, answered: e.answered }

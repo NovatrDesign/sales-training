@@ -5,6 +5,7 @@ import { and, countDistinct, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema as s } from "@/db";
 import { audit } from "@/server/audit";
+import { notifyUsers } from "@/server/notify";
 import { requirePermission } from "@/server/permissions";
 import { trainerProgramIds } from "@/server/programs";
 import { actionStaff } from "@/server/session";
@@ -59,14 +60,14 @@ export async function deleteProgram(programId: string): Promise<Result> {
     const p = await db.query.programs.findFirst({ where: eq(s.programs.id, programId) });
     if (!p) return { ok: false, error: "This program no longer exists." };
     const batchIds = await batchIdsOf(programId);
-    let trainees = 0;
+    let traineeIds: string[] = [];
     await db.transaction(async (tx) => {
       const versions = (await tx.select({ id: s.programVersions.id }).from(s.programVersions).where(eq(s.programVersions.programId, programId))).map((r) => r.id);
       const dayIds = versions.length ? (await tx.select({ id: s.days.id }).from(s.days).where(inArray(s.days.versionId, versions))).map((r) => r.id) : [];
       const actIds = dayIds.length ? (await tx.select({ id: s.activities.id }).from(s.activities).where(inArray(s.activities.dayId, dayIds))).map((r) => r.id) : [];
       const enrols = batchIds.length ? await tx.select({ id: s.enrolments.id, userId: s.enrolments.userId }).from(s.enrolments).where(inArray(s.enrolments.batchId, batchIds)) : [];
       const enrolIds = enrols.map((e) => e.id);
-      trainees = new Set(enrols.map((e) => e.userId)).size;
+      traineeIds = [...new Set<string>(enrols.map((e) => e.userId))];
       const NONE = ["00000000-0000-0000-0000-000000000000"];
       const E = enrolIds.length ? enrolIds : NONE;
       const A = actIds.length ? actIds : NONE;
@@ -132,7 +133,9 @@ export async function deleteProgram(programId: string): Promise<Result> {
       await tx.delete(s.programTrainers).where(eq(s.programTrainers.programId, programId));
       await tx.delete(s.programs).where(eq(s.programs.id, programId));
     });
-    await audit({ actorId: user.id, action: "program.delete", targetType: "program", targetId: programId, before: { name: p.name, status: p.status, batches: batchIds.length, trainees } });
+    await audit({ actorId: user.id, action: "program.delete", targetType: "program", targetId: programId, before: { name: p.name, status: p.status, batches: batchIds.length, trainees: traineeIds.length } });
+    // their batch is gone, so say why; a failed notification doesn't undo the delete
+    await notifyUsers(traineeIds, { event: "program_removed", title: `${p.name} was removed`, body: "Its lessons, your progress and your scores in it are no longer available. Ask your trainer or L&D admin if you have questions.", href: "/learn" }).catch((e) => console.error("[program.delete] notify", e));
     revalidatePath("/", "layout");
     return { ok: true };
   } catch (e) {

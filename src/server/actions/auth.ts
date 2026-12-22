@@ -7,9 +7,10 @@ import { z } from "zod";
 import { signIn, signOut, isAllowedEmail } from "@/auth";
 import { db, schema } from "@/db";
 import { hashPassword, passwordMeetsPolicy, LOCKOUT } from "@/lib/password";
-import { sendEmail, appUrl } from "@/server/email";
+import { sendEmail, appUrl, emailConfigured } from "@/server/email";
 import { audit } from "@/server/audit";
 import { getOrgSettings } from "@/server/org-settings";
+import { actionAnyUser } from "@/server/session";
 import { issueToken, sha256 } from "@/server/tokens";
 
 export type FormState = { error?: string; fieldErrors?: Record<string, string>; values?: Record<string, string> } | null;
@@ -53,6 +54,8 @@ export async function requestPasswordReset(_: FormState, form: FormData): Promis
   if (!parsed.success) return { fieldErrors: { email: "Enter a valid work email." }, values: { email: String(form.get("email") ?? "") } };
   const email = parsed.data;
   if (!(await getOrgSettings()).passwordSignIn) return { error: "Password sign-in is turned off, so there's no password to reset. Use Sign in with Google.", values: { email } };
+  // says nothing about whether the account exists: it's the same for every email
+  if (!emailConfigured()) return { error: "This app can't send emails yet, so there's no reset link to send. Use Sign in with Google, or ask your L&D admin.", values: { email } };
   await sendResetIfEligible(email);
   redirect(`/login/forgot/sent?email=${encodeURIComponent(email)}`);
 }
@@ -62,22 +65,33 @@ export async function resendPasswordReset(email: string) {
   if (parsed.success) await sendResetIfEligible(parsed.data.toLowerCase());
 }
 
-async function sendResetIfEligible(email: string) {
-  if (!isAllowedEmail(email)) return;
+/** The profile page's "Send reset link": for the signed-in person, so it can say what happened. */
+export async function sendMyPasswordReset(): Promise<{ ok: true; email: string; minutes: number } | { ok: false; error: string }> {
+  const user = await actionAnyUser();
+  if (!(await getOrgSettings()).passwordSignIn) return { ok: false, error: "Password sign-in is turned off for your organisation. Keep using Sign in with Google." };
+  if (!emailConfigured()) return { ok: false, error: "This app can't send emails yet, so the link can't be sent. Ask your L&D admin." };
+  const r = await sendResetIfEligible(user.email);
+  if (r === "sent") return { ok: true, email: user.email, minutes: RESET_MINUTES };
+  return { ok: false, error: r === "recent" ? "A link was sent less than a minute ago. Check your inbox, or try again shortly." : "The link couldn't be sent. Try again in a minute." };
+}
+
+async function sendResetIfEligible(email: string): Promise<"sent" | "recent" | "failed" | "not_eligible"> {
+  if (!isAllowedEmail(email)) return "not_eligible";
   const user = await db.query.users.findFirst({ where: eq(schema.users.email, email) });
-  if (!user || user.status === "deactivated") return;
+  if (!user || user.status === "deactivated") return "not_eligible";
   // Rate limit: at most one live link per 45 s.
   const recent = await db.query.authTokens.findFirst({
     where: and(eq(schema.authTokens.userId, user.id), gt(schema.authTokens.createdAt, new Date(Date.now() - 45_000))),
   });
-  if (recent) return;
+  if (recent) return "recent";
   const token = await issueToken(user.id, "reset", RESET_MINUTES);
   const link = appUrl(`/login/reset?token=${token}`);
-  await sendEmail({
+  const ok = await sendEmail({
     to: email,
     subject: "Reset your Novatr Learn password",
     text: `Hi ${user.firstName},\n\nUse this link to set a new password. It works once and expires in ${RESET_MINUTES} minutes.\n\n${link}\n\nIf you didn't ask for this, you can ignore this email.`,
   });
+  return ok ? "sent" : "failed";
 }
 
 export async function checkResetToken(token: string) {

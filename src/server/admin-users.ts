@@ -2,6 +2,9 @@ import "server-only";
 import { asc, eq } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { istYmd, nthWorkingDay } from "@/lib/time";
+import { batchLength } from "@/server/batch-length";
+import { enrolmentRows } from "@/server/staff";
+import { statusOf } from "@/server/trainees";
 
 export type Role = "trainee" | "trainer" | "admin";
 export type UserStatus = "invited" | "active" | "deactivated";
@@ -71,7 +74,7 @@ export type BatchOption = { id: string; name: string; departmentId: string | nul
 /** Batches that are running or haven't started, which people can still be added to. */
 export async function openBatches(now = new Date()): Promise<BatchOption[]> {
   const rows = await db
-    .select({ b: s.batches, program: s.programs.name, length: s.programs.lengthDays, audience: s.programs.audienceDepartmentIds, dept: s.departments.name })
+    .select({ b: s.batches, program: s.programs.name, length: batchLength, audience: s.programs.audienceDepartmentIds, dept: s.departments.name })
     .from(s.batches)
     .innerJoin(s.programVersions, eq(s.programVersions.id, s.batches.programVersionId))
     .innerJoin(s.programs, eq(s.programs.id, s.programVersions.programId))
@@ -87,7 +90,7 @@ export async function openBatches(now = new Date()): Promise<BatchOption[]> {
 export async function adminUserDetail(id: string) {
   const user = await db.query.users.findFirst({ where: eq(s.users.id, id) });
   if (!user) return null;
-  const [dept, enrolments, trainerBatches, ownedPrograms, openQueries, invite] = await Promise.all([
+  const [dept, enrolled, trainerBatches, ownedPrograms, openQueries, invite, progress] = await Promise.all([
     user.departmentId ? db.query.departments.findFirst({ where: eq(s.departments.id, user.departmentId) }) : null,
     db
       .select({ batch: s.batches.name, batchId: s.batches.id, program: s.programs.name, status: s.enrolments.status })
@@ -106,7 +109,13 @@ export async function adminUserDetail(id: string) {
     db.select({ name: s.programs.name }).from(s.programTrainers).innerJoin(s.programs, eq(s.programs.id, s.programTrainers.programId)).where(eq(s.programTrainers.userId, id)),
     db.query.queries.findMany({ where: eq(s.queries.ownerId, id), columns: { status: true } }),
     db.query.authTokens.findFirst({ where: eq(s.authTokens.userId, id), orderBy: (t, { desc }) => desc(t.createdAt), columns: { purpose: true, createdAt: true } }),
+    user.role === "trainee" ? enrolmentRows({ userId: id }) : [],
   ]);
+  // the same status trainers and reports show
+  const enrolments = enrolled.map((e) => {
+    const row = progress.find((r) => r.batchId === e.batchId);
+    return { ...e, status: row ? statusOf(row) : e.status };
+  });
   return {
     user,
     department: dept?.name ?? null,

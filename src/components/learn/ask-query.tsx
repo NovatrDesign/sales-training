@@ -7,6 +7,7 @@ import { Lightbulb, MessageSquarePlus, Paperclip, X } from "lucide-react";
 import Link from "next/link";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm";
 import { Field, Input, Textarea } from "@/components/ui/form";
 import { CategoryTag } from "@/components/ui/badge";
 import { useToast } from "@/components/ui/toast";
@@ -40,6 +41,12 @@ function AskQueryModal({ about, onClose, blobEnabled }: { about?: AboutItem; onC
   const [uploading, setUploading] = useState(false);
   const router = useRouter();
   const { toast } = useToast();
+  const ask = useConfirm();
+  const dirty = !!(title.trim() || body.trim() || file);
+  const cancel = async () => {
+    if (dirty && !(await ask({ title: "Discard your changes?", confirmLabel: "Discard", tone: "danger" }))) return;
+    onClose();
+  };
 
   useEffect(() => {
     if (title.trim().length < 6) return setSimilar([]);
@@ -74,13 +81,13 @@ function AskQueryModal({ about, onClose, blobEnabled }: { about?: AboutItem; onC
     <Modal
       open
       onClose={onClose}
-      dirty={!!(title || body)}
+      dirty={dirty}
       title="Ask a new question"
       description="Your trainer will reply here. You'll get a notification when they do."
       size="md"
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="secondary" onClick={cancel}>
             Cancel
           </Button>
           <Button onClick={submit} loading={pending} disabled={uploading}>

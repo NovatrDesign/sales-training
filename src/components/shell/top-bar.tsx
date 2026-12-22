@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useOptimistic, useRef, useState, useTransition, type ReactNode } from "react";
-import { Bell, ChevronDown, CircleHelp, LogOut, PanelLeft, Search, User } from "lucide-react";
+import { useEffect, useMemo, useOptimistic, useRef, useState, useTransition, type ReactNode } from "react";
+import { Bell, ChevronDown, CircleHelp, LogOut, PanelLeft, Search, User, X } from "lucide-react";
 import { Logo, NLogo } from "@/components/brand";
 import { Avatar } from "@/components/ui/avatar";
 import { IconButton } from "@/components/ui/button";
@@ -35,12 +35,12 @@ export function TopBar({
 }) {
   const { toggle } = useShell();
   return (
-    <header className="sticky top-[3px] z-40 flex h-16 items-center gap-4 border-b border-subtle bg-surface px-4 sm:px-6">
+    <header className="sticky top-[3px] z-40 flex h-16 items-center gap-2 border-b sm:gap-4 border-subtle bg-surface px-4 sm:px-6">
       <Link href={home} aria-label="Home" className="shrink-0">
         <Logo className="max-sm:hidden" />
         <NLogo className="size-[26px] sm:hidden" />
       </Link>
-      <IconButton label="Toggle sidebar" onClick={toggle} className="ml-2 xl:ml-10">
+      <IconButton label="Toggle sidebar" onClick={toggle} className="sm:ml-2 xl:ml-10">
         <PanelLeft className="size-[18px]" />
       </IconButton>
       <div className="min-w-0">{scope}</div>
@@ -63,8 +63,23 @@ function SearchBox({ index }: { index: SearchEntry[] }) {
     return index.filter((e) => e.title.toLowerCase().includes(t) || e.meta.toLowerCase().includes(t)).slice(0, 8);
   }, [q, index]);
   const [active, setActive] = useState(0);
+  // on phones the box opens over the whole top bar from a search button
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    if (wide) input.current?.focus();
+  }, [wide]);
+  const close = () => {
+    setOpen(false);
+    setWide(false);
+    setQ("");
+  };
   return (
-    <div ref={ref} className="relative max-md:hidden">
+    <>
+    <IconButton label="Search" onClick={() => setWide(true)} aria-expanded={wide} className="md:hidden">
+      <Search className="size-5" />
+    </IconButton>
+    <div ref={ref} className={cn("relative", wide ? "max-md:absolute max-md:inset-0 max-md:z-10 max-md:flex max-md:items-center max-md:gap-2 max-md:bg-surface max-md:px-4" : "max-md:hidden")}>
+      <div className="relative max-md:flex-1">
       <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-tertiary" aria-hidden />
       <input
         ref={input}
@@ -84,16 +99,21 @@ function SearchBox({ index }: { index: SearchEntry[] }) {
         onKeyDown={(e) => {
           if (e.key === "ArrowDown") { e.preventDefault(); setActive((a) => Math.min(a + 1, results.length - 1)); }
           if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
-          if (e.key === "Enter" && results[active]) { router.push(results[active].href); setOpen(false); setQ(""); input.current?.blur(); }
+          if (e.key === "Enter" && results[active]) { router.push(results[active].href); close(); input.current?.blur(); }
+          if (e.key === "Escape") close();
         }}
-        className="h-[37px] w-[240px] rounded-md border border-divider bg-surface pl-9 pr-3 text-body text-body placeholder:text-placeholder outline-none focus:border-brand-500 focus:shadow-[var(--ring-focus)]"
+        className="h-[37px] w-full rounded-md md:w-[240px] border border-divider bg-surface pl-9 pr-3 text-body text-body placeholder:text-placeholder outline-none focus:border-brand-500 focus:shadow-[var(--ring-focus)]"
       />
+      </div>
+      <IconButton label="Close search" onClick={close} className="md:hidden">
+        <X className="size-5" />
+      </IconButton>
       {open && q.trim() && (
-        <ul id="search-results" role="listbox" className="absolute right-0 top-11 z-50 w-[360px] rounded-lg border border-subtle bg-surface p-2 shadow-lg">
+        <ul id="search-results" role="listbox" className="absolute right-0 top-11 z-50 w-[360px] max-md:inset-x-4 max-md:top-[60px] max-md:w-auto rounded-lg border border-subtle bg-surface p-2 shadow-lg">
           {results.length === 0 && <li className="px-3 py-4 text-center text-body text-tertiary">No matches for “{q}”.</li>}
           {results.map((r, i) => (
             <li key={r.href} role="option" aria-selected={i === active}>
-              <Link href={r.href} onClick={() => { setOpen(false); setQ(""); }} className={cn("block rounded-md px-3 py-2", i === active ? "bg-brand-50" : "hover:bg-inset")}>
+              <Link href={r.href} onClick={close} className={cn("block rounded-md px-3 py-2", i === active ? "bg-brand-50" : "hover:bg-inset")}>
                 <span className="block text-body font-semibold text-strong">{r.title}</span>
                 <span className="block text-caption text-muted">{r.meta}</span>
               </Link>
@@ -102,6 +122,7 @@ function SearchBox({ index }: { index: SearchEntry[] }) {
         </ul>
       )}
     </div>
+    </>
   );
 }
 

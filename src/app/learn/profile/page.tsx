@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { and, eq, inArray } from "drizzle-orm";
+import { inArray } from "drizzle-orm";
 import { Bell, Pencil } from "lucide-react";
 import { Table, Td } from "@/components/staff/table";
 import { PasswordCard } from "@/components/account/password-card";
@@ -16,6 +16,7 @@ import { getTraineeEnrolments, loadProgramState } from "@/server/learning";
 import { requireUser } from "@/server/session";
 import { ratingsGiven } from "@/server/ratings";
 import { Stars } from "@/components/learn/items/rating";
+import { enrolmentRows } from "@/server/staff";
 import { STATUS_LABEL, type TraineeStatus } from "@/server/trainees";
 
 export const metadata: Metadata = { title: "Profile" };
@@ -27,17 +28,17 @@ export default async function TraineeProfile() {
   const ids = enrolments.map((e) => e.enrolmentId);
   const [profile, rows, states, asked, given] = await Promise.all([
     profileData(user),
-    ids.length ? db.query.enrolments.findMany({ where: and(eq(s.enrolments.userId, user.id), inArray(s.enrolments.id, ids)) }) : [],
+    enrolmentRows({ userId: user.id }),
     Promise.all(enrolments.map((e) => loadProgramState(e.enrolmentId, user.id))),
     ids.length ? db.$count(s.queries, inArray(s.queries.enrolmentId, ids)) : 0,
     ratingsGiven(user.id),
   ]);
   const today = istYmd(new Date());
   const taken = enrolments.map((e, i) => {
-    const row = rows.find((r) => r.id === e.enrolmentId)!;
+    const row = rows.find((r) => r.enrolmentId === e.enrolmentId);
     const st = states[i];
-    const status: TraineeStatus = row.status === "completed" ? "completed" : e.startDate > today ? "upcoming" : row.status;
-    return { ...e, status, score: st?.scores.overall ?? null, completedAt: row.completedAt };
+    const status: TraineeStatus = row?.status === "completed" ? "completed" : e.startDate > today ? "upcoming" : (row?.status ?? "on_track");
+    return { ...e, status, score: st?.scores.overall ?? null, completedAt: row?.completedAt ?? null };
   });
   const done = taken.filter((t) => t.status === "completed").length;
   const avg = average(taken.map((t) => t.score).filter((x): x is number => x != null));
@@ -87,7 +88,7 @@ export default async function TraineeProfile() {
                 })}
               </Table>
             ) : (
-              <p className="text-body text-tertiary">You haven&apos;t been added to a program yet.</p>
+              <p className="text-body text-tertiary">You aren&apos;t in a program right now.</p>
             )}
           </Card>
           <Card title="Your ratings" titleId="ratings" action={<span className="text-caption text-tertiary">Trainers never see who gave them</span>}>
@@ -114,7 +115,17 @@ export default async function TraineeProfile() {
           </Card>
           <PasswordCard hasPassword={!!user.passwordHash} />
           <p className="text-caption text-tertiary">
-            Something wrong in your work details? <Link href="/learn/queries" className="font-semibold text-brand-600 hover:underline">Raise a query</Link> or ask your L&amp;D admin.
+            Something wrong in your work details?{" "}
+            {active ? (
+              <>
+                <Link href="/learn/queries" className="font-semibold text-brand-600 hover:underline">
+                  Raise a query
+                </Link>{" "}
+                or ask your L&amp;D admin.
+              </>
+            ) : (
+              <>Ask your L&amp;D admin.</>
+            )}
           </p>
         </div>
       </div>

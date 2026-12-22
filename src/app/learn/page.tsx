@@ -13,7 +13,8 @@ import { loadPlans } from "@/server/retraining";
 import { requireUser } from "@/server/session";
 import { RetrainingPlans } from "@/components/learn/dashboard/retraining";
 import { db, schema as s } from "@/db";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
+import { emailConfigured } from "@/server/email";
 import { feedbackDue } from "@/server/feedback";
 import { traineeFormOf } from "@/lib/feedback-form";
 import { TrainingFeedbackForm } from "@/components/learn/dashboard/feedback-form";
@@ -26,11 +27,17 @@ export default async function TraineeDashboard() {
   const now = new Date();
 
   if (!active) {
+    // batches only go away when their program is deleted
+    const hadOne = !!(await db.query.notifications.findFirst({ where: and(eq(s.notifications.userId, user.id), inArray(s.notifications.event, ["batch_added", "program_removed"])), columns: { id: true } }));
     return (
       <>
         <PageHeader title={`Hi ${user.firstName}`} />
         <div className="rounded-xl border border-subtle bg-surface">
-          <EmptyState icon={GraduationCap} title="You're not in a batch yet" body="Your trainer will add you to a batch. You'll get an email when it's ready." />
+          {hadOne ? (
+            <EmptyState icon={GraduationCap} title="You're not in a batch right now" body="The training you were in has been removed, and its lessons and scores aren't available any more. Ask your trainer or L&D admin what's next." />
+          ) : (
+            <EmptyState icon={GraduationCap} title="You're not in a batch yet" body={`Your trainer will add you to a batch. ${emailConfigured() ? "You'll get an email when it's ready." : "It shows here when it's ready."}`} />
+          )}
         </div>
       </>
     );

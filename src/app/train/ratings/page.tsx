@@ -7,7 +7,7 @@ import { Table, Td } from "@/components/staff/table";
 import { Badge } from "@/components/ui/badge";
 import { Card, EmptyState, PageHeader } from "@/components/ui/card";
 import { cn } from "@/lib/cn";
-import { starsLabel } from "@/lib/ratings";
+import { HIDDEN_NOTE, MIN_RESPONDENTS, starsLabel } from "@/lib/ratings";
 import { formatDay } from "@/lib/time";
 import { programRatingDetail, programRatingOverview } from "@/server/program-ratings";
 import { programIdsFor } from "@/server/programs";
@@ -19,6 +19,13 @@ const isUuid = (v?: string) => !!v && /^[0-9a-f-]{36}$/i.test(v);
 const TYPE: Record<string, string> = { lecture: "Video", reading: "Document", qa: "Live session" };
 
 function Score({ value, n }: { value: number | null; n?: number }) {
+  // answers exist, but too few people gave them to show the result
+  if (value == null && n)
+    return (
+      <span className="text-caption text-tertiary">
+        {HIDDEN_NOTE} ({n} rating{n === 1 ? "" : "s"})
+      </span>
+    );
   if (value == null) return <span className="text-tertiary">–</span>;
   return (
     <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
@@ -43,7 +50,7 @@ export default async function RatingsPage({ searchParams }: { searchParams: Prom
   if (!picked)
     return (
       <>
-        <PageHeader title="Ratings" subtitle="End-of-training feedback and the ratings trainees gave each program's videos, documents and live sessions. Always anonymous." />
+        <PageHeader title="Ratings" subtitle={`End-of-training feedback and the ratings trainees gave each program's videos, documents and live sessions. Always anonymous, so results show once ${MIN_RESPONDENTS} people have answered.`} />
         <Card title="Programs" titleId="programs" action={<span className="text-caption text-tertiary">Anonymous</span>}>
           {programs.length ? (
             <Table head={["Program", "Batches", "Feedback forms", "Overall", "Trainer", "Content", "Item ratings"]}>
@@ -87,15 +94,19 @@ export default async function RatingsPage({ searchParams }: { searchParams: Prom
   const d = await programRatingDetail(picked.id, batchId);
   const chosenBatch = d.batches.find((b) => b.id === batchId);
   // item ratings grouped by the unit they sit in (Module 01, Module 02…), each with its average
-  const modules: { order: number; label: string; items: typeof d.items; average: number; count: number }[] = [];
+  const modules: { order: number; label: string; items: typeof d.items; average: number | null; count: number }[] = [];
   for (const it of d.items) {
     let m = modules.find((x) => x.order === it.moduleOrder);
-    if (!m) modules.push((m = { order: it.moduleOrder, label: it.module, items: [], average: 0, count: 0 }));
+    if (!m) modules.push((m = { order: it.moduleOrder, label: it.module, items: [], average: null, count: 0 }));
     m.items.push(it);
   }
   for (const m of modules) {
     m.count = m.items.reduce((n, it) => n + it.count, 0);
-    m.average = m.items.reduce((n, it) => n + it.average * it.count, 0) / m.count;
+    // only from items that show their own average, or the hidden ones could be worked out from it
+    const shown = m.items.filter((it) => it.average != null);
+    const n = shown.reduce((k, it) => k + it.count, 0);
+    m.average = n ? shown.reduce((k, it) => k + it.average! * it.count, 0) / n : null;
+    if (n) m.count = n;
   }
   const pill = (href: string, label: string, on: boolean) => (
     <Link

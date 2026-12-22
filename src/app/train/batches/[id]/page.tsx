@@ -45,6 +45,12 @@ export default async function BatchDetail({ params }: { params: Promise<{ id: st
   const version = (await db.query.programVersions.findFirst({ where: eq(s.programVersions.id, batch.programVersionId) }))!;
   const program = (await db.query.programs.findFirst({ where: eq(s.programs.id, version.programId) }))!;
   const may = await trainerCan(user);
+  // a batch stays on the version it started with
+  const newest = await db.query.programVersions.findFirst({
+    where: and(eq(s.programVersions.programId, program.id), eq(s.programVersions.status, "live")),
+    orderBy: desc(s.programVersions.versionNo),
+    columns: { versionNo: true },
+  });
   const [dayRows, trainers, openQ, scores, pool, audience, nudges] = await Promise.all([
     db.query.days.findMany({ where: eq(s.days.versionId, version.id), orderBy: asc(s.days.order) }),
     db
@@ -297,6 +303,7 @@ export default async function BatchDetail({ params }: { params: Promise<{ id: st
             <dl className="flex flex-col gap-3 text-body">
               {[
                 ["Program", program.name],
+                ["Version", newest && newest.versionNo > version.versionNo ? `${version.versionNo} (new batches get ${newest.versionNo})` : String(version.versionNo)],
                 ["Trainer", trainers.sort((x, y) => Number(y.primary) - Number(x.primary)).map((t) => `${t.first} ${t.last.slice(0, 1)}.`).join(", ")],
                 ["Content opens", program.freeAccess || program.openRule === "all_open" ? "All at once" : program.openRule === "after_previous" ? "At their own pace" : batch.unlockRule === "all_at_once" ? "All at once" : `One a day, ${formatTime(istInstant(batch.startDate, batch.unlockHour))}`],
                 ["Pass mark", passMark == null ? "None" : `${passMark}%`],

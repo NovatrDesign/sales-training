@@ -75,11 +75,13 @@ export function SettingsForm({ initial, google, domain }: { initial: OrgSettings
               title="Who can sign in"
               body={
                 <>
-                  Only people added in{" "}
+                  {google && "Anyone with a verified Google account at your work domain; new people join as trainees. "}
+                  {v.passwordSignIn && "With a password, only people added in "}
+                  {!v.passwordSignIn && "Change someone’s role in "}
                   <Link href="/admin/users" className="font-semibold text-brand-600 hover:underline">
                     Users and roles
                   </Link>
-                  , with the role you give them. Deactivated people can’t sign in.
+                  . Deactivated people can’t sign in.
                 </>
               }
             />

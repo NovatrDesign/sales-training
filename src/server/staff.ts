@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import { db, schema as s } from "@/db";
-import { addDaysYmd, elapsedWorkingDays, istInstant, istYmd, nthWorkingDay, planStart } from "@/lib/time";
+import { addDaysYmd, elapsedWorkingDays, finishedWorkingDays, istInstant, istYmd, nthWorkingDay, planStart } from "@/lib/time";
 import { unitLabel } from "@/lib/units";
 import { getOrgSettings } from "@/server/org-settings";
 import { progressChange, snapshotsAsOf, weekAgo } from "@/server/progress-history";
@@ -20,7 +20,9 @@ export type EnrolmentRow = {
   name: string;
   departmentId: string | null;
   lastActiveAt: Date | null;
+  /** "completed" once every item that counts is done, unless they're on a retraining plan */
   status: (typeof s.enrolments.$inferSelect)["status"];
+  completedAt: Date | null;
   joinedAt: Date;
   batchId: string;
   batchName: string;
@@ -44,8 +46,8 @@ const name = (u: { firstName: string; lastName: string }) => `${u.firstName} ${u
  * Q&A once attended, everything else once marked complete. Required items are the basis
  * when a program has any.
  */
-export async function enrolmentRows(where: { batchIds?: string[]; all?: boolean }, now = new Date()): Promise<EnrolmentRow[]> {
-  if (!where.all && !where.batchIds?.length) return [];
+export async function enrolmentRows(where: { batchIds?: string[]; userId?: string; all?: boolean }, now = new Date()): Promise<EnrolmentRow[]> {
+  if (!where.all && !where.userId && !where.batchIds?.length) return [];
   const rows = await db
     .select({ e: s.enrolments, u: s.users, b: s.batches, p: s.programs, v: s.programVersions })
     .from(s.enrolments)
@@ -53,7 +55,7 @@ export async function enrolmentRows(where: { batchIds?: string[]; all?: boolean 
     .innerJoin(s.batches, eq(s.batches.id, s.enrolments.batchId))
     .innerJoin(s.programVersions, eq(s.programVersions.id, s.batches.programVersionId))
     .innerJoin(s.programs, eq(s.programs.id, s.programVersions.programId))
-    .where(and(where.all ? undefined : inArray(s.enrolments.batchId, where.batchIds!), eq(s.users.role, "trainee")));
+    .where(and(where.batchIds ? inArray(s.enrolments.batchId, where.batchIds) : undefined, where.userId ? eq(s.enrolments.userId, where.userId) : undefined, eq(s.users.role, "trainee")));
   if (!rows.length) return [];
 
   const versionIds = [...new Set(rows.map((r) => r.v.id))];
@@ -68,31 +70,35 @@ export async function enrolmentRows(where: { batchIds?: string[]; all?: boolean 
       .where(inArray(s.days.versionId, versionIds))
       .then((r) => r.map((x) => x.a)),
     db
-      .select({ e: s.activityProgress.enrolmentId, a: s.activityProgress.activityId })
+      .select({ e: s.activityProgress.enrolmentId, a: s.activityProgress.activityId, at: s.activityProgress.completedAt })
       .from(s.activityProgress)
       .where(and(inArray(s.activityProgress.enrolmentId, enrolmentIds), eq(s.activityProgress.status, "completed"))),
     db
-      .select({ e: s.submissions.enrolmentId, a: s.submissions.activityId })
+      .select({ e: s.submissions.enrolmentId, a: s.submissions.activityId, at: s.submissions.reviewedAt })
       .from(s.submissions)
       .where(and(inArray(s.submissions.enrolmentId, enrolmentIds), eq(s.submissions.status, "reviewed"))),
     db
-      .select({ e: s.assessmentAttempts.enrolmentId, a: s.assessmentAttempts.activityId })
+      .select({ e: s.assessmentAttempts.enrolmentId, a: s.assessmentAttempts.activityId, at: s.assessmentAttempts.submittedAt })
       .from(s.assessmentAttempts)
       .where(and(inArray(s.assessmentAttempts.enrolmentId, enrolmentIds), isNotNull(s.assessmentAttempts.submittedAt))),
-    db.select({ e: s.attendance.enrolmentId, a: s.attendance.activityId }).from(s.attendance).where(inArray(s.attendance.enrolmentId, enrolmentIds)),
+    db.select({ e: s.attendance.enrolmentId, a: s.attendance.activityId, at: s.attendance.checkedInAt }).from(s.attendance).where(inArray(s.attendance.enrolmentId, enrolmentIds)),
   ]);
   const key = (e: string, a: string) => `${e}:${a}`;
-  const doneProgress = new Set(progress.map((r) => key(r.e, r.a)));
-  const doneReviewed = new Set(reviewed.map((r) => key(r.e, r.a)));
-  const doneAttempt = new Set(attempts.map((r) => key(r.e, r.a)));
-  const doneAttend = new Set(attend.map((r) => key(r.e, r.a)));
-  const isDone = (e: string, a: typeof s.activities.$inferSelect) => {
-    const k = key(e, a.id);
-    if (a.type === "assignment") return doneReviewed.has(k);
-    if (a.type === "assessment") return doneAttempt.has(k);
-    if (a.type === "qa") return doneAttend.has(k);
-    return doneProgress.has(k);
+  /** item → when it was first done */
+  const firstDone = (rs: { e: string; a: string; at: Date | null }[]) => {
+    const m = new Map<string, Date | null>();
+    for (const r of rs) {
+      const cur = m.get(key(r.e, r.a));
+      if (cur === undefined || (cur && r.at && r.at < cur)) m.set(key(r.e, r.a), r.at);
+    }
+    return m;
   };
+  const doneProgress = firstDone(progress);
+  const doneReviewed = firstDone(reviewed);
+  const doneAttempt = firstDone(attempts);
+  const doneAttend = firstDone(attend);
+  const doneIn = (a: typeof s.activities.$inferSelect) => (a.type === "assignment" ? doneReviewed : a.type === "assessment" ? doneAttempt : a.type === "qa" ? doneAttend : doneProgress);
+  const isDone = (e: string, a: typeof s.activities.$inferSelect) => doneIn(a).has(key(e, a.id));
 
   // per version: ordered days, each with its basis items
   const byVersion = new Map<string, { dayActs: (typeof s.activities.$inferSelect)[][]; basis: (typeof s.activities.$inferSelect)[] }>();
@@ -115,15 +121,22 @@ export async function enrolmentRows(where: { batchIds?: string[]; all?: boolean 
     const elapsedDays = p.freeAccess ? plannedDays : elapsedWorkingDays(ownStart, plannedDays, now);
     const doneCount = basis.filter((a) => isDone(e.id, a)).length;
     const percent = basis.length ? Math.round((doneCount / basis.length) * 100) : 0;
-    const expected = Math.round((elapsedDays / plannedDays) * 100);
-    // leading run of finished days; today's day is still in progress, so it doesn't count against them
+    // where they should be by now: only days that are over count, today is still in progress
+    const finishedDays = p.freeAccess ? plannedDays : finishedWorkingDays(ownStart, plannedDays, now);
+    const expected = Math.round((finishedDays / plannedDays) * 100);
+    // Nothing writes "completed" to the enrolment: it follows from the work, so it can't go stale.
+    const allDone = basis.length > 0 && doneCount === basis.length;
+    const status = allDone && e.status !== "retraining" ? ("completed" as const) : e.status;
+    const lastDone = allDone ? Math.max(...basis.map((a) => doneIn(a).get(key(e.id, a.id))?.getTime() ?? 0)) : 0;
+    const completedAt = status === "completed" ? (e.completedAt ?? (lastDone ? new Date(lastDone) : null)) : null;
+    // leading run of finished days
     let daysDone = 0;
     for (const items of dayActs) {
       if (items.every((a) => isDone(e.id, a))) daysDone++;
       else break;
     }
-    const daysBehind = Math.max(0, elapsedDays - 1 - daysDone);
-    const running = started && e.status !== "completed";
+    const daysBehind = Math.max(0, finishedDays - daysDone);
+    const running = started && status !== "completed";
     const idleDays = u.lastActiveAt ? Math.floor((now.getTime() - u.lastActiveAt.getTime()) / (24 * HOUR)) : null;
 
     let attention: Attention | null = null;
@@ -146,7 +159,8 @@ export async function enrolmentRows(where: { batchIds?: string[]; all?: boolean 
       name: name(u),
       departmentId: u.departmentId,
       lastActiveAt: u.lastActiveAt,
-      status: e.status,
+      status,
+      completedAt,
       joinedAt: e.joinedAt,
       batchId: b.id,
       batchName: b.name,
@@ -236,7 +250,8 @@ export async function trainerDashboard(userId: string, batchFilter: string | nul
   const batchCards = scoped
     .filter((b) => activeBatchIds.has(b.id))
     .map((b) => {
-      const rs = active.filter((r) => r.batchId === b.id);
+      // everyone in the batch, finished or not, so its progress doesn't drop as people finish
+      const rs = rows.filter((r) => r.batchId === b.id);
       // the batch's own pace: late joiners run behind it on purpose (planStart), so take the furthest
       const first = [...rs].sort((x, y) => y.elapsedDays - x.elapsedDays)[0];
       return {
@@ -318,7 +333,10 @@ export async function adminDashboard(now = new Date(), month: DashboardMonth = n
 
   // Now: who is training today. A past month: everyone whose batch ran during it, with their
   // progress as of today (progress history isn't stored).
-  const active = month ? rows.filter((r) => r.batchStart <= month.to && batchEnd(r) >= month.from) : rows.filter((r) => r.started && r.status !== "completed");
+  // A batch is running while someone in it still has work left; people who finished stay counted
+  // until then, so a department's completion doesn't drop as they finish.
+  const running = new Set(rows.filter((r) => r.started && r.status !== "completed").map((r) => r.batchId));
+  const active = month ? rows.filter((r) => r.batchStart <= month.to && batchEnd(r) >= month.from) : rows.filter((r) => r.started && running.has(r.batchId));
   // A past month uses each enrolment's progress at its end, if the daily job saved it for all of them.
   const today = istYmd(now);
   const asOf = month ? (month.to < today ? month.to : today) : null;
@@ -409,6 +427,26 @@ export function describeAudit(action: string, targetType: string): string {
     import: "imported",
     override: "overrode",
   };
+  // actions whose name doesn't read as "<verb> a <thing>"
+  const phrases: Record<string, string> = {
+    "user.self_signup": "joined with Google",
+    "trainer.availability": "changed their availability",
+    "role.update": "changed role permissions",
+    "batch.add_trainees": "added trainees to a batch",
+    "batch.auto_add_off": "stopped adding trainees automatically",
+    "batch.nudge": "sent a nudge",
+    "attendance.mark": "marked attendance",
+    "retraining.assign": "assigned retraining",
+    "retraining.cancel": "cancelled retraining",
+    "query.reassign": "handed over a query",
+    "program.discard_draft": "discarded a program draft",
+    "program.feedback_form": "changed a feedback form",
+    "assessment.open": "opened an assessment",
+    "assessment.close": "closed an assessment",
+    "assessment.approve": "let a trainee start an assessment",
+    "assessment.decline": "declined a request to start an assessment",
+  };
+  if (phrases[action]) return phrases[action];
   if (action === "settings.update") return "changed organisation settings";
   if (action === "data.export") return "downloaded all LMS data";
   if (action === "report_schedule.create") return "scheduled a monthly report";
@@ -427,6 +465,12 @@ export function describeAudit(action: string, targetType: string): string {
 export type BatchState = "upcoming" | "ongoing" | "completed";
 
 /** Every batch this trainer is on (every batch, with `all`, for admins), with dates, progress and state (PRD 6.2, 8.4). */
+/**
+ * A batch is over once its last day has passed and everyone in it has finished. Self-paced
+ * programs have no last day, so theirs stay open for new people.
+ */
+export const batchFinished = (rows: { percent: number }[], end: string, selfPaced: boolean, today: string) => !selfPaced && end < today && rows.every((r) => r.percent === 100);
+
 export async function trainerBatchSummaries(userId: string, now = new Date(), all = false) {
   const rows = await db
     .select({ b: s.batches, p: s.programs, v: s.programVersions, dept: s.departments.name })
@@ -450,8 +494,7 @@ export async function trainerBatchSummaries(userId: string, now = new Date(), al
     const planned = Math.max(1, dayCounts.find((d) => d.versionId === v.id)?.n ?? p.lengthDays);
     const end = nthWorkingDay(b.startDate, planned - 1);
     const rs = enrol.filter((r) => r.batchId === b.id);
-    const allDone = rs.length > 0 && rs.every((r) => r.status === "completed");
-    const state: BatchState = b.startDate > today ? "upcoming" : allDone || (!p.freeAccess && end < today && rs.every((r) => r.status === "completed" || r.percent === 100)) ? "completed" : "ongoing";
+    const state: BatchState = b.startDate > today ? "upcoming" : batchFinished(rs, end, p.freeAccess, today) ? "completed" : "ongoing";
     return {
       id: b.id,
       name: b.name,
@@ -464,9 +507,9 @@ export async function trainerBatchSummaries(userId: string, now = new Date(), al
       start: b.startDate,
       end,
       plannedDays: planned,
-      percent: avg(rs.filter((r) => r.status !== "completed").map((r) => r.percent)) ?? (allDone ? 100 : 0),
+      percent: avg(rs.map((r) => r.percent)) ?? 0,
       // the batch's own schedule; late joiners' individual figures are lower
-      expected: p.freeAccess ? 100 : Math.round((elapsedWorkingDays(b.startDate, planned, now) / planned) * 100),
+      expected: p.freeAccess ? 100 : Math.round((finishedWorkingDays(b.startDate, planned, now) / planned) * 100),
       state,
       rows: rs,
     };

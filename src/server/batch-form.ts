@@ -1,6 +1,7 @@
 import "server-only";
 import { and, asc, count, desc, eq, inArray, isNull, ne, or } from "drizzle-orm";
 import { db, schema as s } from "@/db";
+import { batchLength } from "@/server/batch-length";
 import { can } from "@/server/permissions";
 import type { Audience, BatchOption, Person, ProgramOption } from "@/components/staff/batch-forms";
 import { listNames } from "@/lib/audience";
@@ -62,7 +63,7 @@ export async function livePrograms(): Promise<ProgramOption[]> {
 /** The trainer's batches that can still take people (not finished), with who's already in each. */
 export async function openBatchesFor(trainerId: string, all = false) {
   const rows = await db
-    .select({ id: s.batches.id, name: s.batches.name, start: s.batches.startDate, days: s.programs.lengthDays, audience: s.programs.audienceDepartmentIds, dept: s.batches.departmentId })
+    .select({ id: s.batches.id, name: s.batches.name, start: s.batches.startDate, days: batchLength, audience: s.programs.audienceDepartmentIds, dept: s.batches.departmentId })
     .from(s.batches)
     .innerJoin(s.programVersions, eq(s.programVersions.id, s.batches.programVersionId))
     .innerJoin(s.programs, eq(s.programs.id, s.programVersions.programId))

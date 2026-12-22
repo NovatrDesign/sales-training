@@ -13,7 +13,7 @@ export const AUDIT_KINDS = {
   programs: { label: "Programs", tone: "brand", prefixes: ["program."] },
   people: { label: "People and roles", tone: "info", prefixes: ["user.", "department.", "team.", "trainer.", "role."] },
   queries: { label: "Queries", tone: "warning", prefixes: ["query."] },
-  training: { label: "Training", tone: "success", prefixes: ["batch.", "attendance.", "retraining.", "enrolment."] },
+  training: { label: "Training", tone: "success", prefixes: ["batch.", "attendance.", "retraining.", "enrolment.", "assessment."] },
   signins: { label: "Sign-ins", tone: "neutral", prefixes: ["auth."] },
   system: { label: "Settings and data", tone: "error", prefixes: ["settings.", "data.", "report_schedule.", "jobs."] },
 } as const satisfies Record<string, { label: string; tone: Tone; prefixes: readonly string[] }>;
@@ -40,6 +40,9 @@ type Ev = typeof s.auditEvents.$inferSelect;
 type Obj = Record<string, unknown>;
 const obj = (v: unknown): Obj => (v && typeof v === "object" && !Array.isArray(v) ? (v as Obj) : {});
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Actions that record the name of what they created or deleted. */
+const NAMING = ["program.create", "program.delete", "batch.create", "batch.add_trainees", "department.create", "department.delete", "team.create", "team.delete"];
 
 /** Collects every id an entry mentions, then looks them all up in one go per table. */
 async function namesFor(events: Ev[]) {
@@ -81,6 +84,19 @@ async function namesFor(events: Ev[]) {
   for (const a of acts) m.set(a.id, { name: a.title, kind: "activity" });
   for (const e of enrols) m.set(e.id, { name: `${e.first} ${e.last}`.trim(), kind: "enrolment", dept: e.batch });
   for (const u of users) m.set(u.id, { name: `${u.first} ${u.last}`.trim(), kind: "user", role: u.role, dept: u.dept });
+  // Things deleted since: their name is still in the entry that created or deleted them.
+  const missing = list.filter((id) => !m.has(id));
+  if (missing.length) {
+    const past = await db
+      .select({ id: s.auditEvents.targetId, kind: s.auditEvents.targetType, before: s.auditEvents.before, after: s.auditEvents.after })
+      .from(s.auditEvents)
+      .where(and(inArray(s.auditEvents.targetId, missing), inArray(s.auditEvents.action, NAMING)))
+      .orderBy(desc(s.auditEvents.createdAt));
+    for (const p of past) {
+      const known = obj(p.before).name ?? obj(p.after).name;
+      if (p.id && !m.has(p.id) && typeof known === "string" && known) m.set(p.id, { name: `${known} (deleted)`, kind: p.kind });
+    }
+  }
   return new Lookup(m);
 }
 
@@ -113,7 +129,7 @@ function settingValue(key: string, v: unknown) {
 function detail(e: Ev, n: Lookup): string {
   const b = obj(e.before);
   const a = obj(e.after);
-  const target = n.name(e.targetId);
+  const target = n.name(e.targetId, ["user", "enrolment"].includes(e.targetType) ? "someone no longer here" : `a deleted ${e.targetType.replace(/_/g, " ")}`);
   switch (e.action) {
     case "auth.sign_in":
       return `Signed in with ${e.authMethod === "google" ? "Google" : "email and password"}`;
@@ -159,7 +175,7 @@ function detail(e: Ev, n: Lookup): string {
       return `${target}${a.start === "sheet" ? ", imported from a sheet" : a.copiedFrom ? `, copied from ${a.copiedFrom}` : ""}`;
     case "department.create":
     case "department.update": {
-      const name = target === "someone no longer here" ? String(a.name ?? "A department") : target;
+      const name = n.get(e.targetId) ? target : String(a.name ?? "A department");
       const copied = arr(a.programs).length;
       return a.copiedFrom ? `${name}, with ${plural(copied, "program")} copied from ${a.copiedFrom}` : name;
     }

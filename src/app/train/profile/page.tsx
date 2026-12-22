@@ -13,7 +13,7 @@ import { db, schema as s } from "@/db";
 import { trainerPrograms } from "@/server/programs";
 import { trainerRating, trainerRatingsByModule } from "@/server/ratings";
 import { unitLabel } from "@/lib/units";
-import { starsLabel } from "@/lib/ratings";
+import { HIDDEN_NOTE, starsLabel } from "@/lib/ratings";
 import { Stars } from "@/components/learn/items/rating";
 import { requireUser } from "@/server/session";
 
@@ -58,7 +58,7 @@ export default async function TrainerProfile() {
             <StatCard
               label="Average rating"
               value={rating.average != null ? <span className="flex flex-wrap items-center gap-x-2 gap-y-1">{starsLabel(rating.average)} <Stars value={rating.average} size={16} /></span> : "–"}
-              sub={rating.count ? `from ${rating.count} rating${rating.count === 1 ? "" : "s"} · anonymous` : "no ratings yet"}
+              sub={rating.count && rating.average == null ? HIDDEN_NOTE.toLowerCase() : rating.count ? `from ${rating.count} rating${rating.count === 1 ? "" : "s"} · anonymous` : "no ratings yet"}
               href="#ratings"
             />
           </div>
@@ -111,8 +111,14 @@ export default async function TrainerProfile() {
                               <span className="text-tertiary"> · {m.title}</span>
                             </span>
                             <span className="flex items-center gap-2">
-                              <span className="font-semibold text-primary">{starsLabel(m.average)}</span>
-                              <Stars value={m.average} size={14} />
+                              {m.average != null ? (
+                                <>
+                                  <span className="font-semibold text-primary">{starsLabel(m.average)}</span>
+                                  <Stars value={m.average} size={14} />
+                                </>
+                              ) : (
+                                <span className="text-caption text-tertiary">{HIDDEN_NOTE}</span>
+                              )}
                               <span className="w-20 text-right text-caption text-tertiary">
                                 {m.count} rating{m.count === 1 ? "" : "s"}
                               </span>

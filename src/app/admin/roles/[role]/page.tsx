@@ -54,14 +54,13 @@ const CAPABILITIES: Record<Role, { intro: string; groups: [string, Line[]][] }> 
         [
           ["Publish programs", false, "An admin approves and publishes"],
           ["Edit programs other trainers own", false, "Unless an admin adds them to the program"],
-          ["Delete programs", false, "Admins archive programs"],
         ],
       ],
       [
         "Reviews and reports",
         [
           ["Answer queries from their batches", true],
-          ["See ratings on their batches", true, "Averages, tags and comments"],
+          ["See ratings on their batches", true, "Averages, tags and comments, once 3 people have answered"],
         ],
       ],
     ],
@@ -91,8 +90,8 @@ const CAPABILITIES: Record<Role, { intro: string; groups: [string, Line[]][] }> 
         [
           ["Approve and publish programs, or send them back", true],
           ["Choose who can edit a program, archive and restore programs", true],
-          ["Create or edit programs", false, "Trainers do this"],
-          ["Create batches", false, "Trainers do this"],
+          ["Create, edit and delete programs", true],
+          ["Create batches", true, "They pick the trainer who runs it"],
         ],
       ],
     ],

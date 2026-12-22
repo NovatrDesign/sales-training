@@ -1,10 +1,11 @@
 import "server-only";
-import { and, avg, count, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, avg, count, countDistinct, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { db, schema as s } from "@/db";
+import { enoughPeople, MIN_RESPONDENTS } from "@/lib/ratings";
 
-
+/** `average` is null while fewer than MIN_RESPONDENTS people have answered, even when `count` isn't 0. */
 export type Summary = { average: number | null; count: number };
-const summary = (r: { avg: string | null; n: number } | undefined): Summary => ({ average: r?.avg != null ? Math.round(Number(r.avg) * 10) / 10 : null, count: r?.n ?? 0 });
+const summary = (r: { avg: string | null; n: number; people: number } | undefined): Summary => ({ average: r?.avg != null && r.people >= MIN_RESPONDENTS ? Math.round(Number(r.avg) * 10) / 10 : null, count: r?.n ?? 0 });
 
 /** The trainee's own rating of an item (shown back to them only). */
 export async function myRating(userId: string, activityId: string) {
@@ -30,7 +31,7 @@ export async function ratingsGiven(userId: string) {
  */
 export async function trainerRating(trainerId: string): Promise<Summary> {
   const [r] = await db
-    .select({ avg: avg(s.ratings.stars), n: count() })
+    .select({ avg: avg(s.ratings.stars), n: count(), people: countDistinct(s.ratings.userId) })
     .from(s.ratings)
     .innerJoin(s.batchTrainers, and(eq(s.batchTrainers.batchId, s.ratings.batchId), eq(s.batchTrainers.userId, trainerId)));
   return summary(r);
@@ -39,7 +40,7 @@ export async function trainerRating(trainerId: string): Promise<Summary> {
 /** Average rating of a batch's videos, and of its live sessions. */
 export async function batchRatings(batchId: string) {
   const rows = await db
-    .select({ type: s.activities.type, avg: avg(s.ratings.stars), n: count() })
+    .select({ type: s.activities.type, avg: avg(s.ratings.stars), n: count(), people: countDistinct(s.ratings.userId) })
     .from(s.ratings)
     .innerJoin(s.activities, eq(s.activities.id, s.ratings.activityId))
     .where(eq(s.ratings.batchId, batchId))
@@ -52,7 +53,7 @@ export async function itemRatings(activityIds: string[], batchIds?: string[]) {
   if (!activityIds.length) return new Map<string, Summary & { tags: Record<string, number>; comments: { text: string; stars: number; at: Date }[] }>();
   const where = and(inArray(s.ratings.activityId, activityIds), batchIds ? (batchIds.length ? inArray(s.ratings.batchId, batchIds) : sql`false`) : undefined);
   const rows = await db
-    .select({ activityId: s.ratings.activityId, stars: s.ratings.stars, tags: s.ratings.tags, comment: s.ratings.comment, at: s.ratings.updatedAt })
+    .select({ activityId: s.ratings.activityId, userId: s.ratings.userId, stars: s.ratings.stars, tags: s.ratings.tags, comment: s.ratings.comment, at: s.ratings.updatedAt })
     .from(s.ratings)
     .where(where)
     .orderBy(desc(s.ratings.updatedAt));
@@ -60,6 +61,10 @@ export async function itemRatings(activityIds: string[], batchIds?: string[]) {
   for (const id of activityIds) {
     const rs = rows.filter((r) => r.activityId === id);
     if (!rs.length) continue;
+    if (!enoughPeople(rs.map((r) => r.userId))) {
+      out.set(id, { average: null, count: rs.length, tags: {}, comments: [] });
+      continue;
+    }
     const tags: Record<string, number> = {};
     for (const r of rs) for (const t of r.tags) tags[t] = (tags[t] ?? 0) + 1;
     out.set(id, {
@@ -85,7 +90,8 @@ export async function batchRatingCard(batchId: string) {
   const items = rated
     .map((r) => ({ ...r, ...per.get(r.id)! }))
     .filter((r) => r.count)
-    .sort((a, b) => a.average! - b.average! || b.count - a.count)
+    // items without enough ratings to show an average go last
+    .sort((a, b) => (a.average ?? 6) - (b.average ?? 6) || b.count - a.count)
     .slice(0, 4);
   return { ...totals, items };
 }
@@ -107,8 +113,8 @@ export async function itemRatingsAllVersions(programId: string, activityId: stri
       .where(and(eq(s.programVersions.programId, programId), sql`coalesce(${s.activities.originId}, ${s.activities.id}) = ${root}`))
   ).map((r) => r.id);
   if (!ids.length) return null;
-  const rows = await db.select({ stars: s.ratings.stars, tags: s.ratings.tags, comment: s.ratings.comment, at: s.ratings.updatedAt }).from(s.ratings).where(inArray(s.ratings.activityId, ids)).orderBy(desc(s.ratings.updatedAt));
-  if (!rows.length) return { average: null, count: 0, tags: [] as [string, number][], comments: [] as { text: string; stars: number; at: string }[] };
+  const rows = await db.select({ userId: s.ratings.userId, stars: s.ratings.stars, tags: s.ratings.tags, comment: s.ratings.comment, at: s.ratings.updatedAt }).from(s.ratings).where(inArray(s.ratings.activityId, ids)).orderBy(desc(s.ratings.updatedAt));
+  if (!enoughPeople(rows.map((r) => r.userId))) return { average: null, count: rows.length, tags: [] as [string, number][], comments: [] as { text: string; stars: number; at: string }[] };
   const tags: Record<string, number> = {};
   for (const r of rows) for (const t of r.tags) tags[t] = (tags[t] ?? 0) + 1;
   return {
@@ -121,12 +127,13 @@ export async function itemRatingsAllVersions(programId: string, activityId: stri
 
 /**
  * Ratings for report exports: one row per rated item per batch, with the average, count, tag counts
- * and every comment. Anonymous like everywhere else for staff. Empty when nothing was rated.
+ * and every comment. Anonymous like everywhere else for staff, so results for items that too few
+ * people rated are left out. Empty when nothing was rated.
  */
 export async function ratingExportRows(batchIds: string[]): Promise<(string | number | null)[][]> {
   if (!batchIds.length) return [];
   const rs = await db
-    .select({ batchId: s.ratings.batchId, batch: s.batches.name, activityId: s.ratings.activityId, title: s.activities.title, type: s.activities.type, stars: s.ratings.stars, tags: s.ratings.tags, comment: s.ratings.comment })
+    .select({ batchId: s.ratings.batchId, batch: s.batches.name, activityId: s.ratings.activityId, title: s.activities.title, type: s.activities.type, userId: s.ratings.userId, stars: s.ratings.stars, tags: s.ratings.tags, comment: s.ratings.comment })
     .from(s.ratings)
     .innerJoin(s.activities, eq(s.activities.id, s.ratings.activityId))
     .innerJoin(s.batches, eq(s.batches.id, s.ratings.batchId))
@@ -140,6 +147,10 @@ export async function ratingExportRows(batchIds: string[]): Promise<(string | nu
   }
   const rows: (string | number | null)[][] = [["Batch", "Item", "Type", "Average stars", "Ratings", "Tags", "Comments"]];
   for (const g of groups.values()) {
+    if (!enoughPeople(g.map((r) => r.userId))) {
+      rows.push([g[0]!.batch, g[0]!.title, g[0]!.type === "qa" ? "Live session" : "Lecture", null, g.length, null, `Hidden until ${MIN_RESPONDENTS} people rate it`]);
+      continue;
+    }
     const tags: Record<string, number> = {};
     for (const r of g) for (const tag of r.tags) tags[tag] = (tags[tag] ?? 0) + 1;
     rows.push([
@@ -161,7 +172,7 @@ export type ModuleRatings = {
   unitName: string;
   /** the trainer's score from end-of-training feedback in their batches of this program */
   feedback: Summary;
-  modules: { order: number; title: string; average: number; count: number }[];
+  modules: { order: number; title: string; average: number | null; count: number }[];
 };
 
 /**
@@ -176,19 +187,19 @@ export async function trainerRatingsByModule(trainerId: string): Promise<ModuleR
       unitName: s.programs.unitName,
       order: s.days.order,
       title: s.days.title,
-      avg: avg(s.ratings.stars),
-      n: count(),
+      stars: s.ratings.stars,
+      userId: s.ratings.userId,
     })
     .from(s.ratings)
     .innerJoin(s.batchTrainers, and(eq(s.batchTrainers.batchId, s.ratings.batchId), eq(s.batchTrainers.userId, trainerId)))
     .innerJoin(s.activities, eq(s.activities.id, s.ratings.activityId))
     .innerJoin(s.days, eq(s.days.id, s.activities.dayId))
     .innerJoin(s.programVersions, eq(s.programVersions.id, s.days.versionId))
-    .innerJoin(s.programs, eq(s.programs.id, s.programVersions.programId))
-    .groupBy(s.programs.id, s.programs.name, s.programs.unitName, s.days.order, s.days.title);
+    .innerJoin(s.programs, eq(s.programs.id, s.programVersions.programId));
   const fb = await db
-    .select({ programId: s.programVersions.programId, avg: avg(s.trainingFeedback.trainer), n: count(s.trainingFeedback.trainer) })
+    .select({ programId: s.programVersions.programId, avg: avg(s.trainingFeedback.trainer), n: count(s.trainingFeedback.trainer), people: countDistinct(s.enrolments.userId) })
     .from(s.trainingFeedback)
+    .innerJoin(s.enrolments, eq(s.enrolments.id, s.trainingFeedback.enrolmentId))
     .innerJoin(s.batchTrainers, and(eq(s.batchTrainers.batchId, s.trainingFeedback.batchId), eq(s.batchTrainers.userId, trainerId)))
     .innerJoin(s.batches, eq(s.batches.id, s.trainingFeedback.batchId))
     .innerJoin(s.programVersions, eq(s.programVersions.id, s.batches.programVersionId))
@@ -196,18 +207,19 @@ export async function trainerRatingsByModule(trainerId: string): Promise<ModuleR
     .groupBy(s.programVersions.programId);
 
   const out = new Map<string, ModuleRatings>();
-  const sums = new Map<string, { title: string; total: number; n: number }>();
+  const sums = new Map<string, { title: string; total: number; n: number; people: string[] }>();
   for (const r of rows) {
     if (!out.has(r.programId)) out.set(r.programId, { programId: r.programId, programName: r.programName, unitName: r.unitName, feedback: summary(fb.find((f) => f.programId === r.programId)), modules: [] });
     const key = `${r.programId}:${r.order}`;
-    const cur = sums.get(key) ?? { title: r.title, total: 0, n: 0 };
-    cur.total += Number(r.avg) * r.n;
-    cur.n += r.n;
+    const cur = sums.get(key) ?? { title: r.title, total: 0, n: 0, people: [] as string[] };
+    cur.total += r.stars;
+    cur.n++;
+    cur.people.push(r.userId);
     sums.set(key, cur);
   }
   for (const [key, v] of sums) {
     const [programId, order] = key.split(":");
-    out.get(programId!)!.modules.push({ order: Number(order), title: v.title, average: Math.round((v.total / v.n) * 10) / 10, count: v.n });
+    out.get(programId!)!.modules.push({ order: Number(order), title: v.title, average: enoughPeople(v.people) ? Math.round((v.total / v.n) * 10) / 10 : null, count: v.n });
   }
   // programs with feedback but no item ratings yet
   for (const f of fb) {

@@ -227,7 +227,7 @@ Other rules implemented from the PRD:
   trainees are affected and asks for the program's name; the batches and every trainee record in them
   (progress, scores, submissions, attendance, queries, remarks, retraining plans, ratings) go too,
   and monthly reports about it stop. Files trainees uploaded stay in storage. Archive instead to hide
-  a program but keep its records.
+  a program but keep its records. Its trainees get an in-app notification that it was removed.
 - **Profiles** look the same for trainees, trainers and admins: photo, name, designation,
   department and joining date (and manager for trainees). Email and department are
   locked; people set their own designation and joining
@@ -278,6 +278,19 @@ Other rules implemented from the PRD:
   sign-in is set up), and how long sessions last (from each person's next sign-in). Every change
   is audited. Data and access downloads every table as CSV in a ZIP, without passwords or
   sign-in links.
+
+- **Progress status**: "completed" is worked out from the work itself (every item that counts is
+  done, and the person isn't on a retraining plan); nothing stores it. Expected progress and
+  "behind" count only working days that are over, so nobody is behind on their first day. A batch is
+  completed once its last day has passed and everyone in it is at 100%; its length is that of the
+  program version it started with (`src/server/batch-length.ts`), not the newest one.
+- **Anonymity**: averages, tags and comments show once 3 different people have answered
+  (`MIN_RESPONDENTS` in `src/lib/ratings.ts`); before that only the number of answers shows. This
+  covers the Ratings page, batch and department reports, exports, the trainer profile and the item
+  editor.
+- **Missing keys in production**: without `RESEND_API_KEY` nothing is emailed, and password reset
+  says so instead of pretending. Admins see a warning on their dashboard while email or the daily
+  job (`CRON_SECRET`) is off.
 
 ## Known gaps and TODOs
 
@@ -352,8 +365,9 @@ Other rules implemented from the PRD:
   trainees are asked for is the end-of-training form once the whole program is over. They show on the trainer profile, the batch report
   and the trainee's own profile, in batch and department report exports (Excel/CSV, a Ratings
   sheet), and in the item editor (average, tags and comments across every version of the item;
-  items are linked across versions by `activities.origin_id`). With very few ratings in a batch, a comment may still be
-  recognisable even though no name is shown.
+  items are linked across versions by `activities.origin_id`). Results stay hidden until 3
+  people have answered, though comparing one batch with "All batches", or a comment's wording, can
+  still hint at who wrote it.
 - **Progress history** is saved once a day by the scheduled job (`progress_snapshots`), starting
   from when it first runs. The trainer dashboard shows "+N% this week" and the admin dashboard
   "+N% since <last month>" once there's history to compare with; a batch that started inside the
