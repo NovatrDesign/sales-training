@@ -233,3 +233,28 @@ change went to the trainer review queue, which is a different screen.)
 - At the user's request, merged [NovatrDesign/sales-training#5](https://github.com/NovatrDesign/sales-training/pull/5)
   (merge commit `c420a4d`). Vercel deployed it to production: the Ratings page groups item ratings
   by module.
+
+---
+
+## 2026-12-22: 12:03 IST check-in
+
+Nothing to push: the branch matched GitHub at `89b58e3`.
+
+---
+
+## 2026-12-22: simpler trainer dashboard (to-do first)
+
+**Request**: the trainer dashboard was too complicated. The user picked the "To-do first" layout.
+
+**Change** (`src/app/train/page.tsx`):
+- Three to-do tiles at the top, each opening its list: submissions to review (with how many are
+  over 48 h), open queries (with the oldest), and trainees who need help (with the breakdown:
+  behind, inactive, retraining). The tile is highlighted when its count isn't zero.
+- Batch progress card, full width.
+- Needs attention as a short list (up to 5) instead of a table; the batch name only shows when more
+  than one batch is running. "See all trainees" links to the full list.
+- Removed: the four number cards (incl. Avg progress), the "Review submissions" header button (the
+  tile replaces it), the "Waiting for review" list and the New joinees card.
+- Tour text for the tiles updated (`src/components/staff/staff-tour.tsx`). README updated.
+
+**Checks**: typecheck, tests and build pass; checked the new dashboard in Chromium on local sample data.

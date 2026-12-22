@@ -9,7 +9,7 @@ const STEPS: Record<"admin" | "trainer", TourStep[]> = {
     { target: "admin-activity", title: "Who changed what", body: "Publishes, role changes and imports land here. The full history is in the Audit log." },
   ],
   trainer: [
-    { target: "trainer-stats", title: "Your day starts here", body: "Work waiting for review, open queries and how your trainees are moving. Each card opens its list." },
+    { target: "trainer-stats", title: "Your day starts here", body: "Work waiting for review, open queries and trainees who need help. Each tile opens its list." },
     { target: "trainer-batches", title: "Batch progress", body: "Each bar shows what's done against where the batch should be today. Open a batch to add trainees or send a nudge." },
     { target: "trainer-attention", title: "Who needs you", body: "Trainees who are behind, inactive or retraining. Open one to see their work or assign retraining." },
   ],
