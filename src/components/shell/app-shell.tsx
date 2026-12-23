@@ -7,6 +7,7 @@ import { Sidebar, type SerializableNav } from "./sidebar";
 import { TopBar, type SearchEntry } from "./top-bar";
 import { QueryPopups } from "./query-popups";
 import { Star } from "@/components/brand";
+import { WelcomeGuide } from "@/components/guide/welcome-guide";
 
 type Portal = "trainee" | "trainer" | "admin";
 const ROLE_LABEL: Record<Portal, string> = { trainee: "Trainee", trainer: "Trainer", admin: "Admin" };
@@ -19,6 +20,8 @@ export async function AppShell({
   nav,
   scope,
   searchIndex = [],
+  welcomeNote,
+  canTour = true,
   children,
 }: {
   portal: Portal;
@@ -26,6 +29,10 @@ export async function AppShell({
   nav: SerializableNav;
   scope: ReactNode;
   searchIndex?: SearchEntry[];
+  /** a line about their own program, shown in the first sign-in welcome */
+  welcomeNote?: string;
+  /** whether the dashboard has anything for the quick tour to point at yet */
+  canTour?: boolean;
   children: ReactNode;
 }) {
   const notes = await db.query.notifications.findMany({ where: eq(s.notifications.userId, user.id), orderBy: desc(s.notifications.createdAt), limit: 30 });
@@ -44,8 +51,10 @@ export async function AppShell({
           notifications={notes.map((n) => ({ id: n.id, title: n.title, body: n.body, href: n.href, read: !!n.readAt, createdAt: n.createdAt.toISOString() }))}
           searchIndex={searchIndex}
           profileHref={`${HOME[portal]}/profile`}
+          guideHref={`${HOME[portal]}/guide`}
           />
           <QueryPopups />
+          <WelcomeGuide role={portal} show={!user.welcomeSeenAt} firstName={user.firstName} note={welcomeNote} canTour={canTour} />
         </div>
         <div className="flex">
           <div data-print-hide className="contents">

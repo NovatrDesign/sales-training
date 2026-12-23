@@ -1,65 +1,11 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useState, useTransition } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowRight, CalendarCheck, MessageSquare, ClipboardCheck } from "lucide-react";
-import { Modal } from "@/components/ui/modal";
+import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useMounted } from "@/components/ui/use-mounted";
-import { markTourDone, markWelcomeSeen } from "@/server/actions/shell";
-
-/** Welcome (first sign-in, once per user). */
-/** How the program opens, from openingPoint() in src/lib/units.ts. */
-type Pace = { title: string; body: string };
-
-export function WelcomeModal({ firstName, programName, pace, onDone }: { firstName: string; programName: string; pace: Pace; onDone: (tour: boolean) => void }) {
-  const [open, setOpen] = useState(true);
-  const [pending, start] = useTransition();
-  const finish = (tour: boolean) =>
-    start(async () => {
-      await markWelcomeSeen(tour);
-      setOpen(false);
-      onDone(tour);
-    });
-  const points = [
-    { icon: CalendarCheck, title: pace.title, body: pace.body },
-    { icon: ClipboardCheck, title: "Your trainer reviews your work", body: "Assignments are scored against a rubric. You'll see the feedback right here." },
-    { icon: MessageSquare, title: "Stuck? Raise a query", body: "Ask from any video or from Queries. Your trainer usually replies within a working day." },
-  ];
-  return (
-    <Modal
-      open={open}
-      onClose={() => finish(false)}
-      title={`Welcome, ${firstName}!`}
-      description={`You're enrolled in ${programName}. Here's how it works.`}
-      size="md"
-      footer={
-        <>
-          <Button variant="secondary" onClick={() => finish(false)} disabled={pending}>
-            Skip for now
-          </Button>
-          <Button onClick={() => finish(true)} loading={pending} iconRight={<ArrowRight className="size-4" aria-hidden />} data-autofocus>
-            Take the quick tour
-          </Button>
-        </>
-      }
-    >
-      <ul className="flex flex-col gap-4">
-        {points.map((p) => (
-          <li key={p.title} className="flex gap-4">
-            <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
-              <p.icon className="size-5" aria-hidden />
-            </span>
-            <span>
-              <span className="block text-body-strong font-semibold text-primary">{p.title}</span>
-              <span className="block text-body text-secondary">{p.body}</span>
-            </span>
-          </li>
-        ))}
-      </ul>
-    </Modal>
-  );
-}
+import { markTourDone } from "@/server/actions/shell";
 
 export type TourStep = { target: string; title: string; body: string };
 
@@ -165,12 +111,4 @@ export function CoachMarks({ onDone, steps: STEPS = TRAINEE_STEPS }: { onDone?: 
     </div>,
     document.body,
   );
-}
-
-/** Orchestrates first run: Welcome once, then the tour if chosen or not yet done. */
-export function FirstRun({ showWelcome, showTour, firstName, programName, pace }: { showWelcome: boolean; showTour: boolean; firstName: string; programName: string; pace: Pace }) {
-  const [phase, setPhase] = useState<"welcome" | "tour" | "none">(showWelcome ? "welcome" : showTour ? "tour" : "none");
-  if (phase === "welcome") return <WelcomeModal firstName={firstName} programName={programName} pace={pace} onDone={(tour) => setPhase(tour ? "tour" : "none")} />;
-  if (phase === "tour") return <CoachMarks onDone={() => setPhase("none")} />;
-  return null;
 }

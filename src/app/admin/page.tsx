@@ -155,7 +155,7 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
           <EmptyState icon={Building2} title="No departments yet" body="Add departments to group learners and target programs." className="py-6" />
         )}
       </Card>
-      {!user.tourDoneAt && <StaffTour role="admin" />}
+      {user.welcomeSeenAt && !user.tourDoneAt && <StaffTour role="admin" />}
     </>
   );
 }

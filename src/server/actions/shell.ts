@@ -30,10 +30,11 @@ export async function markNotificationsRead(ids?: string[]) {
     .where(and(eq(s.notifications.userId, userId), isNull(s.notifications.readAt), ids?.length ? inArray(s.notifications.id, ids) : undefined));
 }
 
+/** First sign-in choice made. The tour only follows if they picked it; the video and guide cover the same ground. */
 export async function markWelcomeSeen(startTour: boolean) {
   const userId = await uid();
-  await db.update(s.users).set({ welcomeSeenAt: new Date(), ...(startTour ? {} : { tourDoneAt: new Date() }) }).where(eq(s.users.id, userId));
-  revalidatePath("/learn", "layout");
+  await db.update(s.users).set({ welcomeSeenAt: new Date(), tourDoneAt: startTour ? null : new Date() }).where(eq(s.users.id, userId));
+  revalidatePath("/", "layout");
 }
 
 export async function markTourDone() {

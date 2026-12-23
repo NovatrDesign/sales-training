@@ -5,7 +5,8 @@ import type { SerializableNav } from "@/components/shell/sidebar";
 import { db, schema as s } from "@/db";
 import { getTraineeEnrolments, loadProgramState } from "@/server/learning";
 import { requireUser } from "@/server/session";
-import { unitLabel } from "@/lib/units";
+import { formatTime } from "@/lib/time";
+import { effectiveOpenRule, openingPoint, unitLabel } from "@/lib/units";
 
 export default async function TraineeLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser("trainee");
@@ -34,6 +35,7 @@ export default async function TraineeLayout({ children }: { children: React.Reac
 
   const searchIndex =
     state?.items.map((i) => ({ title: i.activity.title, meta: `${i.label} · ${unitLabel(i.unit, i.dayOrder)}`, href: `/learn/item/${i.activity.id}` })) ?? [];
+  const opening = state && openingPoint(state.program.unitName, state.days.length, effectiveOpenRule(state.program, state.batch.unlockRule), formatTime(state.startsAt));
 
   return (
     <AppShell
@@ -41,6 +43,8 @@ export default async function TraineeLayout({ children }: { children: React.Reac
       user={user}
       nav={nav}
       searchIndex={searchIndex}
+      welcomeNote={state ? `You're enrolled in ${state.program.name}. ${opening!.body}` : undefined}
+      canTour={!!state?.started}
       scope={
         <ProgramSwitcher
           activeId={active?.enrolmentId ?? null}
