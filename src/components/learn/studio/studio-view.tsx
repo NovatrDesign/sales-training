@@ -277,7 +277,7 @@ export async function StudioView({ userId, selected }: { userId: string; selecte
                     {[
                       state.program.openRule === "daily" ? formatDay(day.unlockAt) : null,
                       `${day.total} ${day.total === 1 ? "activity" : "activities"}`,
-                      mins ? `~${formatDuration(mins)}` : null,
+                      mins ? `${mins < 60 ? "" : "~"}${formatDuration(mins)}` : null,
                     ]
                       .filter(Boolean)
                       .join(" · ")}

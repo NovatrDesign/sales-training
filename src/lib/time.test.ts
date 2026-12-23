@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { dayUnlockAt, finishedWorkingDays, nthWorkingDay, formatDay, formatDateTime, formatRelative, istInstant } from "./time";
+import { dayUnlockAt, finishedWorkingDays, nthWorkingDay, formatDay, formatDateTime, formatDuration, formatRelative, istInstant } from "./time";
 
 describe("working days and unlocks (IST)", () => {
   it("skips weekends", () => {
@@ -73,3 +73,18 @@ describe("planStart (late joiners)", () => {
   });
 });
 
+
+describe("formatDuration", () => {
+  it("never says 0 min", () => {
+    expect(formatDuration(0.4)).toBe("under a minute");
+    expect(formatDuration(20)).toBe("under a minute");
+    expect(formatDuration(59)).toBe("under a minute");
+    expect(formatDuration(60)).toBe("1 min");
+    expect(formatDuration(18 * 60)).toBe("18 min");
+    expect(formatDuration(65 * 60)).toBe("1 h 5 min");
+  });
+  it("is empty when there's no duration", () => {
+    expect(formatDuration(0)).toBe("");
+    expect(formatDuration(null)).toBe("");
+  });
+});

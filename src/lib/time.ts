@@ -135,9 +135,10 @@ export function formatRelative(d: Date, now = new Date()): string {
   return future ? `in ${s}` : `${s} ago`;
 }
 
-/** "18 min" from seconds */
+/** "18 min" from seconds. Anything shorter than a minute says so instead of "0 min". */
 export function formatDuration(seconds: number | null | undefined): string {
   if (!seconds) return "";
+  if (seconds < 60) return "under a minute";
   const m = Math.round(seconds / 60);
   if (m < 60) return `${m} min`;
   return `${Math.floor(m / 60)} h ${m % 60} min`;
