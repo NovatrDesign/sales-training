@@ -35,7 +35,7 @@ export default async function PerformancePage() {
   const att = st.scores.attendance;
   const tests = [st.scores.quizzes, st.scores.assessments].filter((x): x is number => x != null);
   const testAvg = tests.length ? Math.round(tests.reduce((a, b) => a + b, 0) / tests.length) : null;
-  const reviewed = p.assignments.filter((a) => a.submission === "reviewed").length;
+  const reviewed = p.assignments.filter((a) => a.done).length;
   const active = p.plans.find((x) => x.plan.status === "active");
   const maxBar = 100;
 
@@ -55,7 +55,7 @@ export default async function PerformancePage() {
 
       <div className="grid gap-[26px] sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Overall score" value={pc(score)} sub={<span className={scoreTone(score, passMark)}>{passMarkText(passMark)}</span>} />
-        <StatCard label="Progress" value={`${st.stats.percent}%`} sub={`${st.stats.done} of ${st.stats.total} items done`} />
+        <StatCard label="Progress" value={`${st.stats.percent}%`} sub={`${st.stats.countedDone} of ${st.stats.countedTotal} ${st.stats.countedTotal < st.stats.total ? "items that count" : "items done"}`} />
         <StatCard label="Quizzes and assessments" value={pc(testAvg)} sub={`assignments ${pc(st.scores.assignments)}`} />
         <StatCard label="Attendance" value={pc(att.percent)} sub={att.total ? `${att.attended} of ${att.total} sessions · not in the score` : "no sessions yet"} />
       </div>

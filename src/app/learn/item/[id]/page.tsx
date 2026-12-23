@@ -23,7 +23,8 @@ import { fullName, requireUser } from "@/server/session";
 import { formatDateTime, formatDay, formatDuration, formatTime } from "@/lib/time";
 import { cn } from "@/lib/cn";
 import { iconOf } from "@/lib/categories";
-import { ASSIGNMENT_PASS_PERCENT } from "@/lib/scoring";
+import { passPointsFor } from "@/lib/completion";
+import { answersVisible, shortAnswerMarks, shortAnswerRight } from "@/lib/quiz-review";
 import { extraAttempts, retakeLock } from "@/server/retraining";
 import { myRating } from "@/server/ratings";
 import { rateable } from "@/lib/ratings";
@@ -236,9 +237,25 @@ async function ItemBody({ item, state, userId, blobEnabled }: { item: ItemState;
     case "assignment": {
       const rubric = await db.query.rubricLines.findMany({ where: eq(s.rubricLines.activityId, a.id), orderBy: asc(s.rubricLines.order) });
       const sub = item.submission;
-      const reviewer = sub?.reviewerId ? await db.query.users.findFirst({ where: eq(s.users.id, sub.reviewerId) }) : null;
+      // while a second try is only a draft, the trainer's comment and score on the first stay on the page
+      const previous = sub?.status === "draft" ? item.turnedIn : null;
+      const reviewerId = (previous ?? sub)?.reviewerId;
+      const reviewer = reviewerId ? await db.query.users.findFirst({ where: eq(s.users.id, reviewerId) }) : null;
+      const view = (x: NonNullable<typeof sub>) => ({
+        status: x.status,
+        attempt: x.attempt,
+        files: x.files,
+        link: x.link,
+        note: x.note,
+        score: x.score,
+        rubricScores: x.rubricScores,
+        feedback: x.feedback,
+        reviewerName: reviewer ? fullName(reviewer) : null,
+        submittedLabel: x.submittedAt ? formatDateTime(x.submittedAt) : null,
+        reviewedLabel: x.reviewedAt ? formatDateTime(x.reviewedAt) : null,
+      });
       const maxPoints = a.config.maxPoints ?? 10;
-      const passPoints = Math.ceil((maxPoints * ASSIGNMENT_PASS_PERCENT) / 100);
+      const passPoints = passPointsFor(maxPoints, state.batch.passMarkOverride ?? state.program.passMark);
       return (
         <AssignmentView
           activityId={a.id}
@@ -249,23 +266,8 @@ async function ItemBody({ item, state, userId, blobEnabled }: { item: ItemState;
           rubric={rubric.map((r) => ({ id: r.id, label: r.label, maxPoints: r.maxPoints }))}
           blobEnabled={blobEnabled}
           dueLabel={item.dueAt ? formatDateTime(item.dueAt) : null}
-          submission={
-            sub
-              ? {
-                  status: sub.status,
-                  attempt: sub.attempt,
-                  files: sub.files,
-                  link: sub.link,
-                  note: sub.note,
-                  score: sub.score,
-                  rubricScores: sub.rubricScores,
-                  feedback: sub.feedback,
-                  reviewerName: reviewer ? fullName(reviewer) : null,
-                  submittedLabel: sub.submittedAt ? formatDateTime(sub.submittedAt) : null,
-                  reviewedLabel: sub.reviewedAt ? formatDateTime(sub.reviewedAt) : null,
-                }
-              : null
-          }
+          submission={sub ? view(sub) : null}
+          previous={previous ? view(previous) : null}
         />
       );
     }
@@ -307,6 +309,7 @@ async function AssessmentPanel({ item, state }: { item: ItemState; state: Progra
   const left = allowed - attempts.length + (open ? 1 : 0);
   const latest = submitted[0];
   const showReview = latest && a.config.showAnswers;
+  const showCorrect = answersVisible({ showAnswers: !!a.config.showAnswers, attemptsLeft: left, bestScore: item.bestScore, passMark });
 
   return (
     <>
@@ -380,23 +383,29 @@ async function AssessmentPanel({ item, state }: { item: ItemState; state: Progra
             </p>
           )}
           {showReview && (
-            <ol className="mt-5 flex flex-col gap-3 border-t border-divider pt-5">
+            <div className="mt-5 border-t border-divider pt-5">
+            {!showCorrect && <p className="mb-3 text-caption text-muted">The right answers show once you&apos;ve passed or used all your attempts.</p>}
+            <ol className="flex flex-col gap-3">
               {questions.map((q, i) => {
                 const ans = latest.answers[q.id];
-                const right = q.kind === "mcq" ? ans === q.correct : null;
+                const got = q.kind === "short" ? shortAnswerMarks(latest, q.id) : null;
+                const right = q.kind === "mcq" ? ans === q.correct : shortAnswerRight(got, q.marks);
                 return (
                   <li key={q.id} className="rounded-lg border border-divider p-4">
                     <p className="flex items-start gap-2 text-body font-semibold text-strong">
-                      {right === true ? <Check className="mt-0.5 size-4 shrink-0 text-success" aria-label="Correct" /> : right === false ? <CircleX className="mt-0.5 size-4 shrink-0 text-error" aria-label="Incorrect" /> : <Clock className="mt-0.5 size-4 shrink-0 text-warning" aria-label="Marked by trainer" />}
+                      {right === true ? <Check className="mt-0.5 size-4 shrink-0 text-success" aria-label="Correct" /> : right === false ? <CircleX className="mt-0.5 size-4 shrink-0 text-error" aria-label="Incorrect" /> : <Clock className="mt-0.5 size-4 shrink-0 text-warning" aria-label={got == null ? "Waiting for your trainer" : "Partly right"} />}
                       {i + 1}. {q.text}
                     </p>
                     {q.kind === "mcq" ? (
                       <p className="mt-1.5 pl-6 text-body text-secondary">
                         Your answer: {typeof ans === "number" ? q.options?.[ans] : "No answer"}
-                        {right === false && q.correct != null && <> · Correct: <span className="font-semibold text-success">{q.options?.[q.correct]}</span></>}
+                        {showCorrect && right === false && q.correct != null && <> · Correct: <span className="font-semibold text-success">{q.options?.[q.correct]}</span></>}
                       </p>
                     ) : (
-                      <p className="mt-1.5 whitespace-pre-wrap pl-6 text-body text-secondary">{(ans as string) || "No answer"}</p>
+                      <>
+                        <p className="mt-1.5 whitespace-pre-wrap pl-6 text-body text-secondary">{(ans as string) || "No answer"}</p>
+                        <p className="mt-1 pl-6 text-caption font-semibold text-muted">{got == null ? "Your trainer hasn't marked this yet" : `${got} of ${q.marks} mark${q.marks === 1 ? "" : "s"}`}</p>
+                      </>
                     )}
                     {right === false && q.brushUpActivityId && (
                       <Link href={`/learn/item/${q.brushUpActivityId}`} className="mt-2 inline-block pl-6 text-caption font-semibold text-brand-600 hover:underline">
@@ -407,6 +416,7 @@ async function AssessmentPanel({ item, state }: { item: ItemState; state: Progra
                 );
               })}
             </ol>
+            </div>
           )}
         </section>
       )}
@@ -499,8 +509,8 @@ async function LectureStatus({ item, state, userId }: { item: ItemState; state: 
 async function HowReviewed({ item, state }: { item: ItemState; state: ProgramState }) {
   const a = item.activity;
   const maxPoints = a.config.maxPoints ?? 10;
-  const passPoints = Math.ceil((maxPoints * ASSIGNMENT_PASS_PERCENT) / 100);
-  const sub = item.submission;
+  const passPoints = passPointsFor(maxPoints, state.batch.passMarkOverride ?? state.program.passMark);
+  const sub = item.turnedIn;
   let reviewer: string;
   if (sub?.reviewerId) {
     const u = await db.query.users.findFirst({ where: eq(s.users.id, sub.reviewerId) });
@@ -515,7 +525,7 @@ async function HowReviewed({ item, state }: { item: ItemState; state: ProgramSta
     reviewer = rows.length ? rows.map((u) => fullName(u)).join(", ") : "Your batch's trainer";
   }
   const rows: [string, string][] = [
-    ["Pass mark", `${passPoints} of ${maxPoints} points`],
+    ["Pass mark", passPoints == null ? `None · scored out of ${maxPoints}` : `${passPoints} of ${maxPoints} points`],
     ["Reviewer", reviewer],
     ["Resubmit", a.config.allowResubmission ? "One more try; the higher score counts" : "One submission"],
     ["Result", "Score and comment show on this page; the score counts towards your Performance average"],

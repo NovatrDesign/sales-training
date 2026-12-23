@@ -114,7 +114,7 @@ async function dayUnlocked(live: Live[], now: Date) {
 async function dueSoon(live: Live[], now: Date) {
   let sent = 0;
   for (const { state, userId } of live) {
-    const open = state.items.filter((i) => i.dueAt && !i.completed && i.status !== "locked" && i.status !== "submitted" && i.dueAt > now);
+    const open = state.items.filter((i) => i.dueAt && !i.completed && i.status !== "locked" && i.status !== "submitted" && i.status !== "below_pass" && i.dueAt > now);
     const in2 = open.filter((i) => i.dueAt!.getTime() - now.getTime() <= 2 * H);
     const in24 = open.filter((i) => i.dueAt!.getTime() - now.getTime() <= 24 * H);
     const key = (w: string, i: (typeof open)[number]) => `due${w}:${state.enrolment.id}:${i.activity.id}`;
@@ -158,7 +158,7 @@ async function weeklyTrainee(live: Live[], now: Date, today: string) {
     if (!(await claim([k])).has(k)) continue;
     const sections = mine.map(({ state, percent, expected, attention }) => {
       const overdue = state.items.filter((i) => i.status === "overdue").length;
-      const due = state.items.filter((i) => !i.completed && i.dueAt && i.dueAt > now && i.dueAt <= weekEnd).length;
+      const due = state.items.filter((i) => !i.completed && i.status !== "below_pass" && i.dueAt && i.dueAt > now && i.dueAt <= weekEnd).length;
       const score = state.scores.overall;
       return [
         `${state.program.name}, ${state.batch.name}`,

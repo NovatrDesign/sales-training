@@ -5,7 +5,7 @@ import { AssignmentReview, ShortAnswerForm } from "@/components/staff/review-for
 import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
 import { Card, EmptyState, PageHeader } from "@/components/ui/card";
-import { ASSIGNMENT_PASS_PERCENT } from "@/lib/scoring";
+import { passPointsFor } from "@/lib/completion";
 import { formatDateTime } from "@/lib/time";
 import { itemPlace, loadAttemptForReview, loadSubmissionForReview, nextInQueue } from "@/server/reviews";
 import { PermissionNotice } from "@/components/staff/permission-notice";
@@ -32,7 +32,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
     const { activity, user: trainee, batch, rubric } = sub;
     const name = `${trainee.firstName} ${trainee.lastName}`.trim();
     const maxPoints = rubric.length ? rubric.reduce((n, r) => n + r.maxPoints, 0) : (activity.config.maxPoints ?? 10);
-    const passPoints = Math.ceil((maxPoints * ASSIGNMENT_PASS_PERCENT) / 100);
+    const passPoints = passPointsFor(maxPoints, sub.passMark);
     const done = sub.sub.status !== "submitted" && sub.sub.status !== "under_review";
     const place = await itemPlace(activity.id);
     const subtitle = `${place ? `${place.program} · ${place.module} · ` : ""}${name} · ${batch.name}${sub.sub.submittedAt ? ` · submitted ${formatDateTime(sub.sub.submittedAt)}` : ""}${sub.sub.attempt > 1 ? ` · resubmission ${sub.sub.attempt}` : ""}`;

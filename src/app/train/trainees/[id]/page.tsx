@@ -13,7 +13,7 @@ import { Badge, type Tone } from "@/components/ui/badge";
 import { Card, EmptyState, StatCard } from "@/components/ui/card";
 import { ProgressBar } from "@/components/ui/progress";
 import { db, schema as s } from "@/db";
-import { ASSIGNMENT_PASS_PERCENT } from "@/lib/scoring";
+import { passPointsFor } from "@/lib/completion";
 import { formatDay, formatDuration, istInstant, istYmd, nthWorkingDay } from "@/lib/time";
 import { loadProgramState } from "@/server/learning";
 import { loadPlans } from "@/server/retraining";
@@ -102,16 +102,17 @@ export default async function TraineeProfile({ params, searchParams }: { params:
         const passed = passes(i.bestScore, passMark);
         results.push({ key: i.activity.id, title: i.activity.title, score: `${i.bestScore}%`, result: passed == null ? { label: "Scored", tone: "neutral" } : { label: passed ? "Passed" : "Below pass", tone: passed ? "success" : "error" }, href: null, action: "" });
       }
-    } else if (i.activity.type === "assignment" && i.submission && i.submission.status !== "draft") {
-      const sub = i.submission;
+    } else if (i.activity.type === "assignment" && i.turnedIn) {
+      const sub = i.turnedIn;
       const max = i.activity.config.maxPoints ?? 10;
       if (sub.status === "submitted" || sub.status === "under_review") {
         results.push({ key: i.activity.id, title: i.activity.title, score: "–", result: { label: "To review", tone: "warning" }, href: `/train/reviews/${sub.id}`, action: "Review" });
       } else if (sub.status === "needs_resubmission") {
         results.push({ key: i.activity.id, title: i.activity.title, score: "–", result: { label: "Resubmission asked", tone: "warning" }, href: `/train/reviews/${sub.id}`, action: "View" });
       } else {
-        const passed = (sub.score ?? 0) >= Math.ceil((max * ASSIGNMENT_PASS_PERCENT) / 100);
-        results.push({ key: i.activity.id, title: i.activity.title, score: `${sub.score} / ${max}`, result: { label: passed ? "Passed" : "Below pass", tone: passed ? "success" : "error" }, href: `/train/reviews/${sub.id}`, action: "View" });
+        const need = passPointsFor(max, passMark);
+        const passed = need == null ? null : (sub.score ?? 0) >= need;
+        results.push({ key: i.activity.id, title: i.activity.title, score: `${sub.score} / ${max}`, result: passed == null ? { label: "Scored", tone: "neutral" } : { label: passed ? "Passed" : "Below pass", tone: passed ? "success" : "error" }, href: `/train/reviews/${sub.id}`, action: "View" });
       }
     }
   }

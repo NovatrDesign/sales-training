@@ -144,7 +144,13 @@ Other rules implemented from the PRD:
 
 - **Time**: all dates in IST. Days unlock at 9:00 AM IST on working days (Mon–Fri).
 - **Scores**: quizzes 20%, assessments 40%, assignments 30%, activities 10%. Empty buckets are
-  left out and the weights rescaled. Assignment pass mark is 60%.
+  left out and the weights rescaled. Quizzes, assessments and assignments all
+  use the program's pass mark (the retake mark of a retraining plan can differ).
+- **Progress**: required videos plus every quiz, assessment and assignment (everything, when no
+  video is required). A quiz or assessment counts once it's passed (or its retraining plan is
+  finished, or once attempted when the program has no pass mark); an assignment once it's
+  reviewed. The rules live in `src/lib/completion.ts`. The right answers to a quiz stay hidden
+  until the trainee passes or runs out of attempts.
 - **Sign-in**: 5 failed password attempts lock sign-in for 15 minutes. Reset links last 30 minutes
   and are single use.
 - **Audit log**: append-only, enforced by a database trigger. Admins filter it by kind of change

@@ -44,6 +44,14 @@ function loadScript(src: string) {
   });
 }
 
+/** YouTube's error codes in plain words: https://developers.google.com/youtube/iframe_api_reference#onError */
+function youtubeError(code: number) {
+  if (code === 100) return "The video was removed or is private.";
+  if (code === 101 || code === 150) return "Its owner doesn't allow it to play here.";
+  if (code === 2) return "The video link isn't valid.";
+  return "The player ran into a problem.";
+}
+
 const QUEUE_KEY = "lms:video-progress-queue";
 type Pending = { activityId: string; pos: number; furthest: number; dur: number };
 
@@ -68,6 +76,7 @@ export function VideoPlayer({ activityId, provider, mediaId, startAt, initialPer
   const lastSent = useRef({ pos: -1, furthest: -1 });
   const done = useRef(completed);
   const [error, setError] = useState<string | null>(null);
+  const [tries, setTries] = useState(0);
   const [resume, setResume] = useState(startAt > 5 && !completed ? startAt : 0);
   const { toast } = useToast();
 
@@ -126,6 +135,7 @@ export function VideoPlayer({ activityId, provider, mediaId, startAt, initialPer
             height: "100%",
             playerVars: { start: Math.floor(startAt), rel: 0, modestbranding: 1, cc_load_policy: 0, playsinline: 1 },
             events: {
+              onError: (e: { data: number }) => !destroyed && setError(youtubeError(e.data)),
               onStateChange: (e: { data: number }) => {
                 if (e.data === window.YT!.PlayerState.PAUSED || e.data === window.YT!.PlayerState.ENDED) void send();
               },
@@ -139,6 +149,9 @@ export function VideoPlayer({ activityId, provider, mediaId, startAt, initialPer
           await loadScript(`https://cdn.jwplayer.com/libraries/${lib}.js`);
           if (destroyed) return;
           const jw = window.jwplayer!(el).setup({ playlist: `https://cdn.jwplayer.com/v2/media/${mediaId}`, width: "100%", aspectratio: "16:9", playbackRateControls: true });
+          const failed = () => !destroyed && setError("The player ran into a problem.");
+          jw.on("setupError", failed);
+          jw.on("error", failed);
           jw.on("ready", () => startAt && jw.seek(startAt));
           jw.on("pause", () => void send());
           jw.on("complete", () => void send());
@@ -174,16 +187,28 @@ export function VideoPlayer({ activityId, provider, mediaId, startAt, initialPer
       cleanup();
       el.remove();
     };
-  }, [provider, mediaId, startAt, send]);
+  }, [provider, mediaId, startAt, send, tries]);
 
   return (
     <div className="overflow-hidden rounded-xl bg-[#0c111d]">
       <div className="relative aspect-video max-h-[max(16rem,calc(100dvh-29.5rem))] w-full [&_iframe]:absolute [&_iframe]:inset-0 [&_iframe]:size-full" ref={host}>
         {error && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-6 text-center text-white">
+          <div role="alert" className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-[#0c111d] p-6 text-center text-white">
             <PlayCircle className="size-8 opacity-60" aria-hidden />
             <p className="text-body-strong font-semibold">This video can&apos;t play right now</p>
-            <p className="text-caption text-white/70">{error} Try again later or raise a query.</p>
+            <p className="text-caption text-white/70">
+              {error} {preview ? "Check the link and that the video allows embedding: trainees see this message too." : "Try again, or use Raise a query to tell your trainer."}
+            </p>
+            <button
+              type="button"
+              className="mt-2 rounded-md border border-white/40 px-4 py-2 text-body font-semibold hover:bg-white/10"
+              onClick={() => {
+                setError(null);
+                setTries((n) => n + 1);
+              }}
+            >
+              Try again
+            </button>
           </div>
         )}
       </div>

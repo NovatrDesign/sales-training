@@ -32,6 +32,8 @@ export function ItemStatusIcon({ status, index, className }: { status: ItemStatu
       return <span className={cn(base, "bg-warning-bg text-warning")}><Hourglass className="size-3.5" aria-label="Pending review" /></span>;
     case "needs_resubmission":
       return <span className={cn(base, "bg-warning-bg text-warning")}><RotateCcw className="size-3.5" aria-label="Needs resubmission" /></span>;
+    case "below_pass":
+      return <span className={cn(base, "bg-error-bg text-error")}><RotateCcw className="size-3.5" aria-label="Below pass" /></span>;
     case "in_progress":
       return <span className={cn(base, "border-2 border-brand-500 bg-brand-50 text-brand-600")}>{index ?? <CircleDashed className="size-3" aria-label="In progress" />}</span>;
     default:

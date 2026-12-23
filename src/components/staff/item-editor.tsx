@@ -1093,7 +1093,7 @@ export function ItemEditor({
               <>
                 <SwitchRow
                   label="Required"
-                  description={`Must be finished to open the next ${unit.toLowerCase()}.`}
+                  description={`Must be finished to open the next ${unit.toLowerCase()}. Quizzes and assignments always count towards progress.`}
                   checked={v.required}
                   onChange={(on) => set("required", on)}
                 />
@@ -1200,6 +1200,7 @@ export function ItemEditor({
                 />
                 <SwitchRow
                   label="Show answers after submit"
+                  description="The right answers appear once a trainee passes or has no attempts left."
                   checked={!!v.showAnswers}
                   onChange={(on) => set("showAnswers", on)}
                 />

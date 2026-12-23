@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { LinkButton } from "@/components/ui/button";
 import { Card, PageHeader, StatCard } from "@/components/ui/card";
 import { formatDateTime, formatDuration } from "@/lib/time";
+import { answersVisible, shortAnswerMarks, shortAnswerRight } from "@/lib/quiz-review";
 import { assessmentResult } from "@/server/performance";
 import { requireUser } from "@/server/session";
 
@@ -28,10 +29,12 @@ export default async function AssessmentResultPage({ params }: { params: Promise
   const seconds = Math.round((latest.submittedAt!.getTime() - latest.startedAt.getTime()) / 1000);
   const show = !!a.config.showAnswers;
   const marked = latest.score != null;
+  const showCorrect = answersVisible({ showAnswers: show, attemptsLeft: r.allowed - r.attempts.length, bestScore: item.bestScore, passMark });
   const rows = questions.map((q, i) => {
     const ans = latest.answers[q.id];
-    const right = q.kind === "mcq" ? ans === q.correct : null;
-    return { q, i, ans, right };
+    const got = q.kind === "short" ? shortAnswerMarks(latest, q.id) : null;
+    const right = q.kind === "mcq" ? ans === q.correct : shortAnswerRight(got, q.marks);
+    return { q, i, ans, right, got };
   });
   const wrong = rows.filter((x) => x.right === false).length;
 
@@ -61,12 +64,13 @@ export default async function AssessmentResultPage({ params }: { params: Promise
 
       <div className="grid gap-[26px] lg:grid-cols-[minmax(0,1fr)_360px]">
         <Card title="Question by question" titleId="questions" action={show && wrong > 0 ? <ShowMistakes /> : undefined}>
+          {show && !showCorrect && <p className="mb-4 text-body text-tertiary">The right answers show once you&apos;ve passed or used all your attempts.</p>}
           {show ? (
             <ol className="flex flex-col gap-4" id="question-list">
-              {rows.map(({ q, i, ans, right }) => (
+              {rows.map(({ q, i, ans, right, got }) => (
                 <li key={q.id} data-correct={right === true ? "yes" : "no"} className="flex gap-3.5 rounded-lg border border-divider px-4 py-3.5">
                   <span className={`mt-0.5 grid size-6 shrink-0 place-items-center rounded-full ${right === true ? "bg-[#ecfdf3] text-success" : right === false ? "bg-[#fef3f2] text-error" : "bg-[#fffaeb] text-warning"}`}>
-                    {right === true ? <Check className="size-3.5" aria-label="Correct" /> : right === false ? <X className="size-3.5" aria-label="Incorrect" /> : <Clock className="size-3.5" aria-label="Marked by your trainer" />}
+                    {right === true ? <Check className="size-3.5" aria-label="Correct" /> : right === false ? <X className="size-3.5" aria-label="Incorrect" /> : <Clock className="size-3.5" aria-label={got == null ? "Waiting for your trainer" : "Partly right"} />}
                   </span>
                   <div className="min-w-0">
                     <p className="text-body font-semibold text-primary">
@@ -79,7 +83,7 @@ export default async function AssessmentResultPage({ params }: { params: Promise
                         ) : (
                           <>
                             Your answer: {typeof ans === "number" ? q.options?.[ans] : "No answer"}
-                            {q.correct != null && (
+                            {showCorrect && q.correct != null && (
                               <>
                                 {" "}
                                 · Correct: <span className="font-semibold text-success">{q.options?.[q.correct]}</span>
@@ -89,7 +93,10 @@ export default async function AssessmentResultPage({ params }: { params: Promise
                         )}
                       </p>
                     ) : (
-                      <p className="mt-1 whitespace-pre-wrap text-body text-secondary">{(ans as string) || "No answer"}</p>
+                      <>
+                        <p className="mt-1 whitespace-pre-wrap text-body text-secondary">{(ans as string) || "No answer"}</p>
+                        <p className="mt-1 text-caption font-semibold text-muted">{got == null ? "Your trainer hasn't marked this yet" : `${got} of ${q.marks} mark${q.marks === 1 ? "" : "s"}`}</p>
+                      </>
                     )}
                   </div>
                 </li>

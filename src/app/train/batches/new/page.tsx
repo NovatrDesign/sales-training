@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { CreateBatchForm } from "@/components/staff/batch-forms";
 import { db, schema as s } from "@/db";
 import { istYmd } from "@/lib/time";
+import { emailConfigured } from "@/server/email";
 import { livePrograms, traineePool } from "@/server/batch-form";
 import { can } from "@/server/permissions";
 import { requireStaff } from "@/server/session";
@@ -23,6 +24,7 @@ export default async function NewBatch() {
   const dept = departments.find((d) => d.id === user.departmentId)?.name;
   return (
     <CreateBatchForm
+      emailOn={emailConfigured()}
       programs={programs}
       departments={departments}
       pool={pool}

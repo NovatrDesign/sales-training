@@ -3,6 +3,7 @@ import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, or, sql } from
 import { db, schema as s } from "@/db";
 import { addDaysYmd, elapsedWorkingDays, finishedWorkingDays, istInstant, istYmd, nthWorkingDay, planStart } from "@/lib/time";
 import { unitLabel } from "@/lib/units";
+import { assessmentDone, progressBasis } from "@/lib/completion";
 import { getOrgSettings } from "@/server/org-settings";
 import { progressChange, snapshotsAsOf, weekAgo } from "@/server/progress-history";
 
@@ -42,9 +43,9 @@ const name = (u: { firstName: string; lastName: string }) => `${u.firstName} ${u
 
 /**
  * Progress for many enrolments at once. Completion rules match the trainee view
- * (src/server/learning.ts): assignments count once reviewed, assessments once attempted,
- * Q&A once attended, everything else once marked complete. Required items are the basis
- * when a program has any.
+ * (src/server/learning.ts, src/lib/completion.ts): assignments count once reviewed, assessments once
+ * passed, Q&A once attended, everything else once marked complete. Required items and graded work
+ * are the basis when a program has any required ones.
  */
 export async function enrolmentRows(where: { batchIds?: string[]; userId?: string; all?: boolean }, now = new Date()): Promise<EnrolmentRow[]> {
   if (!where.all && !where.userId && !where.batchIds?.length) return [];
@@ -61,7 +62,7 @@ export async function enrolmentRows(where: { batchIds?: string[]; userId?: strin
   const versionIds = [...new Set(rows.map((r) => r.v.id))];
   const enrolmentIds = rows.map((r) => r.e.id);
   // all in one parallel round (days and items are found through the version, not one after the other)
-  const [dayRows, acts, progress, reviewed, attempts, attend] = await Promise.all([
+  const [dayRows, acts, progress, reviewed, attempts, attend, retakes] = await Promise.all([
     db.query.days.findMany({ where: inArray(s.days.versionId, versionIds), orderBy: asc(s.days.order) }),
     db
       .select({ a: s.activities })
@@ -78,10 +79,14 @@ export async function enrolmentRows(where: { batchIds?: string[]; userId?: strin
       .from(s.submissions)
       .where(and(inArray(s.submissions.enrolmentId, enrolmentIds), eq(s.submissions.status, "reviewed"))),
     db
-      .select({ e: s.assessmentAttempts.enrolmentId, a: s.assessmentAttempts.activityId, at: s.assessmentAttempts.submittedAt })
+      .select({ e: s.assessmentAttempts.enrolmentId, a: s.assessmentAttempts.activityId, at: s.assessmentAttempts.submittedAt, score: s.assessmentAttempts.score })
       .from(s.assessmentAttempts)
       .where(and(inArray(s.assessmentAttempts.enrolmentId, enrolmentIds), isNotNull(s.assessmentAttempts.submittedAt))),
     db.select({ e: s.attendance.enrolmentId, a: s.attendance.activityId, at: s.attendance.checkedInAt }).from(s.attendance).where(inArray(s.attendance.enrolmentId, enrolmentIds)),
+    db
+      .select({ e: s.retrainingPlans.enrolmentId, a: s.retrainingPlans.assessmentId })
+      .from(s.retrainingPlans)
+      .where(and(inArray(s.retrainingPlans.enrolmentId, enrolmentIds), isNotNull(s.retrainingPlans.assessmentId), eq(s.retrainingPlans.status, "completed"))),
   ]);
   const key = (e: string, a: string) => `${e}:${a}`;
   /** item → when it was first done */
@@ -95,7 +100,10 @@ export async function enrolmentRows(where: { batchIds?: string[]; userId?: strin
   };
   const doneProgress = firstDone(progress);
   const doneReviewed = firstDone(reviewed);
-  const doneAttempt = firstDone(attempts);
+  const markOf = new Map(rows.map((r) => [r.e.id, r.b.passMarkOverride ?? r.p.passMark]));
+  const retrained = new Set(retakes.map((r) => key(r.e, r.a!)));
+  // the attempts that finish an assessment: passing ones, or any with no pass mark or after retraining
+  const doneAttempt = firstDone(attempts.filter((r) => assessmentDone([r.score], markOf.get(r.e), retrained.has(key(r.e, r.a)))));
   const doneAttend = firstDone(attend);
   const doneIn = (a: typeof s.activities.$inferSelect) => (a.type === "assignment" ? doneReviewed : a.type === "assessment" ? doneAttempt : a.type === "qa" ? doneAttend : doneProgress);
   const isDone = (e: string, a: typeof s.activities.$inferSelect) => doneIn(a).has(key(e, a.id));
@@ -105,8 +113,7 @@ export async function enrolmentRows(where: { batchIds?: string[]; userId?: strin
   for (const vid of versionIds) {
     const vDays = dayRows.filter((d) => d.versionId === vid);
     const vActs = acts.filter((a) => vDays.some((d) => d.id === a.dayId));
-    const req = vActs.filter((a) => a.required);
-    const basis = req.length ? req : vActs;
+    const basis = progressBasis(vActs, (a) => a);
     const basisIds = new Set(basis.map((a) => a.id));
     byVersion.set(vid, { dayActs: vDays.map((d) => vActs.filter((a) => a.dayId === d.id && basisIds.has(a.id))), basis });
   }
@@ -216,7 +223,7 @@ export async function trainerDashboard(userId: string, batchFilter: string | nul
   const scoped = batchFilter ? batches.filter((b) => b.id === batchFilter) : batches;
   const batchIds = scoped.map((b) => b.id);
   // one parallel round: progress rows, reviews waiting and open queries
-  const [rows, pending, openQ] = await Promise.all([
+  const [rows, pendingSubs, pendingAnswers, openQ] = await Promise.all([
     enrolmentRows({ batchIds }, now),
     batchIds.length
       ? db
@@ -231,12 +238,27 @@ export async function trainerDashboard(userId: string, batchFilter: string | nul
           .where(and(inArray(s.enrolments.batchId, batchIds), eq(s.users.role, "trainee"), inArray(s.submissions.status, ["submitted", "under_review"])))
           .orderBy(asc(s.submissions.submittedAt))
       : [],
+    // short answers wait for marks in the same queue (src/server/reviews.ts)
+    batchIds.length
+      ? db
+          .select({ id: s.assessmentAttempts.id, submittedAt: s.assessmentAttempts.submittedAt, title: s.activities.title, enrolmentId: s.assessmentAttempts.enrolmentId, unit: s.programs.unitName, dayOrder: s.days.order })
+          .from(s.assessmentAttempts)
+          .innerJoin(s.activities, eq(s.activities.id, s.assessmentAttempts.activityId))
+          .innerJoin(s.days, eq(s.days.id, s.activities.dayId))
+          .innerJoin(s.programVersions, eq(s.programVersions.id, s.days.versionId))
+          .innerJoin(s.programs, eq(s.programs.id, s.programVersions.programId))
+          .innerJoin(s.enrolments, eq(s.enrolments.id, s.assessmentAttempts.enrolmentId))
+          .innerJoin(s.users, eq(s.users.id, s.enrolments.userId))
+          .where(and(inArray(s.enrolments.batchId, batchIds), eq(s.users.role, "trainee"), eq(s.assessmentAttempts.needsReview, true)))
+      : [],
     db
       .select({ id: s.queries.id, createdAt: s.queries.createdAt })
       .from(s.queries)
       .where(and(eq(s.queries.ownerId, userId), eq(s.queries.status, "open")))
       .orderBy(asc(s.queries.createdAt)),
   ]);
+
+  const pending = [...pendingSubs, ...pendingAnswers].sort((a, b) => (a.submittedAt?.getTime() ?? 0) - (b.submittedAt?.getTime() ?? 0));
 
   // a batch is active once it has started and still has someone working through it
   const activeBatchIds = new Set(

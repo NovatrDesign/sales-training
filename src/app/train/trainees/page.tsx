@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
 import { Card, EmptyState, PageHeader } from "@/components/ui/card";
 import { ProgressBar } from "@/components/ui/progress";
+import { emailConfigured } from "@/server/email";
 import { openBatchesFor, traineePool } from "@/server/batch-form";
 import { requireUser } from "@/server/session";
 import { trainerCan } from "@/server/permissions";
@@ -47,7 +48,7 @@ export default async function TraineesPage({ searchParams }: { searchParams: Pro
               <Download className="size-4" aria-hidden />
               Export
             </a>
-            {may["batches.add_trainees"] && <AddPeopleButton pool={pool} batches={open.batches} enrolled={open.enrolled} />}
+            {may["batches.add_trainees"] && <AddPeopleButton emailOn={emailConfigured()} pool={pool} batches={open.batches} enrolled={open.enrolled} />}
           </>
         }
       />

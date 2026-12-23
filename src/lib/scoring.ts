@@ -28,6 +28,3 @@ export function overallScore(
 }
 
 export const average = (xs: number[]) => (xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : null);
-
-/** Default pass marks (PRD 8.3): 70% for quizzes and assessments, assignments 6 of 10. */
-export const ASSIGNMENT_PASS_PERCENT = 60;

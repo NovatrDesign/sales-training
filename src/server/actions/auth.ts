@@ -21,7 +21,7 @@ export async function signInWithPassword(_: FormState, form: FormData): Promise<
   const email = String(form.get("email") ?? "").trim().toLowerCase();
   const password = String(form.get("password") ?? "");
   const remember = form.get("remember") === "on" ? "true" : "false";
-  const values = { email };
+  const values = { email, remember };
   if (!email) return { fieldErrors: { email: "Enter your work email." }, values };
   if (!password) return { fieldErrors: { password: "Enter your password." }, values };
   try {

@@ -60,7 +60,8 @@ export function AssignmentReview({
   traineeFirstName: string;
   rubric: { id: string; label: string; maxPoints: number }[];
   maxPoints: number;
-  passPoints: number;
+  /** null when the program has no pass mark */
+  passPoints: number | null;
   skipHref: string | null;
   children: ReactNode;
 }) {
@@ -75,7 +76,7 @@ export function AssignmentReview({
   const hasRubric = rubric.length > 0;
   const complete = hasRubric ? rubric.every((r) => scores[r.id] != null) : total != null;
   const sum = hasRubric ? rubric.reduce((n, r) => n + (scores[r.id] ?? 0), 0) : (total ?? 0);
-  const passed = sum >= passPoints;
+  const passed = passPoints == null ? null : sum >= passPoints;
   const canSend = resubmit ? feedback.trim().length >= 10 : complete;
 
   const send = () =>
@@ -120,7 +121,7 @@ export function AssignmentReview({
       <div className="grid gap-[26px] lg:grid-cols-[minmax(0,1fr)_400px]">
         <div className="flex min-w-0 flex-col gap-[26px]">{children}</div>
         <div className="flex min-w-0 flex-col gap-[26px]">
-          <Card title="Score" titleId="score" action={<Badge>Pass mark {passPoints}</Badge>}>
+          <Card title="Score" titleId="score" action={<Badge>{passPoints == null ? "No pass mark" : `Pass mark ${passPoints}`}</Badge>}>
             <div className={cn("flex flex-col gap-5", resubmit && "opacity-50")}>
               {hasRubric ? (
                 rubric.map((r) => (
@@ -149,14 +150,14 @@ export function AssignmentReview({
                 aria-live="polite"
                 className={cn(
                   "flex items-center justify-between rounded-md px-4 py-3.5 text-body-strong font-semibold",
-                  !complete ? "bg-inset text-secondary" : passed ? "bg-success-bg text-success" : "bg-error-bg text-error",
+                  !complete || passed == null ? "bg-inset text-secondary" : passed ? "bg-success-bg text-success" : "bg-error-bg text-error",
                 )}
               >
                 <span>
                   Total {sum} / {maxPoints}
-                  {complete && ` · ${passed ? "Passed" : "Below pass"}`}
+                  {complete && passed != null && ` · ${passed ? "Passed" : "Below pass"}`}
                 </span>
-                {complete && (passed ? <Check className="size-4" aria-hidden /> : <X className="size-4" aria-hidden />)}
+                {complete && passed != null && (passed ? <Check className="size-4" aria-hidden /> : <X className="size-4" aria-hidden />)}
               </div>
             </div>
           </Card>

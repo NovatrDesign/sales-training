@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, count, countDistinct, desc, eq, inArray, or } from "drizzle-orm";
 import { db, schema as s } from "@/db";
-import { unitCount, unitLabel } from "@/lib/units";
+import { unitCount, unitLabel, untitledUnit } from "@/lib/units";
 
 export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 export type Program = typeof s.programs.$inferSelect;
@@ -195,6 +195,8 @@ export function checkCurriculum(c: Curriculum): { ok: string[]; issues: Issue[] 
   else ok.push(`${unitCount(c.days.length, unit)}, ${items.length} activit${items.length === 1 ? "y" : "ies"}`);
   const empty = c.days.filter((d) => !d.items.length);
   if (empty.length) issues.push({ level: "error", text: `${empty.map((d) => dd(d.order)).join(", ")} ${empty.length === 1 ? "has" : "have"} no activities` });
+  const untitled = c.days.filter((d) => !d.title.trim() || d.title.trim().toLowerCase() === untitledUnit(unit).toLowerCase());
+  if (untitled.length) issues.push({ level: "warning", text: `${untitled.map((d) => dd(d.order)).join(", ")} ${untitled.length === 1 ? "has" : "have"} no title: trainees will see “${untitledUnit(unit)}”` });
   const noVideo = items.filter((a) => a.type === "lecture" && !a.youtubeId && !a.jwMediaId);
   if (noVideo.length) issues.push({ level: "error", text: `${noVideo.length} video${noVideo.length === 1 ? " has" : "s have"} no video set · ${noVideo.slice(0, 2).map((a) => `${dd(a.dayOrder)} ${a.title}`).join(", ")}` });
   else if (items.some((a) => a.type === "lecture")) ok.push("Every video has a source");

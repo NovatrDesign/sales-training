@@ -9,7 +9,7 @@ export function Table({ head, children, className }: { head: ReactNode[]; childr
         <thead>
           <tr className="border-y border-subtle bg-inset text-caption font-semibold text-muted">
             {head.map((h, i) => (
-              <th key={i} scope="col" className="px-6 py-2.5 font-semibold">
+              <th key={i} scope="col" className="px-3 py-2.5 font-semibold first:pl-6 last:pr-6">
                 {h}
               </th>
             ))}
@@ -22,5 +22,5 @@ export function Table({ head, children, className }: { head: ReactNode[]; childr
 }
 
 export function Td({ children, className }: { children: ReactNode; className?: string }) {
-  return <td className={cn("px-6 py-3 align-middle text-secondary", className)}>{children}</td>;
+  return <td className={cn("px-3 py-3 align-middle text-secondary first:pl-6 last:pr-6", className)}>{children}</td>;
 }
