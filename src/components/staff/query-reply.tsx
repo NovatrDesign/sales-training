@@ -27,8 +27,8 @@ export function QueryComposer({
   blobEnabled: boolean;
 }) {
   const router = useRouter();
-  const { toast } = useToast();
   const [body, setBody] = useState("");
+  const [sent, setSent] = useState(false);
   const [file, setFile] = useState<SubmissionFile | null>(null);
   const [uploading, setUploading] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
@@ -64,10 +64,7 @@ export function QueryComposer({
       setBody("");
       setFile(null);
       setLinked("");
-      toast({
-        tone: "success",
-        message: `Reply sent. ${traineeFirstName} has been notified.`,
-      });
+      setSent(true); // shown under the box: a toast would sit on top of the Send button
       router.refresh();
     });
 
@@ -83,7 +80,10 @@ export function QueryComposer({
           id="reply"
           rows={4}
           value={body}
-          onChange={(e) => setBody(e.target.value)}
+          onChange={(e) => {
+            setBody(e.target.value);
+            setSent(false);
+          }}
           placeholder={`Write your answer. ${traineeFirstName} gets a notification when you send it.`}
           className="resize-none !border-0 !bg-transparent !shadow-none"
           maxLength={4000}
@@ -169,6 +169,9 @@ export function QueryComposer({
           </div>
         )}
       </div>
+      <p role="status" className="text-body font-medium text-success">
+        {sent && `Reply sent. ${traineeFirstName} has been notified.`}
+      </p>
       {error && (
         <p role="alert" className="text-body font-medium text-error">
           {error}

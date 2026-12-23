@@ -18,3 +18,9 @@ export function shortAnswerRight(got: number | null, max: number): boolean | nul
   if (got == null) return null;
   return got >= max ? true : got <= 0 ? false : null;
 }
+
+/** What a trainee sees instead of "Retake" while the trainer still has short answers to mark. */
+export const AWAITING_MARKS = "Your trainer is still marking your last attempt. If you need a retake, you can start it once the score is in.";
+
+/** An earlier attempt is still with the trainer, so starting another could waste it. */
+export const awaitingMarks = (attempts: { needsReview: boolean; submittedAt: Date | null }[]): boolean => attempts.some((x) => x.submittedAt != null && x.needsReview);

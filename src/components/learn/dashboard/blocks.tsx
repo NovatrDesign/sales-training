@@ -125,7 +125,7 @@ export function OverallScore({ state }: { state: ProgramState }) {
   ];
   return (
     <Card title="Overall score" titleId="score-title" action={<CardLink href="/learn/performance">Report</CardLink>}>
-      <div data-tour="score" className="flex items-center gap-6">
+      <div data-tour="score" className="flex flex-wrap items-center gap-x-6 gap-y-4">
         <ProgressRing value={scores.overall ?? 0} size={100} stroke={10} label={scores.overall == null ? "No score yet" : `Overall score ${scores.overall} of 100`}>
           <span className="text-display font-bold text-primary">{scores.overall ?? "–"}</span>
           <span className="text-caption text-muted">of 100</span>

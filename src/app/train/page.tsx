@@ -97,7 +97,7 @@ export default async function TrainerDashboard({ searchParams }: { searchParams:
                     {b.name}
                   </Link>
                   <span className="text-caption font-medium text-tertiary">
-                    {plural(b.trainees, "trainee")} · Day {b.day} of {b.plannedDays}
+                    {plural(b.trainees, "trainee")} · {b.unitName} {b.day} of {b.plannedDays}
                   </span>
                 </div>
                 <ProgressBar value={b.percent} expected={b.expected} tone={b.percent + 10 < b.expected ? "warning" : "brand"} label={`${b.name} progress`} height={8} />

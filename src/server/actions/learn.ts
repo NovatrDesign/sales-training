@@ -10,6 +10,7 @@ import { notifyBatchTrainers } from "@/server/notify";
 import { fileUrlOwner } from "@/lib/uploads";
 import { extraAttempts, retakeLock, settleRetraining } from "@/server/retraining";
 import { alertIfBelowPass } from "@/server/score-alerts";
+import { AWAITING_MARKS, awaitingMarks } from "@/lib/quiz-review";
 import { RATING_TAGS, rateable } from "@/lib/ratings";
 
 type Result = { ok: true } | { ok: false; error: string };
@@ -151,6 +152,7 @@ export async function startAttempt(activityId: string): Promise<{ ok: true; atte
     const lock = await retakeLock(state.enrolment.id, a.id);
     if (lock) return { ok: false, error: lock.message };
     const prior = await db.query.assessmentAttempts.findMany({ where: and(eq(s.assessmentAttempts.enrolmentId, state.enrolment.id), eq(s.assessmentAttempts.activityId, a.id)) });
+    if (awaitingMarks(prior)) return { ok: false, error: AWAITING_MARKS };
     const allowed = (a.config.attempts ?? 1) + (await extraAttempts(state.enrolment.id, a.id));
     if (prior.length >= allowed) return { ok: false, error: "You've used all your attempts." };
     const [row] = await db.insert(s.assessmentAttempts).values({ activityId: a.id, enrolmentId: state.enrolment.id, attempt: prior.length + 1 }).returning();

@@ -279,11 +279,11 @@ export default async function BatchDetail({ params }: { params: Promise<{ id: st
           <Card title="Schedule" titleId="schedule">
             <ul className="flex flex-col gap-3.5">
               {dayRows.map((d, i) => {
-                const state: { label: string; tone: Tone } = program.freeAccess || program.openRule === "all_open"
+                const state: { label: string; tone: Tone } = program.freeAccess || program.openRule === "all_open" || (batch.unlockRule === "all_at_once" && b.state === "ongoing" && currentIdx >= 0)
                   ? { label: "Open", tone: "brand" }
-                  : i < currentIdx
+                  : b.state === "completed" || unlockDays[i]! < today
                     ? { label: "Done", tone: "success" }
-                    : i === currentIdx
+                    : unlockDays[i] === today
                       ? { label: "Today", tone: "brand" }
                       : { label: `From ${formatDay(istInstant(unlockDays[i]!, 12)).slice(4)}`, tone: "neutral" };
                 return (

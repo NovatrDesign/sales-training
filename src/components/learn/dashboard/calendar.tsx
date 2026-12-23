@@ -8,7 +8,7 @@ import { formatMonth } from "@/lib/time";
 export type CalendarEvent = { ymd: string; time: string; title: string; href?: string };
 
 /** Month calendar (Handoff §4.2): dots on days with events; event list under the month. */
-export function MonthCalendar({ events, todayYmd }: { events: CalendarEvent[]; todayYmd: string }) {
+export function MonthCalendar({ events, todayYmd, undated = 0 }: { events: CalendarEvent[]; todayYmd: string; /** open items with no due time, so today never looks empty when there is work */ undated?: number }) {
   const [y0, m0] = todayYmd.split("-").map(Number);
   const [cursor, setCursor] = useState({ y: y0!, m: m0! - 1 });
   const [selected, setSelected] = useState(todayYmd);
@@ -73,7 +73,7 @@ export function MonthCalendar({ events, todayYmd }: { events: CalendarEvent[]; t
         })}
       </div>
       <ul className="mt-5 flex flex-col gap-2.5 border-t border-divider pt-4" aria-live="polite">
-        {list.length === 0 && <li className="text-caption text-tertiary">Nothing scheduled on this day.</li>}
+        {list.length === 0 && <li className="text-caption text-tertiary">{selected === todayYmd && undated > 0 ? `Nothing has a set time today. You have ${undated} open item${undated === 1 ? "" : "s"} you can work on any time.` : "Nothing scheduled on this day."}</li>}
         {list.map((e, i) => (
           <li key={i} className="flex gap-3 text-body">
             <span className="w-[60px] shrink-0 font-medium text-brand-600">{e.time}</span>

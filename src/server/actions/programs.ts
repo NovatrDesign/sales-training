@@ -5,6 +5,7 @@ import { and, asc, eq, inArray, ne } from "drizzle-orm";
 import { z } from "zod";
 import { requirePermission } from "@/server/permissions";
 import { db, schema as s } from "@/db";
+import { itemIssueText } from "@/lib/question-errors";
 import { driveLink } from "@/lib/drive";
 import { youtubeId } from "@/lib/program-sheet";
 import { audit } from "@/server/audit";
@@ -340,14 +341,14 @@ const lines = (max: number) => z.array(z.string().trim().min(1).max(500)).max(ma
 const question = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("mcq"),
-    text: z.string().trim().min(3, "Every question needs text.").max(1000),
-    options: z.array(z.string().trim().min(1, "Options can't be empty.").max(300)).min(2, "Give each question at least two options.").max(8),
+    text: z.string().trim().min(3, "add the question text.").max(1000),
+    options: z.array(z.string().trim().min(1, "fill in every option, or remove the empty ones.").max(300)).min(2, "give it at least two options.").max(8),
     correct: z.number().int().min(0),
     marks: z.number().int().min(1).max(20),
   }),
   z.object({
     kind: z.literal("short"),
-    text: z.string().trim().min(3, "Every question needs text.").max(1000),
+    text: z.string().trim().min(3, "add the question text.").max(1000),
     modelAnswer: z.string().trim().max(2000).optional(),
     marks: z.number().int().min(1).max(20),
   }),
@@ -379,7 +380,7 @@ const itemInput = z.object({
   // assignment / activity / floor
   steps: lines(20).optional(),
   allowResubmission: z.boolean().optional(),
-  rubric: z.array(z.object({ label: z.string().trim().min(1, "Rubric lines need a label.").max(200), maxPoints: z.number().int().min(1).max(100) })).max(12).optional(),
+  rubric: z.array(z.object({ label: z.string().trim().min(1, "add a label.").max(200), maxPoints: z.number().int().min(1).max(100) })).max(12).optional(),
   // assessment
   assessmentKind: z.enum(["quiz", "assessment"]).optional(),
   timeLimitMinutes: z.number().int().min(0).max(240).optional(),
@@ -538,6 +539,6 @@ export async function saveItem(input: ItemInput): Promise<{ ok: true; href: stri
     done(d.programId);
     return { ok: true, href: `/train/programs/${d.programId}?day=${day.order}` };
   } catch (e) {
-    return { ok: false, error: e instanceof z.ZodError ? e.issues[0]!.message : (e as Error).message };
+    return { ok: false, error: e instanceof z.ZodError ? itemIssueText(e.issues[0]!) : (e as Error).message };
   }
 }

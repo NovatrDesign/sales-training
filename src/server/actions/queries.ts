@@ -7,7 +7,7 @@ import { requirePermission } from "@/server/permissions";
 import { db, schema as s } from "@/db";
 import { actionUser, fullName } from "@/server/session";
 import { getTraineeEnrolments, findItemForUser } from "@/server/learning";
-import { adminIds, notifyUsers, routeQueryOwner } from "@/server/notify";
+import { adminIds, notifyUsers, routeQueryOwner, settleNotes } from "@/server/notify";
 import { audit } from "@/server/audit";
 import { fileUrlOwner } from "@/lib/uploads";
 
@@ -138,6 +138,9 @@ async function staffUser() {
 /** Where a staff member opens a query: admins have their own queue page. */
 const queryHref = (role: string, id: string) => (role === "admin" ? `/admin/queries/${id}` : `/train/queries/${id}`);
 
+/** The query was answered or handed on: nobody needs its "new query" notifications any more. */
+const settleQueryNotes = (id: string) => Promise.all(["trainer", "admin"].map((role) => settleNotes({ events: ["new_query", "query_handed", "query_escalated"], href: queryHref(role, id) })));
+
 /** Notify trainers and admins about a query, each with a link to a page they can open. */
 async function notifyQueryStaff(userIds: string[], queryId: string, note: { event: string; title: string; body?: string | null }) {
   if (!userIds.length) return;
@@ -185,6 +188,7 @@ export async function replyToQuery(input: z.input<typeof replyInput>): Promise<{
       .update(s.queries)
       .set({ status: "answered", answeredAt: q.answeredAt ?? new Date(), ownerId: q.ownerId ?? user.id, updatedAt: new Date() })
       .where(eq(s.queries.id, q.id));
+    await settleQueryNotes(q.id);
     await notifyUsers([traineeId], { event: "query_answered", title: "Your query was answered", body: q.title, href: `/learn/queries/${q.id}` });
     revalidatePath("/train", "layout");
     revalidatePath("/admin", "layout");
@@ -208,6 +212,7 @@ export async function markQueryAnswered(queryId: string): Promise<{ ok: boolean;
       .set({ status: "answered", answeredAt: q.answeredAt ?? new Date(), ownerId: q.ownerId ?? user.id, updatedAt: new Date() })
       .where(eq(s.queries.id, q.id));
     await audit({ actorId: user.id, action: "query.mark_answered", targetType: "query", targetId: q.id, before: { status: q.status }, after: { status: "answered" } });
+    await settleQueryNotes(q.id);
     await notifyUsers([traineeId], { event: "query_answered", title: `${fullName(user)} marked your query answered`, body: `${q.title}. Ask a follow-up if you still need help.`, href: `/learn/queries/${q.id}` });
     revalidatePath("/train", "layout");
     revalidatePath("/admin", "layout");
@@ -236,6 +241,7 @@ export async function reassignQuery(input: z.input<typeof reassignInput>): Promi
     if (!target || target.status === "deactivated" || (target.role !== "trainer" && target.role !== "admin")) return { ok: false, error: "Pick an active trainer or admin." };
     await db.update(s.queries).set({ ownerId: target.id, status: "open", updatedAt: new Date() }).where(eq(s.queries.id, q.id));
     await audit({ actorId: user.id, action: "query.reassign", targetType: "query", targetId: q.id, before: { ownerId: q.ownerId }, after: { ownerId: target.id }, reason: note ? `${reason}: ${note}` : reason });
+    await settleQueryNotes(q.id);
     await notifyUsers([target.id], { event: "query_handed", title: `Query handed to you: ${q.title}`, body: `From ${fullName(user)}. ${reason}`, href: queryHref(target.role, q.id) });
     await notifyUsers([traineeId], { event: "query_reassigned", title: "Your query moved to another trainer", body: `${fullName(target)} will reply to "${q.title}".`, href: `/learn/queries/${q.id}` });
     revalidatePath("/train", "layout");

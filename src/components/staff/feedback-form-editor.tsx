@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox, Input, Select } from "@/components/ui/form";
 import { useToast } from "@/components/ui/toast";
+import { useUnsavedGuard } from "@/components/ui/use-unsaved-guard";
 import { COMMENTS_QUESTION, DEFAULT_FEEDBACK_QUESTIONS, MAX_FEEDBACK_QUESTIONS, type FeedbackQuestion } from "@/lib/feedback-form";
 import { saveFeedbackForm } from "@/server/actions/feedback";
 
@@ -22,6 +23,7 @@ export function FeedbackFormEditor({ programId, initial, isDefault, locked }: { 
   const [qs, setQs] = useState(initial);
   const [error, setError] = useState<string | null>(null);
   const dirty = !same(qs, initial);
+  useUnsavedGuard(dirty && !pending);
 
   const update = (i: number, patch: Partial<FeedbackQuestion>) => (setQs((x) => x.map((q, j) => (j === i ? { ...q, ...patch } : q))), setError(null));
   const move = (i: number, d: -1 | 1) =>
