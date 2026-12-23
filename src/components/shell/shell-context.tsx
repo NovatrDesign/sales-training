@@ -18,6 +18,9 @@ export function ShellProvider({ portal, children }: { portal: "trainee" | "train
 
   useEffect(() => {
     document.documentElement.dataset.portal = portal; // so portalled modals pick up the theme
+    return () => {
+      document.documentElement.dataset.portal = "trainee"; // sign-in and other pages outside the shell
+    };
   }, [portal]);
   useEffect(() => setDrawerOpen(false), [pathname]);
   useEffect(() => {

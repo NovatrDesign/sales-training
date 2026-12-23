@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useOptimistic, useRef, useState, useTransition, type ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { Bell, ChevronDown, CircleHelp, LogOut, PanelLeft, Search, User, X } from "lucide-react";
 import { Logo, NLogo } from "@/components/brand";
 import { Avatar } from "@/components/ui/avatar";
@@ -10,6 +10,7 @@ import { IconButton } from "@/components/ui/button";
 import { usePopover } from "@/components/ui/use-popover";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
+import { seenOnPage } from "@/lib/note-links";
 import { formatRelative } from "@/lib/time";
 import { markNotificationsRead, restartTour } from "@/server/actions/shell";
 import { signOutAction } from "@/server/actions/auth";
@@ -131,18 +132,37 @@ function NotificationBell({ items }: { items: NotificationItem[] }) {
   const { open, setOpen, ref } = usePopover();
   const [, start] = useTransition();
   const { toast } = useToast();
-  const [optimistic, setRead] = useOptimistic(items, (cur, ids: string[] | "all") => cur.map((n) => (ids === "all" || ids.includes(n.id) ? { ...n, read: true } : n)));
-  const sorted = [...optimistic].sort((a, b) => Number(a.read) - Number(b.read) || b.createdAt.localeCompare(a.createdAt));
-  const unread = optimistic.filter((n) => !n.read).length;
-  const mark = (ids: string[] | "all") =>
+  // read here before the page's own data catches up
+  const [readHere, setReadHere] = useState<ReadonlySet<string>>(new Set());
+  const shown = items.map((n) => (readHere.has(n.id) ? { ...n, read: true } : n));
+  const sorted = [...shown].sort((a, b) => Number(a.read) - Number(b.read) || b.createdAt.localeCompare(a.createdAt));
+  const unread = shown.filter((n) => !n.read).length;
+  const mark = (ids: string[] | "all") => {
+    const now = ids === "all" ? items.map((n) => n.id) : ids;
+    setReadHere((cur) => new Set([...cur, ...now]));
     start(async () => {
-      setRead(ids);
       try {
         await markNotificationsRead(ids === "all" ? undefined : ids);
       } catch {
+        setReadHere((cur) => new Set([...cur].filter((id) => !now.includes(id))));
         toast({ tone: "error", message: "Couldn't update notifications. Try again." });
       }
     });
+  };
+
+  // Opening the page a notification points at, from anywhere, reads it. Each is tried once.
+  const pathname = usePathname();
+  const tried = useRef(new Set<string>());
+  useEffect(() => {
+    const ids = items.filter((n) => !n.read && !tried.current.has(n.id) && seenOnPage(n.href, pathname)).map((n) => n.id);
+    if (!ids.length) return;
+    for (const id of ids) tried.current.add(id);
+    markNotificationsRead(ids).then(
+      () => setReadHere((cur) => new Set([...cur, ...ids])),
+      () => {}, // stays unread in the bell
+    );
+  }, [items, pathname]);
+
   return (
     <div ref={ref} className="relative">
       <IconButton label={unread ? `Notifications, ${unread} unread` : "Notifications"} badge={unread > 0} onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="dialog">

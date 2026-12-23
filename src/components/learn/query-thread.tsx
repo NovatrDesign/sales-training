@@ -11,6 +11,7 @@ import { addFollowUp, resolveQuery } from "@/server/actions/queries";
 /** After an answer: "Ask a follow-up" or "Yes, mark resolved" (PRD 5.6). */
 export function ThreadActions({ queryId, status, answered }: { queryId: string; status: "open" | "answered" | "resolved" | "reassigned"; answered: boolean }) {
   const [text, setText] = useState("");
+  const [sent, setSent] = useState(false);
   const [composing, setComposing] = useState(status === "open" && !answered);
   const [pending, start] = useTransition();
   const router = useRouter();
@@ -70,7 +71,7 @@ export function ThreadActions({ queryId, status, answered }: { queryId: string; 
               if (!r.ok) return toast({ tone: "error", message: r.error! });
               setText("");
               setComposing(false);
-              toast({ tone: "success", message: "Message sent." });
+              setSent(true); // shown under the box: a toast would sit on top of the Send button
               router.refresh();
             });
           }}
@@ -78,8 +79,11 @@ export function ThreadActions({ queryId, status, answered }: { queryId: string; 
           <label htmlFor="followup" className="sr-only">
             Add a message
           </label>
-          <Textarea id="followup" rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder={status === "answered" ? "What's still unclear?" : "Add more detail while you wait"} maxLength={4000} />
-          <div className="flex justify-end gap-2">
+          <Textarea id="followup" rows={3} value={text} onChange={(e) => (setText(e.target.value), setSent(false))} placeholder={status === "answered" ? "What's still unclear?" : "Add more detail while you wait"} maxLength={4000} />
+          <div className="flex items-center justify-end gap-2">
+            <span role="status" className="mr-auto text-body font-medium text-success">
+              {sent && "Message sent."}
+            </span>
             {status === "answered" && (
               <Button variant="secondary" size="sm" onClick={() => setComposing(false)}>
                 Cancel

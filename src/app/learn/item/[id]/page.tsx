@@ -24,7 +24,7 @@ import { formatDateTime, formatDay, formatDuration, formatTime } from "@/lib/tim
 import { cn } from "@/lib/cn";
 import { iconOf } from "@/lib/categories";
 import { passPointsFor } from "@/lib/completion";
-import { answersVisible, shortAnswerMarks, shortAnswerRight } from "@/lib/quiz-review";
+import { AWAITING_MARKS, awaitingMarks, answersVisible, shortAnswerMarks, shortAnswerRight } from "@/lib/quiz-review";
 import { extraAttempts, retakeLock } from "@/server/retraining";
 import { myRating } from "@/server/ratings";
 import { rateable } from "@/lib/ratings";
@@ -307,6 +307,7 @@ async function AssessmentPanel({ item, state }: { item: ItemState; state: Progra
   const submitted = attempts.filter((x) => x.submittedAt);
   const open = attempts.find((x) => !x.submittedAt);
   const left = allowed - attempts.length + (open ? 1 : 0);
+  const marking = awaitingMarks(submitted);
   const latest = submitted[0];
   const showReview = latest && a.config.showAnswers;
   const showCorrect = answersVisible({ showAnswers: !!a.config.showAnswers, attemptsLeft: left, bestScore: item.bestScore, passMark });
@@ -342,12 +343,16 @@ async function AssessmentPanel({ item, state }: { item: ItemState; state: Progra
                 </Link>
               </p>
             </div>
+          ) : left > 0 && marking ? (
+            <p className="inline-flex items-start gap-2 text-body text-secondary">
+              <Clock className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden /> {AWAITING_MARKS}
+            </p>
           ) : left > 0 ? (
             <StartAttemptButton activityId={a.id} label={submitted.length ? "Retake" : "Start assessment"} />
           ) : (
             <p className="text-body text-secondary">You&apos;ve used all your attempts.</p>
           )}
-          {!open && !lock && left > 0 && a.config.timeLimitMinutes && (
+          {!open && !lock && !marking && left > 0 && a.config.timeLimitMinutes && (
             <span className="inline-flex items-center gap-1.5 text-caption text-muted">
               <Timer className="size-3.5" aria-hidden /> The timer starts when you begin and submits automatically at 0:00.
             </span>

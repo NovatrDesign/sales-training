@@ -67,6 +67,23 @@ export async function notifyUsers(userIds: string[], note: Note, channels: { inA
   );
 }
 
+/** Mark notifications about finished work read for everyone who got them, e.g. a query a co-trainer answered. */
+export async function settleNotes(match: { events: string[]; href: string; title?: string; body?: string }) {
+  await db
+    .update(s.notifications)
+    .set({ readAt: new Date() })
+    .where(
+      and(
+        isNull(s.notifications.readAt),
+        inArray(s.notifications.event, match.events),
+        eq(s.notifications.href, match.href),
+        match.title === undefined ? undefined : eq(s.notifications.title, match.title),
+        match.body === undefined ? undefined : eq(s.notifications.body, match.body),
+      ),
+    )
+    .catch((e) => console.error("[notify] settle", e)); // never fails the work itself
+}
+
 /** Send emails held for quiet hours whose hold has ended. Each is marked sent first, so it goes once. */
 export async function sendHeldEmails(now = new Date()) {
   const due = await db.query.emailOutbox.findMany({ where: and(isNull(s.emailOutbox.sentAt), lte(s.emailOutbox.sendAfter, now)), limit: 200 });

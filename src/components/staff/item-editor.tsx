@@ -29,6 +29,8 @@ import {
   Toggle,
 } from "@/components/ui/form";
 import { useToast } from "@/components/ui/toast";
+import { useConfirm } from "@/components/ui/confirm";
+import { useUnsavedGuard } from "@/components/ui/use-unsaved-guard";
 import { cn } from "@/lib/cn";
 import { uploadFile } from "@/lib/upload-client";
 import { ACCEPT_ATTR } from "@/lib/uploads";
@@ -309,7 +311,10 @@ export function ItemEditor({
 }) {
   const router = useRouter();
   const { toast } = useToast();
+  const ask = useConfirm();
   const [v, setV] = useState<EditorValue>(initial);
+  // what "no changes yet" looks like; picking a type on a new item moves it, since nothing is typed yet
+  const [clean, setClean] = useState(() => JSON.stringify(initial));
   const [error, setError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [pending, start] = useTransition();
@@ -317,11 +322,13 @@ export function ItemEditor({
     setV((x) => ({ ...x, [k]: val }));
   const kind = kindOf(v);
   const editing = !!activityId;
+  const dirty = JSON.stringify(v) !== clean;
+  useUnsavedGuard(dirty && !pending);
 
   const pick = (k: Kind) => {
     const def = KINDS.find((x) => x.key === k)!;
-    setV((x) => ({
-      ...x,
+    const next: EditorValue = {
+      ...v,
       type: def.type,
       format:
         k === "slides"
@@ -330,21 +337,23 @@ export function ItemEditor({
             ? "reading"
             : k === "pdf"
               ? "pdf"
-              : x.format,
+              : v.format,
       assessmentKind:
         k === "assessment"
           ? "assessment"
           : k === "quiz"
             ? "quiz"
-            : x.assessmentKind,
+            : v.assessmentKind,
       toolUrl:
         k === "tool"
-          ? (x.toolUrl ?? "https://")
+          ? (v.toolUrl ?? "https://")
           : k === "inperson"
             ? ""
-            : x.toolUrl,
-      required: def.type === "lecture" ? x.required : false,
-    }));
+            : v.toolUrl,
+      required: def.type === "lecture" ? v.required : false,
+    };
+    setV(next);
+    if (!dirty) setClean(JSON.stringify(next));
   };
 
   const save = () =>
@@ -390,7 +399,11 @@ export function ItemEditor({
     <>
       <Button
         variant="secondary"
-        onClick={() => router.push(`/train/programs/${programId}`)}
+        onClick={async () =>
+          (!dirty ||
+            (await ask({ title: "Discard your changes?", message: "What you've filled in so far is lost.", confirmLabel: "Discard", tone: "danger" }))) &&
+          router.push(`/train/programs/${programId}`)
+        }
       >
         Cancel
       </Button>

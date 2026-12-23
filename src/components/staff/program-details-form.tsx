@@ -9,9 +9,11 @@ import { Field, Input, Select, Textarea } from "@/components/ui/form";
 import { useToast } from "@/components/ui/toast";
 import { createProgram, updateProgramDetails } from "@/server/actions/program-details";
 import { ProgramSteps } from "./program-steps";
+import { AudiencePicker } from "./audience-picker";
 import { RadioCard } from "./radio-card";
 import { cleanUnitName, OPEN_RULES, UNIT_PRESETS, unitLabel, unitPlural, type OpenRule } from "@/lib/units";
 import { useConfirm } from "@/components/ui/confirm";
+import { useUnsavedGuard } from "@/components/ui/use-unsaved-guard";
 
 type Option = { id: string; name: string };
 type Source = Option & { days: number; items: number };
@@ -47,7 +49,8 @@ export function ProgramDetailsForm({
   const [customUnit, setCustomUnit] = useState((UNIT_PRESETS as readonly string[]).includes(startUnit) ? "" : startUnit);
   const [openRule, setOpenRule] = useState<OpenRule>(initial?.openRule ?? "daily");
   const unitName = unitChoice === "custom" ? cleanUnitName(customUnit) : unitChoice;
-  const firstDept = initial ? (initial.departmentIds?.[0] ?? "all") : (departments[0]?.id ?? "all");
+  // a new program starts with nobody picked, so it can't go to the wrong department by default
+  const firstDept = initial ? (initial.departmentIds?.[0] ?? "all") : (departments.length === 1 ? departments[0]!.id : "");
   const [audience, setAudience] = useState<string>(firstDept);
   const [startFrom, setStartFrom] = useState<"blank" | "copy">("blank");
   const [copyId, setCopyId] = useState(sources[0]?.id ?? "");
@@ -58,7 +61,8 @@ export function ProgramDetailsForm({
   const copySource = sources.find((p) => p.id === copyId);
   // keep a department that isn't offered any more (e.g. set by someone else) selectable
   const offered = initial?.departmentIds?.filter((id) => !departments.some((d) => d.id === id)).length ? [...departments, ...initial.departmentIds.filter((id) => !departments.some((d) => d.id === id)).map((id) => ({ id, name: "Another department" }))] : departments;
-  const dirty = name !== (initial?.name ?? "") || description !== (initial?.description ?? "") || unitName !== startUnit || openRule !== (initial?.openRule ?? "daily");
+  const dirty = name !== (initial?.name ?? "") || description !== (initial?.description ?? "") || unitName !== startUnit || openRule !== (initial?.openRule ?? "daily") || passMark !== (initial === undefined ? 70 : initial.passMark) || audience !== firstDept || startFrom !== "blank";
+  useUnsavedGuard(dirty && !pending);
 
   const submit = (next: boolean) => {
     setError(null);
@@ -67,6 +71,7 @@ export function ProgramDetailsForm({
       // an admin can add more departments; keep them unless the trainer picks a different audience
       const extra = audience === firstDept && initial?.departmentIds && initial.departmentIds.length > 1;
       if (unitChoice === "custom" && customUnit.trim().length < 2) return setError("Type what the program is split into, e.g. Sprint.");
+      if (!audience) return setError("Choose who the program is for.");
       const base = { name, description, unitName, openRule, departmentIds: audience === "all" ? null : extra ? initial!.departmentIds : [audience] };
       const res = creating ? await createProgram({ ...base, start: copying ? copyId : "blank" }) : await updateProgramDetails(mode.programId, { ...base, passMark });
       if (!res.ok) return setError(res.error);
@@ -200,12 +205,7 @@ export function ProgramDetailsForm({
           </Card>
 
           <Card title="Who is it for" titleId="audience">
-            <div role="radiogroup" aria-labelledby="audience" className="grid gap-3 sm:grid-cols-2">
-              {offered.map((d) => (
-                <RadioCard key={d.id} name="audience" checked={audience === d.id} onChange={() => setAudience(d.id)} title={/department/i.test(d.name) ? d.name : `${d.name} department`} body={`Made for ${d.name} trainees`} />
-              ))}
-              <RadioCard name="audience" checked={audience === "all"} onChange={() => setAudience("all")} title="All employees" body="Made for everyone in the company" />
-            </div>
+            <AudiencePicker departments={offered} value={audience} onChange={(v) => (setAudience(v), setError(null))} />
             {initial?.departmentIds && initial.departmentIds.length > 1 && audience === firstDept && (
               <p className="mt-3 text-caption text-tertiary">An admin also assigned this program to {initial.departmentIds.length - 1} other department{initial.departmentIds.length === 2 ? "" : "s"}. They stay assigned unless you pick a different audience.</p>
             )}

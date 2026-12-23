@@ -8,7 +8,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { denied } from "@/server/permissions";
 import { db, schema as s } from "@/db";
-import { notifyUsers } from "@/server/notify";
+import { notifyUsers, settleNotes } from "@/server/notify";
 import { loadAttemptForReview, loadSubmissionForReview, nextInQueue } from "@/server/reviews";
 import { actionUser } from "@/server/session";
 
@@ -23,6 +23,9 @@ const scoreInput = z.object({
   total: z.number().int().min(0).nullish(),
   feedback: z.string().trim().max(FEEDBACK_MAX),
 });
+
+/** This piece of work is dealt with: its "waiting" notification is read for every trainer on the batch. */
+const settleReviewNote = (title: string, u: { firstName: string; lastName: string }) => settleNotes({ events: ["submission_waiting"], href: "/train/reviews", title, body: `${u.firstName} ${u.lastName}`.trim() });
 
 function refresh() {
   revalidatePath("/train", "layout");
@@ -70,6 +73,7 @@ export async function submitScore(input: z.input<typeof scoreInput>): Promise<Re
   if (!updated) return { ok: false, error: "This submission was already reviewed." };
 
   const max = r.rubric.length ? r.rubric.reduce((n, l) => n + l.maxPoints, 0) : (r.activity.config.maxPoints ?? 10);
+  await settleReviewNote(`New submission: ${r.activity.title}`, r.user);
   await notifyUsers([r.user.id], {
     event: "assignment_reviewed",
     title: `${r.activity.title} was reviewed`,
@@ -102,6 +106,7 @@ export async function askForResubmission(input: z.input<typeof resubmitInput>): 
     .where(and(eq(s.submissions.id, submissionId), inArray(s.submissions.status, ["submitted", "under_review"])))
     .returning({ id: s.submissions.id });
   if (!updated) return { ok: false, error: "This submission was already reviewed." };
+  await settleReviewNote(`New submission: ${r.activity.title}`, r.user);
   await notifyUsers([r.user.id], {
     event: "assignment_reviewed",
     title: `Please resubmit ${r.activity.title}`,
@@ -147,6 +152,7 @@ export async function markShortAnswers(input: z.input<typeof marksInput>): Promi
     .where(and(eq(s.assessmentAttempts.id, attemptId), eq(s.assessmentAttempts.needsReview, true)))
     .returning({ id: s.assessmentAttempts.id });
   if (!updated) return { ok: false, error: "These answers were already marked." };
+  await settleReviewNote(`Short answers to mark: ${r.activity.title}`, r.user);
   await settleRetraining(r.attempt.enrolmentId);
   await alertIfBelowPass({ kind: "attempt", enrolmentId: r.attempt.enrolmentId, activityId: r.activity.id, score });
   await notifyUsers([r.user.id], { event: "assignment_reviewed", title: `${r.activity.title} was marked`, body: `Score ${score}%`, href: `/learn/item/${r.activity.id}` });

@@ -9,6 +9,7 @@ import { Badge, type Tone } from "@/components/ui/badge";
 import { Card, CardLink, EmptyState, PageHeader } from "@/components/ui/card";
 import { ProgressBar } from "@/components/ui/progress";
 import { formatRelative } from "@/lib/time";
+import { unitLabel } from "@/lib/units";
 import { requireUser } from "@/server/session";
 import { trainerDashboard, type Attention } from "@/server/staff";
 
@@ -97,7 +98,7 @@ export default async function TrainerDashboard({ searchParams }: { searchParams:
                     {b.name}
                   </Link>
                   <span className="text-caption font-medium text-tertiary">
-                    {plural(b.trainees, "trainee")} · Day {b.day} of {b.plannedDays}
+                    {plural(b.trainees, "trainee")} · {unitLabel(b.unitName, b.day)} of {b.plannedDays}
                   </span>
                 </div>
                 <ProgressBar value={b.percent} expected={b.expected} tone={b.percent + 10 < b.expected ? "warning" : "brand"} label={`${b.name} progress`} height={8} />

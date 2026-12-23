@@ -83,6 +83,7 @@ export default async function TraineeDashboard() {
       events.push({ ymd: istYmd(i.dueAt), time: formatTime(i.dueAt), title: `${i.activity.title} due`, href: `/learn/item/${i.activity.id}` });
     }
   }
+  const undated = state.items.filter((i) => !i.completed && !i.dueAt && !(i.activity.type === "qa" && i.activity.config.startsAt) && i.status !== "locked" && i.status !== "submitted" && !(i.status === "below_pass" && !i.attemptsLeft)).length;
   events.sort((a, b) => a.ymd.localeCompare(b.ymd));
 
   const plans = await loadPlans(active.enrolmentId, { activeOnly: true });
@@ -109,7 +110,7 @@ export default async function TraineeDashboard() {
         <div className="flex min-w-0 flex-col gap-6">
           <OverallScore state={state} />
           <ProgramProgress programs={programs} />
-          <MonthCalendar events={events} todayYmd={istYmd(now)} />
+          <MonthCalendar events={events} todayYmd={istYmd(now)} undated={undated} />
         </div>
       </div>
       {firstRun}
