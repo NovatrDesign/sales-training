@@ -12,11 +12,19 @@ import { Textarea } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
 import { saveAnswers, submitAttempt } from "@/server/actions/learn";
+import { noticeStalePage } from "@/lib/stale-page";
 import { formatClock } from "@/lib/time";
 import { cn } from "@/lib/cn";
 
 export type RunnerQuestion = { id: string; kind: "mcq" | "short"; text: string; options: string[] | null; marks: number };
 type Answers = Record<string, number | string>;
+/** Answers the old page couldn't save after an update, kept in this tab until the refresh. */
+const keptKey = (attemptId: string) => `quiz-unsaved:${attemptId}`;
+const keepAnswers = (attemptId: string, answers: Answers) => {
+  try {
+    sessionStorage.setItem(keptKey(attemptId), JSON.stringify(answers));
+  } catch {}
+};
 export type RunnerMeta = { dayOrder: number; unit: string; label: string; category: Category; subtitle: string; others: string[] };
 
 /**
@@ -29,9 +37,10 @@ export function QuizRunner({ meta, attemptId, title, questions, initial, deadlin
   const [idx, setIdx] = useState(() => Math.max(0, questions.findIndex((q) => initial[q.id] === undefined)));
   const [left, setLeft] = useState(() => (deadlineMs ? Math.max(0, Math.round((deadlineMs - Date.now()) / 1000)) : null));
   const [confirm, setConfirm] = useState(false);
-  const [saveState, setSaveState] = useState<"saved" | "saving" | "error">("saved");
+  const [saveState, setSaveState] = useState<"saved" | "saving" | "error" | "stale">("saved");
   const [pending, start] = useTransition();
   const submitted = useRef(false);
+  const stale = useRef(false);
   const router = useRouter();
   const { toast } = useToast();
   const q = questions[idx]!;
@@ -42,20 +51,50 @@ export function QuizRunner({ meta, attemptId, title, questions, initial, deadlin
   const first = useRef(true);
   useEffect(() => {
     if (first.current) { first.current = false; return; }
+    if (stale.current) return keepAnswers(attemptId, answers);
     setSaveState("saving");
     const t = setTimeout(async () => {
-      const r = await saveAnswers(attemptId, answers).catch(() => ({ ok: false as const, error: "offline" }));
-      setSaveState(r.ok ? "saved" : "error");
+      try {
+        const r = await saveAnswers(attemptId, answers);
+        setSaveState(r.ok ? "saved" : "error");
+      } catch (e) {
+        if (!noticeStalePage(e)) return setSaveState("error");
+        stale.current = true;
+        keepAnswers(attemptId, answers);
+        setSaveState("stale");
+      }
     }, 400);
     return () => clearTimeout(t);
   }, [answers, attemptId]);
+
+  // Bring back answers kept from before a refresh. Setting them also saves them.
+  useEffect(() => {
+    try {
+      const kept = sessionStorage.getItem(keptKey(attemptId));
+      if (!kept) return;
+      sessionStorage.removeItem(keptKey(attemptId));
+      const back = JSON.parse(kept) as Answers;
+      setAnswers((a) => ({ ...a, ...back }));
+    } catch {}
+  }, [attemptId]);
 
   const submit = useCallback(
     (auto: boolean) =>
       start(async () => {
         if (submitted.current) return;
         submitted.current = true;
-        const r = await submitAttempt(attemptId, answers, auto);
+        let r: Awaited<ReturnType<typeof submitAttempt>>;
+        try {
+          r = await submitAttempt(attemptId, answers, auto);
+        } catch (e) {
+          submitted.current = false;
+          if (!noticeStalePage(e)) throw e;
+          stale.current = true;
+          keepAnswers(attemptId, answers);
+          setSaveState("stale");
+          setConfirm(false);
+          return;
+        }
         if (!r.ok) {
           submitted.current = false;
           return toast({ tone: "error", message: r.error });
@@ -111,7 +150,7 @@ export function QuizRunner({ meta, attemptId, title, questions, initial, deadlin
             </span>
           )}
           <span className="text-caption text-muted" aria-live="polite">
-            {saveState === "saving" ? "Saving…" : saveState === "error" ? "Not saved, retrying on next change" : "All answers saved"}
+            {saveState === "saving" ? "Saving…" : saveState === "stale" ? "Refresh the page to save your answers" : saveState === "error" ? "Not saved, retrying on next change" : "All answers saved"}
           </span>
         </div>
       </header>

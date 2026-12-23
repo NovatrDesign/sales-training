@@ -3,6 +3,7 @@ import { Figtree } from "next/font/google";
 import { ToastProvider } from "@/components/ui/toast";
 import { ConfirmProvider } from "@/components/ui/confirm";
 import { UndoProvider } from "@/components/ui/undo";
+import { UpdateNotice } from "@/components/shell/update-notice";
 import "./globals.css";
 
 const figtree = Figtree({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-figtree" });
@@ -22,6 +23,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <UndoProvider>
             <ConfirmProvider>{children}</ConfirmProvider>
           </UndoProvider>
+          <UpdateNotice />
         </ToastProvider>
       </body>
     </html>
