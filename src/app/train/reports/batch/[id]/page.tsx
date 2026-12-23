@@ -94,7 +94,9 @@ export default async function BatchReportPage({ params, searchParams }: { params
                     </Td>
                     <Td>
                       <span className="flex items-center gap-3">
-                        <ProgressBar value={x.percent} expected={x.expected} className="w-24 shrink-0" label={`${x.name} progress`} />
+                        <span className="block w-24 shrink-0">
+                          <ProgressBar value={x.percent} expected={x.expected} label={`${x.name} progress`} />
+                        </span>
                         {x.percent}%
                       </span>
                     </Td>

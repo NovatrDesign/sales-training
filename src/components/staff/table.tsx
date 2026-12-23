@@ -5,7 +5,7 @@ import { cn } from "@/lib/cn";
 export function Table({ head, children, className }: { head: ReactNode[]; children: ReactNode; className?: string }) {
   return (
     <div className={cn("-mx-6 overflow-x-auto", className)}>
-      <table className="w-full min-w-[520px] border-collapse text-left text-body">
+      <table className="w-full min-w-[480px] border-collapse text-left text-body">
         <thead>
           <tr className="border-y border-subtle bg-inset text-caption font-semibold text-muted">
             {head.map((h, i) => (
