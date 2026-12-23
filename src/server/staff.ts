@@ -203,7 +203,7 @@ const avg = (xs: number[]) => (xs.length ? Math.round(xs.reduce((a, b) => a + b,
 
 export async function trainerBatches(userId: string) {
   return db
-    .select({ id: s.batches.id, name: s.batches.name, startDate: s.batches.startDate, departmentId: s.batches.departmentId, programName: s.programs.name })
+    .select({ id: s.batches.id, name: s.batches.name, startDate: s.batches.startDate, departmentId: s.batches.departmentId, programName: s.programs.name, unitName: s.programs.unitName })
     .from(s.batchTrainers)
     .innerJoin(s.batches, eq(s.batches.id, s.batchTrainers.batchId))
     .innerJoin(s.programVersions, eq(s.programVersions.id, s.batches.programVersionId))
@@ -523,7 +523,6 @@ export async function trainerBatchSummaries(userId: string, now = new Date(), al
       name: b.name,
       programName: p.name,
       programId: p.id,
-      unitName: p.unitName,
       selfPaced: p.freeAccess,
       departmentId: b.departmentId,
       department: dept ?? (p.audienceDepartmentIds == null ? "All employees" : "No department"),
