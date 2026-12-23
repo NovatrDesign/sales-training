@@ -78,7 +78,7 @@ export async function assignRetraining(input: z.input<typeof planInput>): Promis
     .returning();
   if (d.itemIds.length) await db.insert(s.retrainingItems).values(d.itemIds.map((activityId, order) => ({ planId: plan!.id, activityId, order })));
   if (row.e.status !== "completed") await db.update(s.enrolments).set({ status: "retraining" }).where(eq(s.enrolments.id, row.e.id));
-  await audit({ actorId: user.id, action: "retraining.assign", targetType: "enrolment", targetId: row.e.id, after: { planId: plan!.id, items: d.itemIds.length, retake: !!d.assessmentId } });
+  await audit({ actorId: user.id, action: "retraining.assign", targetType: "enrolment", targetId: row.e.id, after: { planId: plan!.id, items: d.itemIds.length, retake: !!d.assessmentId, traineeId: row.e.userId, batchName: state.batch.name } });
   await notifyUsers([row.e.userId], {
     event: "retraining_assigned",
     title: "Your trainer set a retraining plan",
@@ -98,9 +98,10 @@ export async function cancelRetraining(planId: string): Promise<{ ok: boolean; e
   const id = z.string().uuid().safeParse(planId);
   if (!id.success) return { ok: false, error: "Plan not found." };
   const [row] = await db
-    .select({ plan: s.retrainingPlans, userId: s.enrolments.userId })
+    .select({ plan: s.retrainingPlans, userId: s.enrolments.userId, batchName: s.batches.name })
     .from(s.retrainingPlans)
     .innerJoin(s.enrolments, eq(s.enrolments.id, s.retrainingPlans.enrolmentId))
+    .innerJoin(s.batches, eq(s.batches.id, s.enrolments.batchId))
     .innerJoin(s.batchTrainers, and(eq(s.batchTrainers.batchId, s.enrolments.batchId), eq(s.batchTrainers.userId, user.id)))
     .where(eq(s.retrainingPlans.id, id.data));
   if (!row) return { ok: false, error: "Plan not found." };
@@ -108,7 +109,7 @@ export async function cancelRetraining(planId: string): Promise<{ ok: boolean; e
   await db.update(s.retrainingPlans).set({ status: "cancelled", cancelledAt: new Date() }).where(eq(s.retrainingPlans.id, row.plan.id));
   const left = await db.query.retrainingPlans.findFirst({ where: and(eq(s.retrainingPlans.enrolmentId, row.plan.enrolmentId), eq(s.retrainingPlans.status, "active")) });
   if (!left) await db.update(s.enrolments).set({ status: "on_track" }).where(and(eq(s.enrolments.id, row.plan.enrolmentId), eq(s.enrolments.status, "retraining")));
-  await audit({ actorId: user.id, action: "retraining.cancel", targetType: "enrolment", targetId: row.plan.enrolmentId, before: { planId: row.plan.id } });
+  await audit({ actorId: user.id, action: "retraining.cancel", targetType: "enrolment", targetId: row.plan.enrolmentId, before: { planId: row.plan.id, traineeId: row.userId, batchName: row.batchName } });
   revalidatePath(`/train/trainees/${row.userId}`);
   revalidatePath("/train", "layout");
   return { ok: true };

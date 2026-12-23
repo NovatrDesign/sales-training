@@ -131,14 +131,20 @@ export async function loadSubmissionForReview(trainerId: string, submissionId: s
     .where(eq(s.submissions.id, submissionId));
   if (!row) return null;
   if (!(await trainerBatchIds(trainerId)).includes(row.batch.id)) return null;
-  const [rubric, history] = await Promise.all([
+  const [rubric, history, program] = await Promise.all([
     db.query.rubricLines.findMany({ where: eq(s.rubricLines.activityId, row.activity.id), orderBy: asc(s.rubricLines.order) }),
     db.query.submissions.findMany({
       where: and(eq(s.submissions.enrolmentId, row.enrolment.id), eq(s.submissions.activityId, row.activity.id), lt(s.submissions.attempt, row.sub.attempt)),
       orderBy: asc(s.submissions.attempt),
     }),
+    db
+      .select({ passMark: s.programs.passMark })
+      .from(s.programVersions)
+      .innerJoin(s.programs, eq(s.programs.id, s.programVersions.programId))
+      .where(eq(s.programVersions.id, row.batch.programVersionId))
+      .then((r) => r[0]),
   ]);
-  return { ...row, rubric, history };
+  return { ...row, rubric, history, passMark: row.batch.passMarkOverride ?? program?.passMark ?? null };
 }
 
 /** An assessment attempt with its short-answer questions, or null if this trainer can't see it. */

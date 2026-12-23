@@ -7,7 +7,8 @@ export type ItemStatus =
   | "locked"
   | "scheduled"
   | "submitted"
-  | "needs_resubmission";
+  | "needs_resubmission"
+  | "below_pass";
 
 export type DayStatus = "upcoming" | "in_progress" | "completed" | "locked";
 
@@ -21,6 +22,7 @@ export const STATUS_BADGE: Record<ItemStatus, { label: string; tone: "success" |
   scheduled: { label: "Scheduled", tone: "info" },
   submitted: { label: "Pending review", tone: "warning" },
   needs_resubmission: { label: "Needs resubmission", tone: "warning" },
+  below_pass: { label: "Below pass", tone: "error" },
 };
 
 export const DAY_BADGE: Record<DayStatus, { label: string; tone: "success" | "brand" | "neutral" }> = {

@@ -170,7 +170,7 @@ function detail(e: Ev, n: Lookup): string {
     case "program.delete_item":
       return `${b.title ?? "An item"} from ${target}`;
     case "program.delete":
-      return `${b.name ?? "A program"}${b.status === "unpublished" ? " (unpublished)" : " (draft)"}`;
+      return `${b.name ?? "A program"}${typeof b.status === "string" ? ` (${b.status})` : ""}`;
     case "program.create":
       return `${target}${a.start === "sheet" ? ", imported from a sheet" : a.copiedFrom ? `, copied from ${a.copiedFrom}` : ""}`;
     case "department.create":
@@ -205,7 +205,13 @@ function detail(e: Ev, n: Lookup): string {
     case "retraining.cancel":
     case "enrolment.update": {
       const en = n.get(e.targetId);
-      return `${en?.name ?? target}${en?.dept ? ` · ${en.dept}` : ""}${e.action === "enrolment.update" && a.status ? ` now ${String(a.status).replace(/_/g, " ")}` : ""}`;
+      // the enrolment goes when its program is deleted; the trainee usually doesn't
+      if (!en) {
+        const who = n.get(a.traineeId ?? b.traineeId)?.name ?? "A trainee";
+        const from = a.batchName ?? b.batchName;
+        return typeof from === "string" ? `${who} · ${from} (deleted)` : `${who} in a batch deleted since`;
+      }
+      return `${en.name}${en.dept ? ` · ${en.dept}` : ""}${e.action === "enrolment.update" && a.status ? ` now ${String(a.status).replace(/_/g, " ")}` : ""}`;
     }
     case "report_schedule.create":
       return `${a.label} to ${arr(a.recipients).join(", ")}`;
@@ -266,7 +272,7 @@ const FIELD_LABEL: Record<string, string> = {
   programs: "Programs",
   title: "Item",
 };
-const HIDE = new Set(["planId", "retake", "batch", "activityId", "shownId"]);
+const HIDE = new Set(["traineeId", "batchName", "planId", "retake", "batch", "activityId", "shownId"]);
 
 function value(key: string, v: unknown, n: Lookup, action: string): string {
   if (v == null || v === "") return "–";

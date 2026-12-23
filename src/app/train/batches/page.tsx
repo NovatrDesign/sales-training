@@ -10,6 +10,7 @@ import { Card, EmptyState, PageHeader } from "@/components/ui/card";
 import { ProgressBar } from "@/components/ui/progress";
 import { cn } from "@/lib/cn";
 import { formatDay, istInstant } from "@/lib/time";
+import { emailConfigured } from "@/server/email";
 import { openBatchesFor, traineePool } from "@/server/batch-form";
 import { db, schema as s } from "@/db";
 import { requireStaff } from "@/server/session";
@@ -129,7 +130,7 @@ export default async function BatchesPage({ searchParams }: { searchParams: Prom
       <Card
         title="New joinees timeline"
         titleId="joinees"
-        action={may["batches.add_trainees"] ? <AddPeopleButton pool={pool} batches={open.batches} enrolled={open.enrolled} label="Add joinee to batch" asLink /> : undefined}
+        action={may["batches.add_trainees"] ? <AddPeopleButton emailOn={emailConfigured()} pool={pool} batches={open.batches} enrolled={open.enrolled} label="Add joinee to batch" asLink /> : undefined}
       >
         {upcoming.length || unassigned.length ? (
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

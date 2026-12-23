@@ -8,6 +8,7 @@ import { trainerBatchIds } from "@/server/reviews";
 import { enrolmentRows, type EnrolmentRow } from "@/server/staff";
 import { statusOf, type TraineeStatus } from "@/server/trainees";
 import { passes } from "@/lib/pass-mark";
+import { progressBasis } from "@/lib/completion";
 
 const name = (u: { firstName: string; lastName: string }) => `${u.firstName} ${u.lastName}`.trim();
 export const weekOf = (d: { order: number; weekNumber: number | null }) => d.weekNumber ?? Math.floor((d.order - 1) / 5) + 1;
@@ -57,7 +58,7 @@ export async function batchReport(trainerId: string, batchId: string) {
       percent: r.percent,
       expected: r.expected,
       quizAvg: quizAvg(st),
-      assignmentsDone: asg.filter((x) => x.submission?.status === "reviewed").length,
+      assignmentsDone: asg.filter((x) => x.completed).length,
       assignmentsTotal: asg.length,
       assignmentAvg: st.scores.assignments,
       attendance: st.scores.attendance.percent,
@@ -167,8 +168,7 @@ export async function traineeReport(trainerId: string, enrolmentId: string) {
     .sort((a, b) => a[0] - b[0])
     .map(([week, ds]) => {
       const its = ds.flatMap((d) => d.items);
-      const req = its.filter((i) => i.activity.required);
-      const basis = req.length ? req : its;
+      const basis = progressBasis(its, (i) => i.activity);
       const tests = its.filter((i) => i.activity.type === "assessment" && i.bestScore != null).map((i) => i.bestScore!);
       const asg = its.filter((i) => i.activity.type === "assignment" && i.bestScore != null).map((i) => i.bestScore!);
       return {
@@ -190,7 +190,7 @@ export async function traineeReport(trainerId: string, enrolmentId: string) {
     passMark,
     status: statusOf(row),
     weeks,
-    assignments: { done: asg.filter((i) => i.submission?.status === "reviewed").length, total: asg.length },
+    assignments: { done: asg.filter((i) => i.completed).length, total: asg.length },
     quizAvg: quizAvg(st),
     remarks,
     plans,

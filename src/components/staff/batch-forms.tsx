@@ -220,7 +220,10 @@ export function CreateBatchForm({
   defaultDepartmentId,
   poolLimit = null,
   today,
+  emailOn,
 }: {
+  /** false when the app can't send emails, so the form doesn't promise one */
+  emailOn: boolean;
   /** Admins only: the trainers to choose from. Null when a trainer creates the batch (they run it). */
   trainers?: { id: string; name: string; email: string }[] | null;
   programs: ProgramOption[];
@@ -359,7 +362,7 @@ export function CreateBatchForm({
                     <Select {...f} value={unlock} onChange={(e) => setUnlock(e.target.value)} disabled={program?.openRule === "all_open"}>
                       {HOURS.map((h) => (
                         <option key={h} value={`day_by_day:${h}`}>
-                          {ownPace ? `At their own pace, due dates from ${hourLabel(h)}` : `One ${(program?.unit ?? "day").toLowerCase()} a day at ${hourLabel(h)}`}
+                          {`${hourLabel(h)} · ${ownPace ? "own pace" : `one ${(program?.unit ?? "day").toLowerCase()} a day`}`}
                         </option>
                       ))}
                       {!ownPace && <option value="all_at_once:9">All at once on the start date</option>}
@@ -437,7 +440,7 @@ export function CreateBatchForm({
             {!everyone && <PeoplePicker pool={pool} value={people} onChange={setPeople} audience={audience} />}
             <p className="mt-3 text-body text-tertiary">
               {traineeCount
-                ? `${traineeCount} trainee${traineeCount === 1 ? "" : "s"} ${everyone ? "will be" : ""} added. They get an email and see the batch on their dashboard when it starts.`.replace("  ", " ")
+                ? `${traineeCount} trainee${traineeCount === 1 ? "" : "s"} ${everyone ? "will be" : ""} added. ${emailOn ? "They get an email and see" : "They see"} the batch on their dashboard when it starts.`.replace("  ", " ")
                 : "You can also add people later from the batch page."}
             </p>
           </Card>
@@ -473,7 +476,9 @@ export function AddPeopleButton({
   label = "Add to batch",
   enrolled = {},
   asLink = false,
+  emailOn,
 }: {
+  emailOn: boolean;
   pool: Person[];
   batches: BatchOption[];
   batchId?: string;
@@ -524,7 +529,7 @@ export function AddPeopleButton({
         dirty={people.length > 0}
         size="md"
         title={batchId ? `Add trainees to ${batches.find((b) => b.id === batchId)?.name ?? "this batch"}` : "Add to batch"}
-        description="They get an email and see the batch on their dashboard."
+        description={emailOn ? "They get an email and see the batch on their dashboard." : "They see the batch on their dashboard. Emails aren't being sent yet."}
         footer={
           <>
             <Button variant="secondary" onClick={close}>

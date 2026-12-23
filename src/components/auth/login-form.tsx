@@ -38,7 +38,7 @@ export function LoginForm({ notice, passwordSignIn = true, sessionDays = 30 }: {
         >
           {(p) => <PasswordInput {...p} name="password" autoComplete="current-password" className="h-[46px]" required />}
         </Field>
-        <Checkbox name="remember" label={`Keep me signed in for ${sessionDays === 1 ? "a day" : `${sessionDays} days`}`} defaultChecked />
+        <Checkbox name="remember" label={`Keep me signed in for ${sessionDays === 1 ? "a day" : `${sessionDays} days`}`} defaultChecked={state?.values?.remember !== "false"} />
         <Button type="submit" size="lg" loading={pending} iconRight={!pending && <ArrowRight className="size-4" aria-hidden />}>
           Sign in
         </Button>

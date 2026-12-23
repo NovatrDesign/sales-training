@@ -54,7 +54,7 @@ export function ContinueLearning({ state }: { state: ProgramState }) {
         <span className="text-body font-semibold text-white">{next.percent}%</span>
       </div>
       <LinkButton href={`/learn/item/${a.id}`} variant="inverse" className="mt-5" iconRight={<ChevronRight className="size-4" aria-hidden />}>
-        {next.percent > 0 ? "Resume" : "Start"}
+        {next.status === "needs_resubmission" ? "Resubmit" : next.status === "below_pass" ? "Retake" : next.percent > 0 ? "Resume" : "Start"}
       </LinkButton>
     </section>
   );
@@ -96,7 +96,7 @@ export function TrainingTimeline({ state }: { state: ProgramState }) {
 }
 
 export function TodayAndPending({ state, now }: { state: ProgramState; now: Date }) {
-  const rank = { overdue: 0, due_today: 1, needs_resubmission: 2, in_progress: 3, submitted: 5, scheduled: 4, not_started: 6, locked: 9, completed: 9 } as const;
+  const rank = { overdue: 0, due_today: 1, needs_resubmission: 2, below_pass: 2, in_progress: 3, submitted: 5, scheduled: 4, not_started: 6, locked: 9, completed: 9 } as const;
   const open = state.days
     .filter((d) => d.status === "in_progress" || d.status === "completed")
     .flatMap((d) => d.items)

@@ -16,7 +16,7 @@ import { LinkButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { categoryOf, iconOf, TYPE_LABEL } from "@/lib/categories";
 import { cn } from "@/lib/cn";
-import { ASSIGNMENT_PASS_PERCENT } from "@/lib/scoring";
+import { passPointsFor } from "@/lib/completion";
 import { formatDay, formatDuration, formatTime } from "@/lib/time";
 import { loadCurriculum, type Curriculum } from "@/server/programs";
 
@@ -209,7 +209,7 @@ async function Body({ a, passMark }: { a: Activity; passMark: number | null }) {
               ))}
             </dl>
             <p className="mt-4 text-body text-secondary">
-              {[cf.shuffle && "Questions are shuffled", cf.showAnswers ? "Answers are shown after submitting" : "Answers stay hidden after submitting", a.lockUntilLecturesDone && "Opens after the day's videos", cf.openBy === "batch" && "Trainer opens it for the batch", cf.openBy === "trainee" && "Trainer approves each trainee"].filter(Boolean).join(" · ")}.
+              {[cf.shuffle && "Questions are shuffled", cf.showAnswers ? "Answers are shown once a trainee passes or has no attempts left" : "Answers stay hidden after submitting", a.lockUntilLecturesDone && "Opens after the day's videos", cf.openBy === "batch" && "Trainer opens it for the batch", cf.openBy === "trainee" && "Trainer approves each trainee"].filter(Boolean).join(" · ")}.
             </p>
           </Card>
           {qs.length ? (
@@ -269,7 +269,7 @@ async function Body({ a, passMark }: { a: Activity; passMark: number | null }) {
                 </li>
               ))}
             </ul>
-            <p className="mt-3 text-caption text-tertiary">Passing needs {Math.ceil((max * ASSIGNMENT_PASS_PERCENT) / 100)} points ({ASSIGNMENT_PASS_PERCENT}%).</p>
+            <p className="mt-3 text-caption text-tertiary">{passMark == null ? "This program has no pass mark." : `Passing needs ${passPointsFor(max, passMark)} points (${passMark}%).`}</p>
           </Card>
         </>
       );

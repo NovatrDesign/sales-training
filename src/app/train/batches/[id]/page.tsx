@@ -17,6 +17,7 @@ import { Card, CardLink, EmptyState, PageHeader, StatCard } from "@/components/u
 import { ProgressBar } from "@/components/ui/progress";
 import { db, schema as s } from "@/db";
 import { dayUnlockAt, formatDay, formatRelative, formatTime, istInstant, istYmd } from "@/lib/time";
+import { emailConfigured } from "@/server/email";
 import { batchAudience, traineePool } from "@/server/batch-form";
 import { loadProgramStates } from "@/server/learning";
 import { requireStaff } from "@/server/session";
@@ -162,7 +163,7 @@ export default async function BatchDetail({ params }: { params: Promise<{ id: st
               </LinkButton>
             )}
             {nudgeable.length > 0 && !isAdmin && may["nudges.send"] && <NudgeButton batchId={b.id} batchName={b.name} programName={b.programName} candidates={nudgeable} />}
-            {b.state !== "completed" && may["batches.add_trainees"] && <AddPeopleButton pool={pool} batches={[{ id: b.id, name: b.name, audience }]} batchId={b.id} enrolled={{ [b.id]: b.rows.map((r) => r.userId) }} label="Add trainees" />}
+            {b.state !== "completed" && may["batches.add_trainees"] && <AddPeopleButton emailOn={emailConfigured()} pool={pool} batches={[{ id: b.id, name: b.name, audience }]} batchId={b.id} enrolled={{ [b.id]: b.rows.map((r) => r.userId) }} label="Add trainees" />}
           </>
         }
       />

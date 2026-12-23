@@ -42,13 +42,13 @@ export async function traineePerformance(userId: string) {
   // graded work that is open to the trainee
   const graded = st.items.filter((i) => (i.activity.type === "assessment" || i.activity.type === "assignment") && i.status !== "locked");
   const results: ResultRow[] = graded
-    .filter((i) => i.activity.type !== "assignment" || i.submission)
+    .filter((i) => i.activity.type !== "assignment" || i.turnedIn)
     .map((i) => {
       const t = i.activity.type;
       let result: ResultRow["result"];
       if (t === "assessment" && pending.has(i.activity.id) && i.bestScore == null) result = { label: "Being marked", tone: "warning" };
       else if (i.bestScore != null) result = passMark == null ? { label: `${i.bestScore}%`, tone: "neutral" } : i.bestScore >= passMark ? { label: "Passed", tone: "success" } : { label: "Below pass mark", tone: "error" };
-      else if (t === "assignment") result = { label: i.submission?.status === "needs_resubmission" ? "Resubmit" : "Being reviewed", tone: "warning" };
+      else if (t === "assignment") result = { label: i.turnedIn?.status === "needs_resubmission" ? "Resubmit" : "Being reviewed", tone: "warning" };
       else result = { label: "Not taken", tone: "neutral" };
       return {
         id: i.activity.id,
@@ -62,7 +62,7 @@ export async function traineePerformance(userId: string) {
 
   const assignments = st.items
     .filter((i) => i.activity.type === "assignment" && i.status !== "locked")
-    .map((i) => ({ id: i.activity.id, title: i.activity.title, dueAt: i.dueAt, status: i.status, submission: i.submission?.status ?? null, score: i.bestScore }));
+    .map((i) => ({ id: i.activity.id, title: i.activity.title, dueAt: i.dueAt, status: i.status, submission: i.turnedIn?.status ?? null, done: i.completed, score: i.bestScore }));
 
   // score trend: average of scored work per week, for weeks that have opened
   const byWeek = new Map<number, ItemState[]>();

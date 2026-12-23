@@ -34,22 +34,27 @@ export function AssignmentView({
   allowResubmission,
   rubric,
   submission,
+  previous,
   blobEnabled,
   dueLabel,
 }: {
   activityId: string;
   steps: string[];
   maxPoints: number;
-  passPoints: number;
+  /** null when the program has no pass mark */
+  passPoints: number | null;
   allowResubmission: boolean;
   rubric: { id: string; label: string; maxPoints: number }[];
   submission: Sub;
+  /** what the trainer last saw, while `submission` is a draft of the next try */
+  previous: Sub;
   blobEnabled: boolean;
   dueLabel: string | null;
 }) {
   const reviewed = submission?.status === "reviewed";
   const waiting = submission?.status === "submitted" || submission?.status === "under_review";
   const canResubmit = submission?.status === "needs_resubmission" || (reviewed && allowResubmission && submission!.attempt < 2);
+  const seen = previous ?? submission;
   const [editing, setEditing] = useState(!submission || submission.status === "draft");
   const fresh = !submission || submission.status === "draft";
   const [files, setFiles] = useState<SubmissionFile[]>(fresh ? (submission?.files ?? []) : []);
@@ -86,19 +91,19 @@ export function AssignmentView({
             ))}
           </ol>
           <p className="mt-4 text-caption text-muted">
-            Scored out of {maxPoints} points. Pass mark {passPoints} / {maxPoints}.{dueLabel && ` Due ${dueLabel}.`}
+            Scored out of {maxPoints} points.{passPoints != null && ` Pass mark ${passPoints} / ${maxPoints}.`}{dueLabel && ` Due ${dueLabel}.`}
           </p>
         </section>
       )}
 
-      {reviewed && submission && <Feedback submission={submission} rubric={rubric} maxPoints={maxPoints} passPoints={passPoints} />}
+      {seen?.status === "reviewed" && <Feedback submission={seen} rubric={rubric} maxPoints={maxPoints} passPoints={passPoints} />}
 
-      {submission?.status === "needs_resubmission" && (
+      {seen?.status === "needs_resubmission" && (
         <section className="rounded-xl border border-[#fedf89] bg-warning-bg p-5 text-body text-warning" role="status">
           <p className="flex items-center gap-2 font-semibold">
             <RotateCcw className="size-4" aria-hidden /> Your trainer asked for a resubmission
           </p>
-          {submission.feedback && <p className="mt-2 text-body">{submission.feedback}</p>}
+          {seen.feedback && <p className="mt-2 text-body">{seen.feedback}</p>}
         </section>
       )}
 
@@ -127,7 +132,7 @@ export function AssignmentView({
           ) : (
             <>
               <h2 id="upload-title" className="text-title-md font-semibold text-primary">
-                {submission && !fresh ? "Your resubmission" : "Your submission"}
+                {(submission && !fresh) || previous ? "Your resubmission" : "Your submission"}
               </h2>
               <div className="mt-4 flex flex-col gap-4">
                 <FileDropzone files={files} onChange={setFiles} blobEnabled={blobEnabled} />
@@ -179,8 +184,8 @@ function SubmittedFiles({ files, link }: { files: SubmissionFile[]; link: string
 }
 
 /** Assignment feedback (Handoff 1264:4031). Shows the reviewer's name (decision Q8). */
-function Feedback({ submission, rubric, maxPoints, passPoints }: { submission: NonNullable<Sub>; rubric: { id: string; label: string; maxPoints: number }[]; maxPoints: number; passPoints: number }) {
-  const passed = (submission.score ?? 0) >= passPoints;
+function Feedback({ submission, rubric, maxPoints, passPoints }: { submission: NonNullable<Sub>; rubric: { id: string; label: string; maxPoints: number }[]; maxPoints: number; passPoints: number | null }) {
+  const passed = passPoints == null ? null : (submission.score ?? 0) >= passPoints;
   return (
     <section className="rounded-xl border border-subtle bg-surface p-6" aria-labelledby="fb-title">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -197,7 +202,7 @@ function Feedback({ submission, rubric, maxPoints, passPoints }: { submission: N
           <p className="text-display font-bold text-primary">
             {submission.score} <span className="text-title-md font-semibold text-muted">/ {maxPoints}</span>
           </p>
-          <Badge tone={passed ? "success" : "error"}>{passed ? "Passed" : "Below pass"}</Badge>
+          {passed != null && <Badge tone={passed ? "success" : "error"}>{passed ? "Passed" : "Below pass"}</Badge>}
         </div>
       </div>
       {rubric.length > 0 && submission.rubricScores && Object.keys(submission.rubricScores).length > 0 && (

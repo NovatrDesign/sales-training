@@ -65,7 +65,7 @@ export default async function BatchReportPage({ params, searchParams }: { params
         <StatCard label="Attendance" value={pc(s.attendance)} sub="live Q&A sessions" />
       </div>
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-[26px] lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-[26px] xl:grid-cols-[minmax(0,1fr)_340px]">
         <Card
           title="Scores by trainee"
           titleId="scores"
@@ -94,7 +94,9 @@ export default async function BatchReportPage({ params, searchParams }: { params
                     </Td>
                     <Td>
                       <span className="flex items-center gap-3">
-                        <ProgressBar value={x.percent} expected={x.expected} className="w-24" label={`${x.name} progress`} />
+                        <span className="block w-24 shrink-0">
+                          <ProgressBar value={x.percent} expected={x.expected} label={`${x.name} progress`} />
+                        </span>
                         {x.percent}%
                       </span>
                     </Td>
@@ -141,7 +143,7 @@ export default async function BatchReportPage({ params, searchParams }: { params
                 ))}
               </ul>
             ) : (
-              <p className="text-body text-tertiary">{r.videosOpen ? "Every video that has opened has been watched in full." : "Shows once the first videos open."}</p>
+              <p className="text-body text-tertiary">{r.videosOpen ? "Everyone has finished every video that has opened, by watching it or marking it complete." : "Shows once the first videos open."}</p>
             )}
           </Card>
           <Card title="Ratings" titleId="ratings" action={<span className="text-caption text-tertiary">Anonymous</span>}>

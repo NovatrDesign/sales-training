@@ -32,7 +32,7 @@ export function itemMeta(i: ItemState, now = new Date()) {
   if (i.status === "overdue" && i.dueAt) {
     const days = Math.max(1, Math.round((now.getTime() - i.dueAt.getTime()) / 86_400_000));
     parts.push(now.getTime() - i.dueAt.getTime() < 86_400_000 ? `overdue since ${formatTime(i.dueAt)}` : `overdue by ${days} day${days > 1 ? "s" : ""}`);
-  } else if (i.dueAt && !i.completed && i.status !== "submitted") {
+  } else if (i.dueAt && !i.completed && i.status !== "submitted" && i.status !== "below_pass") {
     parts.push(istYmd(i.dueAt) === istYmd(now) ? `due today, ${formatTime(i.dueAt)}` : `due ${formatDay(i.dueAt)}`);
   } else if (i.activity.type === "qa" && i.activity.config.startsAt) {
     parts.push(`${formatDay(new Date(i.activity.config.startsAt))}, ${formatTime(new Date(i.activity.config.startsAt))}`);

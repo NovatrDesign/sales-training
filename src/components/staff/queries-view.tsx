@@ -21,10 +21,12 @@ import { getOrgSettings } from "@/server/org-settings";
 export type Filter = "open" | "answered" | "all";
 const HOUR = 3_600_000;
 
-/** "2 h", "1 d" — the age chip on each query. */
+/** "3 min", "2 h", "1 d" — the age chip on each query. */
 function age(from: Date, now: Date) {
-  const h = Math.max(0, Math.floor((now.getTime() - from.getTime()) / HOUR));
-  return h < 24 ? `${Math.max(1, h)} h` : `${Math.floor(h / 24)} d`;
+  const ms = Math.max(0, now.getTime() - from.getTime());
+  if (ms < HOUR) return `${Math.max(1, Math.floor(ms / 60_000))} min`;
+  const h = Math.floor(ms / HOUR);
+  return h < 24 ? `${h} h` : `${Math.floor(h / 24)} d`;
 }
 
 const itemLabel = (a: { type: (typeof s.activities.$inferSelect)["type"]; typeIndex: number }) => `${TYPE_LABEL[a.type === "reading" ? "lecture" : a.type]} ${a.typeIndex}`;

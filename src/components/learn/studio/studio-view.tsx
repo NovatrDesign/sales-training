@@ -12,6 +12,7 @@ import { STATUS_BADGE } from "@/server/learning-badges";
 import { getTraineeEnrolments, loadProgramStates, type DayState, type ItemState, type ProgramState } from "@/server/learning";
 import { ProgramCards, type ProgramCard } from "./program-cards";
 import { cn } from "@/lib/cn";
+import { isGraded } from "@/lib/completion";
 import { ViewToggle } from "@/components/ui/view-toggle";
 import { viewOf } from "@/server/view";
 
@@ -72,9 +73,12 @@ function meta(i: ItemState) {
   else if (a.type === "reading" && a.config.pages) parts.push(`${a.config.pages} ${a.config.format === "slides" ? "slides" : "pages"}`);
   else if (a.type === "assessment" && a.config.timeLimitMinutes) parts.push(`${a.config.timeLimitMinutes} min`);
   else if (a.type === "qa" && a.config.startsAt) parts.push(`${formatDay(new Date(a.config.startsAt))}, ${formatTime(new Date(a.config.startsAt))}`, a.config.room);
-  if (i.dueAt && !i.completed && i.status !== "due_today" && i.status !== "submitted") parts.push(i.status === "overdue" ? "overdue" : `due ${formatDay(i.dueAt)}`);
+  if (i.dueAt && !i.completed && i.status !== "due_today" && i.status !== "submitted" && i.status !== "below_pass") parts.push(i.status === "overdue" ? "overdue" : `due ${formatDay(i.dueAt)}`);
   return parts.filter(Boolean).join(" · ");
 }
+
+/** Extra material that doesn't count towards progress. Graded work always counts. */
+const isOptional = (i: ItemState) => !i.activity.required && !isGraded(i.activity);
 
 function ItemChip({ i }: { i: ItemState }) {
   if (i.status === "completed") return <Badge tone="success">Completed</Badge>;
@@ -177,7 +181,7 @@ export async function StudioView({ userId, selected }: { userId: string; selecte
 
   const unit = state.program.unitName;
   const { groups, weeks, short, eyebrow } = names(state);
-  const optional = state.items.filter((i) => !i.activity.required);
+  const optional = state.items.filter(isOptional);
   const showOptional = optional.length > 0 && optional.length < state.items.length;
   const day =
     selected === "optional" ? null : selected === "current" ? (state.currentDay ?? state.days[0] ?? null) : (state.days.find((d) => d.day.order === selected) ?? null);
@@ -308,13 +312,13 @@ export async function StudioView({ userId, selected }: { userId: string; selecte
               </header>
               <div className="flex flex-col gap-6 p-5 sm:p-7">
                 {state.days
-                  .filter((d) => d.items.some((i) => !i.activity.required))
+                  .filter((d) => d.items.some(isOptional))
                   .map((d) => (
                     <div key={d.day.id}>
                       <h2 className="mb-3 text-body font-medium text-tertiary">
                         {eyebrow.get(d.day.order)} · {d.day.title}
                       </h2>
-                      <ActivityList items={d.items.filter((i) => !i.activity.required)} unit={unit} label={`Optional in ${eyebrow.get(d.day.order)}`} />
+                      <ActivityList items={d.items.filter(isOptional)} unit={unit} label={`Optional in ${eyebrow.get(d.day.order)}`} />
                     </div>
                   ))}
               </div>

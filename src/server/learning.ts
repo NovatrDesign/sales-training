@@ -6,6 +6,7 @@ import { db, schema as s } from "@/db";
 import { dayUnlockAt, formatDateTime, istYmd, planStart } from "@/lib/time";
 import { categoryOf, TYPE_LABEL, type Category } from "@/lib/categories";
 import { average, overallScore } from "@/lib/scoring";
+import { assessmentDone, progressBasis } from "@/lib/completion";
 import { unitLabel } from "@/lib/units";
 
 /* ───────────────────────── Types ───────────────────────── */
@@ -33,6 +34,10 @@ export type ItemState = {
   dueAt: Date | null;
   upNext: boolean;
   submission: typeof s.submissions.$inferSelect | null;
+  /** the latest submission the trainer has seen: skips a draft started after it */
+  turnedIn: typeof s.submissions.$inferSelect | null;
+  /** assessments: attempts still allowed, with the extra ones from retraining plans. Null for other items. */
+  attemptsLeft: number | null;
   bestScore: number | null;
   attended: boolean;
 };
@@ -95,6 +100,7 @@ type StateData = {
   attempts: (typeof s.assessmentAttempts.$inferSelect)[];
   attend: (typeof s.attendance.$inferSelect)[];
   access: (typeof s.assessmentAccess.$inferSelect)[];
+  retakes: { enrolmentId: string; assessmentId: string | null; status: (typeof s.retrainingPlans.$inferSelect)["status"] }[];
 };
 
 /**
@@ -111,7 +117,7 @@ async function fetchStateData(pairs: { enrolmentId: string; userId: string }[]):
     .from(s.batches)
     .innerJoin(s.enrolments, eq(s.enrolments.batchId, s.batches.id))
     .where(inArray(s.enrolments.id, ids));
-  const [heads, dayRows, acts, secs, progress, subs, attempts, attend, access] = await Promise.all([
+  const [heads, dayRows, acts, secs, progress, subs, attempts, attend, access, retakes] = await Promise.all([
     db
       .select({ enrolment: s.enrolments, batch: s.batches, version: s.programVersions, program: s.programs })
       .from(s.enrolments)
@@ -144,6 +150,10 @@ async function fetchStateData(pairs: { enrolmentId: string; userId: string }[]):
       .innerJoin(s.enrolments, eq(s.enrolments.batchId, s.assessmentAccess.batchId))
       .where(inArray(s.enrolments.id, ids))
       .then((r) => [...new Map(r.map((y) => [y.x.id, y.x])).values()]),
+    db
+      .select({ enrolmentId: s.retrainingPlans.enrolmentId, assessmentId: s.retrainingPlans.assessmentId, status: s.retrainingPlans.status })
+      .from(s.retrainingPlans)
+      .where(and(inArray(s.retrainingPlans.enrolmentId, ids), isNotNull(s.retrainingPlans.assessmentId))),
   ]);
   const owner = new Map(pairs.map((p) => [p.enrolmentId, p.userId]));
   for (const h of heads) {
@@ -161,6 +171,7 @@ async function fetchStateData(pairs: { enrolmentId: string; userId: string }[]):
       attempts: attempts.filter((x) => x.enrolmentId === id),
       attend: attend.filter((x) => x.enrolmentId === id),
       access: access.filter((x) => x.batchId === h.batch.id && (x.enrolmentId == null || x.enrolmentId === id)),
+      retakes: retakes.filter((x) => x.enrolmentId === id),
     });
   }
   return out;
@@ -178,10 +189,13 @@ export async function computeProgramState(enrolmentId: string, userId: string, n
   return d ? buildProgramState(d, now) : null;
 }
 
-function buildProgramState({ enrolment, batch, version, program, dayRows, acts, secs, progress, subs, attempts, attend, access }: StateData, now: Date) {
+function buildProgramState({ enrolment, batch, version, program, dayRows, acts, secs, progress, subs, attempts, attend, access, retakes }: StateData, now: Date) {
   const progressBy = new Map(progress.map((p) => [p.activityId, p]));
   const subBy = new Map<string, typeof s.submissions.$inferSelect>();
   for (const sub of subs) if (!subBy.has(sub.activityId)) subBy.set(sub.activityId, sub); // latest attempt
+  const turnedInBy = new Map<string, typeof s.submissions.$inferSelect>();
+  for (const sub of subs) if (sub.status !== "draft" && !turnedInBy.has(sub.activityId)) turnedInBy.set(sub.activityId, sub);
+  const reviewed = new Set(subs.filter((x) => x.status === "reviewed").map((x) => x.activityId));
   const bestReviewed = new Map<string, number>();
   for (const sub of subs) if (sub.status === "reviewed" && sub.score != null) bestReviewed.set(sub.activityId, Math.max(bestReviewed.get(sub.activityId) ?? 0, sub.score));
   const bestAttempt = new Map<string, number>();
@@ -191,13 +205,19 @@ function buildProgramState({ enrolment, batch, version, program, dayRows, acts, 
     if (a.score != null) bestAttempt.set(a.activityId, Math.max(bestAttempt.get(a.activityId) ?? 0, a.score));
   }
   const attended = new Set(attend.map((a) => a.activityId));
+  const passMark = batch.passMarkOverride ?? program.passMark;
+  const retrained = new Set(retakes.filter((x) => x.status === "completed").map((x) => x.assessmentId));
 
   const isComplete = (a: typeof s.activities.$inferSelect) => {
     switch (a.type) {
       case "assignment":
-        return subBy.get(a.id)?.status === "reviewed";
+        return reviewed.has(a.id); // stays done while a second try is drafted or waiting
       case "assessment":
-        return anyAttempt.has(a.id);
+        return assessmentDone(
+          attempts.filter((x) => x.activityId === a.id).map((x) => x.score),
+          passMark,
+          retrained.has(a.id),
+        );
       case "qa":
         return attended.has(a.id);
       default:
@@ -230,17 +250,19 @@ function buildProgramState({ enrolment, batch, version, program, dayRows, acts, 
       const label = `${TYPE_LABEL[a.type === "reading" ? "lecture" : a.type]} ${a.typeIndex}`;
       const p = progressBy.get(a.id);
       const sub = subBy.get(a.id) ?? null;
+      const turnedIn = turnedInBy.get(a.id) ?? null;
       const completed = isComplete(a);
+      const attempted = a.type === "assessment" && anyAttempt.has(a.id);
       const dueAt = a.dueOffsetMinutes != null ? new Date(planAt.getTime() + a.dueOffsetMinutes * 60_000) : null;
 
       let lockReason: string | null = null;
       if (timeLocked) lockReason = `Unlocks ${formatDateTime(unlockAt).replace(", ", " at ")}`;
       else if (prereqReason) lockReason = prereqReason;
-      else if (!free && a.lockUntilLecturesDone && !lecturesDone && !completed) lockReason = "Watch the lectures first";
+      else if (!free && a.lockUntilLecturesDone && !lecturesDone && !completed && !attempted) lockReason = "Watch the lectures first";
       // assessments a trainer or admin opens (for the batch, or per trainee on request)
       const openBy = a.type === "assessment" ? (a.config.openBy ?? "auto") : "auto";
       let approval: ItemState["approval"] = null;
-      if (openBy !== "auto" && !completed && !lockReason) {
+      if (openBy !== "auto" && !completed && !attempted && !lockReason) {
         const mine = access.filter((x) => x.activityId === a.id);
         const open = mine.some((x) => x.status === "approved" && (x.enrolmentId == null || x.enrolmentId === enrolment.id));
         if (!open) {
@@ -251,9 +273,11 @@ function buildProgramState({ enrolment, batch, version, program, dayRows, acts, 
       }
 
       let status: ItemStatus;
-      if (completed) status = "completed";
+      if (completed && (sub?.status === "submitted" || sub?.status === "under_review")) status = "submitted"; // a second try is waiting
+      else if (completed) status = "completed";
       else if (lockReason) status = "locked";
-      else if (sub?.status === "needs_resubmission") status = "needs_resubmission";
+      else if (attempted) status = attempts.some((x) => x.activityId === a.id && x.needsReview) ? "submitted" : "below_pass";
+      else if (turnedIn?.status === "needs_resubmission") status = "needs_resubmission";
       else if (sub && (sub.status === "submitted" || sub.status === "under_review")) status = "submitted";
       else if (dueAt && now > dueAt) status = "overdue";
       else if (dueAt && istYmd(dueAt) === today) status = "due_today";
@@ -287,6 +311,11 @@ function buildProgramState({ enrolment, batch, version, program, dayRows, acts, 
         dueAt,
         upNext: false,
         submission: sub,
+        turnedIn,
+        attemptsLeft:
+          a.type === "assessment"
+            ? Math.max(0, (a.config.attempts ?? 1) + retakes.filter((x) => x.assessmentId === a.id && x.status !== "cancelled").length - attempts.filter((x) => x.activityId === a.id).length)
+            : null,
         bestScore,
         attended: attended.has(a.id),
       };
@@ -309,7 +338,7 @@ function buildProgramState({ enrolment, batch, version, program, dayRows, acts, 
     });
 
     if (!blocker) {
-      const firstReq = items.find((i) => i.activity.required && !i.completed);
+      const firstReq = items.find((i) => i.activity.required && !i.completed && !(i.activity.type === "assessment" && anyAttempt.has(i.activity.id)));
       if (firstReq) blocker = { label: firstReq.label };
     }
   }
@@ -319,13 +348,12 @@ function buildProgramState({ enrolment, batch, version, program, dayRows, acts, 
   const currentDay = [...days].reverse().find((d) => d.status === "in_progress" || d.status === "completed") ?? days[0] ?? null;
 
   // Up next: first actionable item in the current day, else the earliest open day with work left.
-  const actionable = (i: ItemState) => !i.completed && i.status !== "locked" && i.status !== "submitted";
+  const actionable = (i: ItemState) => !i.completed && i.status !== "locked" && i.status !== "submitted" && !(i.status === "below_pass" && !i.attemptsLeft);
   const upNext =
     currentDay?.items.find(actionable) ?? days.filter((d) => d.status === "in_progress").flatMap((d) => d.items).find(actionable) ?? null;
   if (upNext) upNext.upNext = true;
 
-  const required = allItems.filter((i) => i.activity.required);
-  const basis = required.length ? required : allItems;
+  const basis = progressBasis(allItems, (i) => i.activity);
   const percent = basis.length ? Math.round((basis.filter((i) => i.completed).length / basis.length) * 100) : 0;
 
   // Scores (PRD 8.3). Attendance is shown beside the score, not weighted (decision Q7).
@@ -353,6 +381,9 @@ function buildProgramState({ enrolment, batch, version, program, dayRows, acts, 
     stats: {
       done: allItems.filter((i) => i.completed).length,
       total: allItems.length,
+      /** the items the percentage is worked out from */
+      countedDone: basis.filter((i) => i.completed).length,
+      countedTotal: basis.length,
       daysComplete: days.filter((d) => d.status === "completed").length,
       percent,
     },
