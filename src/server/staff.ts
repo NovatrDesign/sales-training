@@ -113,7 +113,7 @@ export async function enrolmentRows(where: { batchIds?: string[]; userId?: strin
   for (const vid of versionIds) {
     const vDays = dayRows.filter((d) => d.versionId === vid);
     const vActs = acts.filter((a) => vDays.some((d) => d.id === a.dayId));
-    const basis = progressBasis(vActs, (a) => a);
+    const basis = progressBasis(vActs, (a) => a, rows.find((r) => r.v.id === vid)!.v);
     const basisIds = new Set(basis.map((a) => a.id));
     byVersion.set(vid, { dayActs: vDays.map((d) => vActs.filter((a) => a.dayId === d.id && basisIds.has(a.id))), basis });
   }

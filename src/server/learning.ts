@@ -353,7 +353,7 @@ function buildProgramState({ enrolment, batch, version, program, dayRows, acts, 
     currentDay?.items.find(actionable) ?? days.filter((d) => d.status === "in_progress").flatMap((d) => d.items).find(actionable) ?? null;
   if (upNext) upNext.upNext = true;
 
-  const basis = progressBasis(allItems, (i) => i.activity);
+  const basis = progressBasis(allItems, (i) => i.activity, version);
   const percent = basis.length ? Math.round((basis.filter((i) => i.completed).length / basis.length) * 100) : 0;
 
   // Scores (PRD 8.3). Attendance is shown beside the score, not weighted (decision Q7).

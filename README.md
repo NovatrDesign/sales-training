@@ -146,8 +146,10 @@ Other rules implemented from the PRD:
 - **Scores**: quizzes 20%, assessments 40%, assignments 30%, activities 10%. Empty buckets are
   left out and the weights rescaled. Quizzes, assessments and assignments all
   use the program's pass mark (the retake mark of a retraining plan can differ).
-- **Progress**: required videos plus every quiz, assessment and assignment (everything, when no
-  video is required). A quiz or assessment counts once it's passed (or its retraining plan is
+- **Progress**: required videos plus every quiz, assessment, assignment, PDF, slide deck, reading
+  and activity (everything, when no video is required). Optional videos and live Q&A don't count.
+  Versions published before 25 December 2026 only count required videos and graded work, so nobody
+  already on one saw their progress change (`COUNT_ALL_FROM`). A quiz or assessment counts once it's passed (or its retraining plan is
   finished, or once attempted when the program has no pass mark); an assignment once it's
   reviewed. The rules live in `src/lib/completion.ts`. The right answers to a quiz stay hidden
   until the trainee passes or runs out of attempts.
