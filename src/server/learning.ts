@@ -378,6 +378,8 @@ function buildProgramState({ enrolment, batch, version, program, dayRows, acts, 
     upNext,
     started: now >= firstUnlock,
     startsAt: firstUnlock,
+    /** the raw records behind this, for streaks and badges (src/server/motivation.ts) */
+    history: { progress, attempts, subs },
     stats: {
       done: allItems.filter((i) => i.completed).length,
       total: allItems.length,

@@ -5,6 +5,8 @@ import type { SerializableNav } from "@/components/shell/sidebar";
 import { db, schema as s } from "@/db";
 import { getTraineeEnrolments, loadProgramState } from "@/server/learning";
 import { requireUser } from "@/server/session";
+import { loadMotivation } from "@/server/motivation";
+import { Celebrate } from "@/components/sketch/celebrate";
 import { formatTime } from "@/lib/time";
 import { effectiveOpenRule, openingPoint, unitLabel } from "@/lib/units";
 
@@ -37,6 +39,8 @@ export default async function TraineeLayout({ children }: { children: React.Reac
     state?.items.map((i) => ({ title: i.activity.title, meta: `${i.label} · ${unitLabel(i.unit, i.dayOrder)}`, href: `/learn/item/${i.activity.id}` })) ?? [];
   const opening = state && openingPoint(state.program.unitName, state.days.length, effectiveOpenRule(state.program, state.batch.unlockRule), formatTime(state.startsAt));
 
+  const motivation = state?.started ? await loadMotivation(state) : null;
+
   return (
     <AppShell
       portal="trainee"
@@ -53,6 +57,7 @@ export default async function TraineeLayout({ children }: { children: React.Reac
       }
     >
       {children}
+      {motivation && <Celebrate key={state!.enrolment.id} storageKey={`novatr-celebrated:${state!.enrolment.id}`} events={motivation.events} hold={!user.welcomeSeenAt} />}
     </AppShell>
   );
 }

@@ -10,20 +10,38 @@ import { ItemStatusBadge } from "../status";
 import { dayLabel, itemMeta, kindLabel } from "../item-meta";
 import { cn } from "@/lib/cn";
 import { PendingList } from "./pending-list";
+import { Sketch } from "@/components/sketch/sketch";
+import type { Pose } from "@/lib/sketch";
+
+type Guide = { pose: Pose; line: string };
+
+/** Sketch in the corner of the dark card: standing in a pool of light, as a black cat can't be seen on dark purple. */
+function GuideCorner({ guide }: { guide: Guide }) {
+  return (
+    <div className="relative mt-6 flex items-end gap-3 self-stretch sm:mt-0 sm:w-[232px] sm:shrink-0 sm:flex-col sm:items-center sm:justify-end sm:gap-2">
+      <span className="absolute -bottom-[118px] left-[-50px] size-[220px] rounded-full bg-[#d9d6fe] sm:-bottom-[96px] sm:left-1/2 sm:size-[270px] sm:-translate-x-1/2" aria-hidden />
+      <p className="relative order-2 mb-6 rounded-lg bg-white px-3.5 py-2.5 text-body font-medium text-strong shadow-sm sm:order-1 sm:mb-1">{guide.line}</p>
+      <Sketch pose={guide.pose} height={guide.pose === "peek" ? 92 : 132} className="order-1 sm:order-2" />
+    </div>
+  );
+}
 
 /** Continue learning (dark hero card). Resume opens the item at its saved position. */
-export function ContinueLearning({ state }: { state: ProgramState }) {
+export function ContinueLearning({ state, guide }: { state: ProgramState; guide: Guide }) {
   const next = state.upNext;
   if (!next) {
     return (
-      <Card tone="dark" className="relative overflow-hidden" as="section">
+      <section className="relative overflow-hidden rounded-xl bg-brand-950 px-6 pt-6 text-white sm:flex sm:gap-6">
+        <div className="min-w-0 flex-1 sm:pb-6">
         <p className="text-body text-white/70">Continue learning</p>
-        <h2 className="mt-2 text-title-lg font-bold">You&apos;re all caught up</h2>
-        <p className="mt-2 text-body text-white/70">Nothing is open right now. New items appear when the next part opens.</p>
+        <h2 className="mt-2 text-title-lg font-bold">{state.stats.done === state.stats.total ? "Program complete" : "You're all caught up"}</h2>
+        <p className="mt-2 text-body text-white/70">{state.stats.done === state.stats.total ? "Everything is done. You can go back to any lesson whenever you like." : "Nothing is open right now. New items appear when the next part opens."}</p>
         <LinkButton href="/learn/studio" variant="inverse" className="mt-6">
           Open Training Studio
         </LinkButton>
-      </Card>
+        </div>
+        <GuideCorner guide={guide} />
+      </section>
     );
   }
   const a = next.activity;
@@ -31,7 +49,8 @@ export function ContinueLearning({ state }: { state: ProgramState }) {
   const moreToday = (state.currentDay?.items.filter((i) => !i.completed && i.activity.id !== a.id && i.status !== "locked").length ?? 0);
   const Icon = iconOf(next.activity);
   return (
-    <section data-tour="continue" aria-labelledby="continue-title" className="relative overflow-hidden rounded-xl bg-brand-950 p-6 text-white">
+    <section data-tour="continue" aria-labelledby="continue-title" className="relative overflow-hidden rounded-xl bg-brand-950 px-6 pt-6 text-white sm:flex sm:gap-6">
+      <div className="min-w-0 flex-1 sm:pb-6">
       <p className="text-body text-white/70">Continue learning · {dayLabel(next.dayOrder, next.unit)}</p>
       <h2 id="continue-title" className="mt-3 text-title-lg font-bold">
         {a.title}
@@ -56,6 +75,8 @@ export function ContinueLearning({ state }: { state: ProgramState }) {
       <LinkButton href={`/learn/item/${a.id}`} variant="inverse" className="mt-5" iconRight={<ChevronRight className="size-4" aria-hidden />}>
         {next.status === "needs_resubmission" ? "Resubmit" : next.status === "below_pass" ? "Retake" : next.percent > 0 ? "Resume" : "Start"}
       </LinkButton>
+      </div>
+      <GuideCorner guide={guide} />
     </section>
   );
 }
