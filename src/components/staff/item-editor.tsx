@@ -1106,7 +1106,7 @@ export function ItemEditor({
               <>
                 <SwitchRow
                   label="Required"
-                  description={`Must be finished to open the next ${unit.toLowerCase()}. Quizzes and assignments always count towards progress.`}
+                  description={`Must be finished to open the next ${unit.toLowerCase()}. Turn it off for an optional video, which won't count towards progress.`}
                   checked={v.required}
                   onChange={(on) => set("required", on)}
                 />

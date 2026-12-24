@@ -168,7 +168,7 @@ export async function traineeReport(trainerId: string, enrolmentId: string) {
     .sort((a, b) => a[0] - b[0])
     .map(([week, ds]) => {
       const its = ds.flatMap((d) => d.items);
-      const basis = progressBasis(its, (i) => i.activity);
+      const basis = progressBasis(its, (i) => i.activity, st.version);
       const tests = its.filter((i) => i.activity.type === "assessment" && i.bestScore != null).map((i) => i.bestScore!);
       const asg = its.filter((i) => i.activity.type === "assignment" && i.bestScore != null).map((i) => i.bestScore!);
       return {

@@ -6,12 +6,26 @@ const video = { id: "v", type: "lecture", required: true };
 const extra = { id: "x", type: "lecture", required: false };
 const quiz = { id: "q", type: "assessment", required: false };
 const task = { id: "a", type: "assignment", required: false };
+const deck = { id: "p", type: "reading", required: false };
+const talk = { id: "s", type: "qa", required: false };
+const before = { status: "live", publishedAt: new Date("2026-12-24T18:29:59Z") };
+const after = { status: "live", publishedAt: new Date("2026-12-24T18:30:00Z") };
 const ids = (xs: { id: string }[]) => xs.map((x) => x.id);
 
 describe("progressBasis", () => {
-  it("counts required videos and all graded work", () => expect(ids(progressBasis([video, extra, quiz, task], (x) => x))).toEqual(["v", "q", "a"]));
-  it("counts everything when nothing is required", () => expect(ids(progressBasis([extra, quiz], (x) => x))).toEqual(["x", "q"]));
-  it("handles no items", () => expect(progressBasis([] as (typeof video)[], (x) => x)).toEqual([]));
+  it("counts required videos and all graded work", () => expect(ids(progressBasis([video, extra, quiz, task], (x) => x, before))).toEqual(["v", "q", "a"]));
+  it("counts everything when nothing is required", () => expect(ids(progressBasis([extra, quiz], (x) => x, before))).toEqual(["x", "q"]));
+  it("handles no items", () => expect(progressBasis([] as (typeof video)[], (x) => x, before)).toEqual([]));
+  it("leaves versions published before the change exactly as they were", () => {
+    const all = [video, extra, deck, talk, quiz, task];
+    expect(ids(progressBasis(all, (x) => x, before))).toEqual(["v", "q", "a"]);
+    expect(ids(progressBasis(all, (x) => x, { status: "archived", publishedAt: null }))).toEqual(["v", "q", "a"]);
+  });
+  it("counts slides and readings in newer versions and drafts, but not optional videos or Q&A", () => {
+    const all = [video, extra, deck, talk, quiz, task];
+    expect(ids(progressBasis(all, (x) => x, after))).toEqual(["v", "p", "q", "a"]);
+    expect(ids(progressBasis(all, (x) => x, { status: "draft", publishedAt: null }))).toEqual(["v", "p", "q", "a"]);
+  });
 });
 
 describe("assessmentDone", () => {
