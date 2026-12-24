@@ -58,7 +58,7 @@ export function StreakCard({ streak, badges }: { streak: Streak; badges: EarnedB
         <ul className="mt-2 flex justify-between gap-1">
           {show.map((b) => (
             <li key={b.key} title={b.at ? `${b.name}: ${b.won}` : `${b.name}: ${b.how}`}>
-              <BadgeSign badge={b.key} earned={!!b.at} size={56} />
+              <BadgeSign badge={b.key} earned={!!b.at} size={48} />
               <span className="sr-only">
                 {b.name}, {b.at ? "earned" : "not earned yet"}
               </span>
