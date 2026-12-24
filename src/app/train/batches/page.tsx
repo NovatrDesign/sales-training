@@ -123,7 +123,7 @@ export default async function BatchesPage({ searchParams }: { searchParams: Prom
               ))}
             </Table>
           ) : (
-            <EmptyState icon={LayoutGrid} title={`No ${TABS.find((t) => t.key === tab)!.label.toLowerCase()} batches`} body={all.length ? "Try another tab or clear the filters." : isAdmin ? "Create a batch to start a program for a group of people." : "An admin assigns you to batches. They show here once you're on one."} />
+            <EmptyState icon={LayoutGrid} sketch={all.length ? undefined : "build"} title={`No ${TABS.find((t) => t.key === tab)!.label.toLowerCase()} batches`} body={all.length ? "Try another tab or clear the filters." : isAdmin ? "Create a batch to start a program for a group of people." : "An admin assigns you to batches. They show here once you're on one."} />
           )}
         </div>
       </Card>

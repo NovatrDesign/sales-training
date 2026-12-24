@@ -84,7 +84,7 @@ export default async function RatingsPage({ searchParams }: { searchParams: Prom
               ))}
             </Table>
           ) : (
-            <EmptyState icon={Star} title="No programs yet" body="Ratings show here once trainees start rating a program you're on." />
+            <EmptyState icon={Star} sketch="peek" title="No programs yet" body="Ratings show here once trainees start rating a program you're on." />
           )}
         </Card>
       </>

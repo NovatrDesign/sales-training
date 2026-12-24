@@ -252,8 +252,10 @@ export async function trainerDashboard(userId: string, batchFilter: string | nul
           .where(and(inArray(s.enrolments.batchId, batchIds), eq(s.users.role, "trainee"), eq(s.assessmentAttempts.needsReview, true)))
       : [],
     db
-      .select({ id: s.queries.id, createdAt: s.queries.createdAt })
+      .select({ id: s.queries.id, createdAt: s.queries.createdAt, first: s.users.firstName })
       .from(s.queries)
+      .innerJoin(s.enrolments, eq(s.enrolments.id, s.queries.enrolmentId))
+      .innerJoin(s.users, eq(s.users.id, s.enrolments.userId))
       .where(and(eq(s.queries.ownerId, userId), eq(s.queries.status, "open")))
       .orderBy(asc(s.queries.createdAt)),
   ]);
@@ -313,6 +315,8 @@ export async function trainerDashboard(userId: string, batchFilter: string | nul
     overdueReviews,
     openQueries: openQ.length,
     oldestQueryAt: openQ[0]?.createdAt ?? null,
+    oldestQuery: openQ[0] ? { id: openQ[0].id, from: openQ[0].first, createdAt: openQ[0].createdAt } : null,
+    oldestReview: pending[0]?.submittedAt ? { id: pending[0].id, title: pending[0].title, trainee: byEnrolment.get(pending[0].enrolmentId)?.name ?? "Trainee", submittedAt: pending[0].submittedAt } : null,
     batchCards,
     attention,
     waiting: pending
@@ -382,6 +386,7 @@ export async function adminDashboard(now = new Date(), month: DashboardMonth = n
       learners: new Set(rs.map((r) => r.userId)).size,
       programs: live.filter((p) => p.audienceDepartmentIds == null || p.audienceDepartmentIds.includes(d.id)).length,
       completion: avg(rs.map((r) => r.percent)),
+      expected: avg(rs.map((r) => r.expected)),
       atRisk: new Set(rs.filter((r) => r.attention).map((r) => r.userId)).size,
     };
   });

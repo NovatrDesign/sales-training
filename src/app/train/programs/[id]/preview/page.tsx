@@ -34,7 +34,7 @@ export default async function PreviewPage({ params, searchParams }: { params: Pr
   const submit = archived || !isDraft || !items ? undefined : waiting ? (
     isAdmin ? undefined : <WithdrawButton programId={id} />
   ) : (
-    <SubmitButton programId={id} programName={c.program.name} ok={ok} issues={issues} canPublish={isAdmin} />
+    <SubmitButton programId={id} programName={c.program.name} ok={ok} issues={issues} canPublish={isAdmin} firstVersion={c.program.status === "draft"} />
   );
   return <ProgramPreview id={id} want={(await searchParams).item} base="/train/programs" canEdit steps={steps} submit={submit} />;
 }

@@ -71,7 +71,7 @@ export default async function ProgramsPage() {
         />
       ) : (
         <div className="rounded-xl border border-subtle bg-surface">
-          <EmptyState icon={FolderKanban} title="No programs yet" body="Programs you're listed on, or that your batches follow, show here." action={may["programs.create"] ? <LinkButton href="/train/programs/new">New program</LinkButton> : undefined} />
+          <EmptyState icon={FolderKanban} sketch="build" title="No programs yet" body="Programs you're listed on, or that your batches follow, show here." action={may["programs.create"] ? <LinkButton href="/train/programs/new">New program</LinkButton> : undefined} />
         </div>
       )}
     </>

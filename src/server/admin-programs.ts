@@ -211,14 +211,15 @@ export async function trainerOptions() {
 
 /** Versions waiting for an admin to approve them (nav badge). */
 /** Names of programs with a version waiting for approval, oldest submission first. */
-export async function waitingApprovalNames() {
+export async function waitingApprovals() {
   const rows = await db
-    .select({ name: s.programs.name })
+    .select({ id: s.programs.id, name: s.programs.name, submittedAt: s.programVersions.submittedAt, first: s.users.firstName })
     .from(s.programVersions)
     .innerJoin(s.programs, eq(s.programs.id, s.programVersions.programId))
+    .leftJoin(s.users, eq(s.users.id, s.programVersions.submittedBy))
     .where(and(eq(s.programVersions.status, "draft"), isNotNull(s.programVersions.submittedAt)))
     .orderBy(asc(s.programVersions.submittedAt));
-  return rows.map((r) => r.name);
+  return rows.map((r) => ({ id: r.id, name: r.name, by: r.first, submittedAt: r.submittedAt! }));
 }
 
 export async function waitingApprovalCount() {

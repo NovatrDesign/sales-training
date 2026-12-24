@@ -93,7 +93,7 @@ export async function QueriesView({ user, portal, selectedId, filter }: { user: 
   const base = selectedId ? `${root}/${selectedId}` : root;
 
   // thread data
-  let thread: React.ReactNode = <EmptyState icon={MessageSquare} title="No queries here" body={portal === "admin" ? "Queries come here when no trainer on the batch can take them, or when one is handed to an admin." : "Questions from your trainees show up here as soon as they ask."} className="h-full" />;
+  let thread: React.ReactNode = <EmptyState icon={MessageSquare} sketch="peek" title="No queries here" body={portal === "admin" ? "Queries come here when no trainer on the batch can take them, or when one is handed to an admin." : "Questions from your trainees show up here as soon as they ask."} className="h-full" />;
   let reassign: React.ReactNode = null;
   if (selected) {
     const q = selected.q;

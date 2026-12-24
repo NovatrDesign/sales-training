@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, Input, Select } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
+import { useNextStep } from "@/components/sketch/next-step";
 import { useToast } from "@/components/ui/toast";
 import { canJoin, listNames } from "@/lib/audience";
 import { cn } from "@/lib/cn";
@@ -218,6 +219,7 @@ export function CreateBatchForm({
   trainerName,
   trainers = null,
   defaultDepartmentId,
+  defaultProgramId,
   poolLimit = null,
   today,
   emailOn,
@@ -231,16 +233,18 @@ export function CreateBatchForm({
   pool: Person[];
   trainerName: string;
   defaultDepartmentId: string | null;
+  /** picked already, e.g. straight after publishing it */
+  defaultProgramId?: string;
   /** Who a trainer is limited to, e.g. "in Sales or with no department"; null when they can add anyone. */
   poolLimit?: string | null;
   today: string;
 }) {
   const ask = useConfirm();
   const router = useRouter();
-  const { toast } = useToast();
+  const { show } = useNextStep();
   const [pending, start] = useTransition();
   const firstStart = nthWorkingDay(today, 1);
-  const [programId, setProgramId] = useState(programs[0]?.id ?? "");
+  const [programId, setProgramId] = useState(defaultProgramId ?? programs[0]?.id ?? "");
   const [departmentId, setDepartmentId] = useState(defaultDepartmentId ?? "");
   const [startDate, setStartDate] = useState(firstStart);
   const [unlock, setUnlock] = useState("day_by_day:9");
@@ -278,7 +282,13 @@ export function CreateBatchForm({
     start(async () => {
       const res = await createBatch({ name: name.trim() || suggested, programId, startDate, unlock: rule, unlockHour: Number(hour), departmentId: deptValue || null, traineeIds: everyone ? [] : people, everyone, ...(trainers ? { trainerIds } : {}) });
       if (!res.ok) return setError(res.error);
-      toast({ tone: "success", message: `Batch created${res.added ? ` with ${res.added} trainee${res.added === 1 ? "" : "s"}` : ""}.` });
+      const starts = begins && begins > today ? `when it starts on ${formatDay(istInstant(begins, 12))}` : "now";
+      show(res.href, {
+        title: `${name.trim() || suggested} is ready`,
+        body: res.added
+          ? `${res.added} ${res.added === 1 ? "trainee has" : "trainees have"} been added. They see it on their dashboard ${starts}.`
+          : "Nobody is in it yet. Use Add trainees on this page.",
+      });
       router.push(res.href);
     });
   };

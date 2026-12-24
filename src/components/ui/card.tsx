@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { AlertCircle, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { Sketch } from "@/components/sketch/sketch";
 import { cn } from "@/lib/cn";
+import type { Pose } from "@/lib/sketch";
 
 export function Card({
   title,
@@ -81,10 +83,16 @@ export function StatCard({ label, value, sub, href, icon: Icon }: { label: strin
   );
 }
 
-export function EmptyState({ icon: Icon, title, body, action, className }: { icon: LucideIcon; title: string; body?: string; action?: ReactNode; className?: string }) {
+export function EmptyState({ icon: Icon, sketch, title, body, action, className }: { icon: LucideIcon; /** Sketch in place of the icon, for "all clear" and "nothing here yet" (never for an error or an empty search) */ sketch?: Pose; title: string; body?: string; action?: ReactNode; className?: string }) {
   return (
     <div className={cn("flex flex-col items-center justify-center px-6 py-10 text-center", className)}>
-      <span className="mb-3 inline-flex size-11 items-center justify-center rounded-full bg-brand-50 text-brand-600">
+      {sketch && (
+        <span className="sketch-art mb-4 flex h-[92px] w-[132px] items-end justify-center overflow-hidden rounded-lg bg-brand-50 pt-3" aria-hidden>
+          <Sketch pose={sketch} height={sketch === "peek" ? 60 : 78} className="sketch-still" />
+        </span>
+      )}
+      {/* with Sketch, the icon only shows for people who turned Sketch off (globals.css) */}
+      <span className={cn("mb-3 inline-flex size-11 items-center justify-center rounded-full bg-brand-50 text-brand-600", sketch && "sketch-alt")}>
         <Icon className="size-5" aria-hidden />
       </span>
       <p className="text-title-sm font-bold text-primary">{title}</p>

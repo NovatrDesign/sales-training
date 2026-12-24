@@ -1,12 +1,13 @@
 "use client";
 
 import { AlertTriangle, Check, Loader2, Plus, Send, Undo2 } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
+import { useNextStep } from "@/components/sketch/next-step";
 import { cn } from "@/lib/cn";
 import { addDay, addSection, discardDraft, submitProgram, withdrawSubmission } from "@/server/actions/programs";
 import { unitLabel, untitledUnit } from "@/lib/units";
@@ -154,7 +155,10 @@ export function SubmitButton({
   issues,
   disabled,
   canPublish = false,
+  firstVersion = false,
 }: {
+  /** nothing is published yet, so no batch can have it */
+  firstVersion?: boolean;
   canPublish?: boolean;
   programId: string;
   programName: string;
@@ -165,6 +169,14 @@ export function SubmitButton({
   const { pending, go } = useAction();
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState("");
+  const path = usePathname();
+  const { show } = useNextStep();
+  const published = () =>
+    show(path, {
+      title: `${programName} is published`,
+      body: firstVersion ? "Nobody has it yet. Create a batch to give it to trainees." : "New batches get this version. Running batches keep theirs.",
+      action: { label: "Create a batch", href: `/train/batches/new?program=${programId}` },
+    });
   const blocked = issues.some((i) => i.level === "error");
   const warned = issues.length > 0;
   return (
@@ -194,7 +206,10 @@ export function SubmitButton({
             <Button variant="secondary" onClick={() => setOpen(false)}>
               {warned ? "Fix first" : "Cancel"}
             </Button>
-            <Button disabled={blocked} loading={pending} onClick={() => go(() => submitProgram(programId, note), canPublish ? "Published. New batches get this version." : "Submitted. An admin will review it.", () => setOpen(false))}>
+            <Button disabled={blocked} loading={pending} onClick={() => go(() => submitProgram(programId, note), canPublish ? undefined : "Submitted. An admin will review it.", () => {
+              setOpen(false);
+              if (canPublish) published();
+            })}>
               {canPublish ? (warned && !blocked ? "Publish anyway" : "Publish") : warned && !blocked ? "Submit anyway" : "Submit"}
             </Button>
           </div>
