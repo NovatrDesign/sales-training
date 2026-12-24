@@ -16,6 +16,7 @@ export default async function AttemptPage({ params }: { params: Promise<{ id: st
   const found = await findItemForUser(user.id, id);
   if (!found || found.item.activity.type !== "assessment") notFound();
   const { state, item } = found;
+  if (item.activity.id !== id) redirect(`/learn/item/${item.activity.id}/attempt`);
   if (item.status === "locked") redirect(`/learn/item/${id}`);
 
   const attempt = await db.query.assessmentAttempts.findFirst({

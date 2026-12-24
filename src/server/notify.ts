@@ -26,6 +26,7 @@ const EMAIL_DEFAULT: Record<string, boolean> = {
   program_trainer: false,
   batch_added: true,
   program_removed: true,
+  program_updated: true,
   submission_waiting: true, // in the app right away; the email is the 9:00 AM digest (src/server/jobs.ts)
   day_unlocked: false,
   due_soon: false,

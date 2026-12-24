@@ -1,4 +1,5 @@
 import "server-only";
+import { batchesNotOn } from "@/server/batch-version";
 import { and, asc, count, countDistinct, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import { unitCount } from "@/lib/units";
 import { db, schema as s } from "@/db";
@@ -181,6 +182,7 @@ export async function adminProgramDetail(id: string, now = new Date()) {
       ok: review?.ok ?? [],
       issues: review?.issues ?? [],
       replaces: live?.versionNo ?? null,
+      batches: await batchesNotOn(id, waiting.id),
     },
     days,
     activityCount: days.reduce((n, d) => n + d.count, 0),

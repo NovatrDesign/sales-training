@@ -408,6 +408,17 @@ export async function findItemForUser(userId: string, activityId: string) {
     const item = state?.items.find((i) => i.activity.id === activityId);
     if (state && item) return { state, item };
   }
+  // an older copy of the item (a bookmark, a notification, a page left open): their batch has since
+  // moved to a newer version of the program, so find its copy there
+  if (!enrolments.length) return null;
+  const old = await db.query.activities.findFirst({ where: eq(s.activities.id, activityId), columns: { id: true, originId: true } });
+  if (!old) return null;
+  const root = old.originId ?? old.id;
+  for (const e of enrolments) {
+    const state = await loadProgramState(e.enrolmentId, userId);
+    const item = state?.items.find((i) => (i.activity.originId ?? i.activity.id) === root);
+    if (state && item) return { state, item };
+  }
   return null;
 }
 

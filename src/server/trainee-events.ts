@@ -11,6 +11,6 @@ export const TRAINEE_EVENT_ROWS = [
   { key: "assessments", label: "Assessments opened", body: "When your trainer opens an assessment for you or your batch", events: ["assessment_opened"], emailDefault: true },
   { key: "retraining", label: "Retraining", body: "When your trainer assigns a retraining plan", events: ["retraining_assigned"], emailDefault: true },
   { key: "nudges", label: "Reminders from your trainer", body: "When your trainer sends a nudge to catch up", events: ["nudge"], emailDefault: true },
-  { key: "batches", label: "New batches", body: "When you are added to a training batch", events: ["batch_added"], emailDefault: true },
+  { key: "batches", label: "New batches", body: "When you are added to a training batch", events: ["batch_added", "program_updated"], emailDefault: true },
   { key: "weekly", label: "Weekly summary", body: "Your progress, by email every Monday", events: ["weekly_summary"], emailDefault: true, emailOnly: true },
 ] as const satisfies readonly { key: string; label: string; body: string; events: readonly string[]; emailDefault: boolean; emailOnly?: boolean }[];

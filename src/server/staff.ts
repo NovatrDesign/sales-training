@@ -499,14 +499,14 @@ export type BatchState = "upcoming" | "ongoing" | "completed";
  */
 export const batchFinished = (rows: { percent: number }[], end: string, selfPaced: boolean, today: string) => !selfPaced && end < today && rows.every((r) => r.percent === 100);
 
-export async function trainerBatchSummaries(userId: string, now = new Date(), all = false) {
+export async function trainerBatchSummaries(userId: string, now = new Date(), all = false, programId?: string) {
   const rows = await db
     .select({ b: s.batches, p: s.programs, v: s.programVersions, dept: s.departments.name })
     .from(s.batches)
     .innerJoin(s.programVersions, eq(s.programVersions.id, s.batches.programVersionId))
     .innerJoin(s.programs, eq(s.programs.id, s.programVersions.programId))
     .leftJoin(s.departments, eq(s.departments.id, s.batches.departmentId))
-    .where(all ? undefined : inArray(s.batches.id, db.select({ id: s.batchTrainers.batchId }).from(s.batchTrainers).where(eq(s.batchTrainers.userId, userId))))
+    .where(all ? (programId ? eq(s.programs.id, programId) : undefined) : inArray(s.batches.id, db.select({ id: s.batchTrainers.batchId }).from(s.batchTrainers).where(eq(s.batchTrainers.userId, userId))))
     .orderBy(asc(s.batches.startDate));
   if (!rows.length) return [];
   const versionIds = [...new Set(rows.map((r) => r.v.id))];
@@ -528,6 +528,8 @@ export async function trainerBatchSummaries(userId: string, now = new Date(), al
       name: b.name,
       programName: p.name,
       programId: p.id,
+      versionId: v.id,
+      versionNo: v.versionNo,
       selfPaced: p.freeAccess,
       departmentId: b.departmentId,
       department: dept ?? (p.audienceDepartmentIds == null ? "All employees" : "No department"),

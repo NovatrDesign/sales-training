@@ -17,6 +17,8 @@ import { Card, CardLink, EmptyState, PageHeader, StatCard } from "@/components/u
 import { ProgressBar } from "@/components/ui/progress";
 import { db, schema as s } from "@/db";
 import { dayUnlockAt, formatDay, formatRelative, formatTime, istInstant, istYmd } from "@/lib/time";
+import { UpdateBatchButton } from "@/components/staff/batch-version";
+import { liveVersion, versionChange } from "@/server/batch-version";
 import { emailConfigured } from "@/server/email";
 import { batchAudience, traineePool } from "@/server/batch-form";
 import { loadProgramStates } from "@/server/learning";
@@ -46,12 +48,9 @@ export default async function BatchDetail({ params }: { params: Promise<{ id: st
   const version = (await db.query.programVersions.findFirst({ where: eq(s.programVersions.id, batch.programVersionId) }))!;
   const program = (await db.query.programs.findFirst({ where: eq(s.programs.id, version.programId) }))!;
   const may = await trainerCan(user);
-  // a batch stays on the version it started with
-  const newest = await db.query.programVersions.findFirst({
-    where: and(eq(s.programVersions.programId, program.id), eq(s.programVersions.status, "live")),
-    orderBy: desc(s.programVersions.versionNo),
-    columns: { versionNo: true },
-  });
+  // a batch stays on its version until an admin moves it to the published one
+  const newest = await liveVersion(program.id);
+  const behindBy = newest && newest.versionNo > version.versionNo ? { to: newest.versionNo, ...(await versionChange(version.id, newest.id)) } : null;
   const [dayRows, trainers, openQ, scores, pool, audience, nudges] = await Promise.all([
     db.query.days.findMany({ where: eq(s.days.versionId, version.id), orderBy: asc(s.days.order) }),
     db
@@ -167,6 +166,19 @@ export default async function BatchDetail({ params }: { params: Promise<{ id: st
           </>
         }
       />
+
+      {behindBy && (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-lg border border-subtle bg-info-bg px-5 py-4 text-body text-info">
+          <p className="min-w-0 flex-1 basis-[280px]">
+            <span className="font-semibold">
+              {program.name} has a newer version.
+            </span>{" "}
+            This batch is on version {version.versionNo}, and version {behindBy.to} is published.{" "}
+            {isAdmin ? "Trainees see the changes once you update the batch." : "An admin can update this batch so your trainees see the changes."}
+          </p>
+          {isAdmin && <UpdateBatchButton batchId={b.id} name={b.name} trainees={b.trainees} to={behindBy.to} added={behindBy.added} removed={behindBy.removed} />}
+        </div>
+      )}
 
       {batch.autoAdd && b.state !== "completed" && (
         <AutoAddNotice
@@ -304,7 +316,7 @@ export default async function BatchDetail({ params }: { params: Promise<{ id: st
             <dl className="flex flex-col gap-3 text-body">
               {[
                 ["Program", program.name],
-                ["Version", newest && newest.versionNo > version.versionNo ? `${version.versionNo} (new batches get ${newest.versionNo})` : String(version.versionNo)],
+                ["Version", behindBy ? `${version.versionNo} (new batches get ${behindBy.to})` : String(version.versionNo)],
                 ["Trainer", trainers.sort((x, y) => Number(y.primary) - Number(x.primary)).map((t) => `${t.first} ${t.last.slice(0, 1)}.`).join(", ")],
                 ["Content opens", program.freeAccess || program.openRule === "all_open" ? "All at once" : program.openRule === "after_previous" ? "At their own pace" : batch.unlockRule === "all_at_once" ? "All at once" : `One a day, ${formatTime(istInstant(batch.startDate, batch.unlockHour))}`],
                 ["Pass mark", passMark == null ? "None" : `${passMark}%`],
