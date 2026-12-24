@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
-import { Bell, ChevronDown, CircleHelp, LogOut, PanelLeft, Search, User, X } from "lucide-react";
+import { Bell, BookOpen, ChevronDown, CircleHelp, LogOut, PanelLeft, Search, User, X } from "lucide-react";
 import { Logo, NLogo } from "@/components/brand";
 import { Avatar } from "@/components/ui/avatar";
 import { IconButton } from "@/components/ui/button";
@@ -25,6 +25,7 @@ export function TopBar({
   notifications,
   searchIndex,
   profileHref,
+  guideHref,
   home,
 }: {
   scope: ReactNode;
@@ -32,6 +33,7 @@ export function TopBar({
   notifications: NotificationItem[];
   searchIndex: SearchEntry[];
   profileHref: string;
+  guideHref: string;
   home: string;
 }) {
   const { toggle } = useShell();
@@ -48,7 +50,7 @@ export function TopBar({
       <div className="flex-1" />
       <SearchBox index={searchIndex} />
       <NotificationBell items={notifications} />
-      <UserMenu user={user} profileHref={profileHref} />
+      <UserMenu user={user} profileHref={profileHref} guideHref={guideHref} />
     </header>
   );
 }
@@ -204,7 +206,7 @@ function NotificationBell({ items }: { items: NotificationItem[] }) {
   );
 }
 
-function UserMenu({ user, profileHref }: { user: { name: string; shortName: string; photoUrl: string | null }; profileHref: string }) {
+function UserMenu({ user, profileHref, guideHref }: { user: { name: string; shortName: string; photoUrl: string | null }; profileHref: string; guideHref: string }) {
   const { open, setOpen, ref } = usePopover();
   const [, start] = useTransition();
   const { toast } = useToast();
@@ -219,6 +221,9 @@ function UserMenu({ user, profileHref }: { user: { name: string; shortName: stri
         <div role="menu" className="absolute right-0 top-12 z-50 w-56 rounded-lg border border-subtle bg-surface p-1.5 shadow-lg">
           <Link role="menuitem" href={profileHref} onClick={() => setOpen(false)} className="flex items-center gap-2.5 rounded-md px-3 py-2 text-body font-medium text-strong hover:bg-inset">
             <User className="size-4" aria-hidden /> Profile
+          </Link>
+          <Link role="menuitem" href={guideHref} onClick={() => setOpen(false)} className="flex items-center gap-2.5 rounded-md px-3 py-2 text-body font-medium text-strong hover:bg-inset">
+            <BookOpen className="size-4" aria-hidden /> Video and guide
           </Link>
           <button
             role="menuitem"

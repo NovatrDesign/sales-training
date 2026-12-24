@@ -4,10 +4,9 @@ import { EmptyState, PageHeader } from "@/components/ui/card";
 import { ContinueLearning, OverallScore, ProgramProgress, TodayAndPending, TrainingTimeline } from "@/components/learn/dashboard/blocks";
 import { MonthCalendar, type CalendarEvent } from "@/components/learn/dashboard/calendar";
 import { BeforeStart } from "@/components/learn/dashboard/before-start";
-import { FirstRun } from "@/components/learn/dashboard/onboarding";
+import { CoachMarks } from "@/components/learn/dashboard/onboarding";
 import { dayLabel } from "@/components/learn/item-meta";
 import { formatDateTime, formatDay, formatTime, istYmd } from "@/lib/time";
-import { effectiveOpenRule, openingPoint } from "@/lib/units";
 import { getTraineeEnrolments, loadProgramState } from "@/server/learning";
 import { loadPlans } from "@/server/retraining";
 import { requireUser } from "@/server/session";
@@ -44,16 +43,6 @@ export default async function TraineeDashboard() {
   }
 
   const state = (await loadProgramState(active.enrolmentId, user.id))!;
-  const firstRun = (
-    <FirstRun
-      showWelcome={!user.welcomeSeenAt}
-      showTour={!!user.welcomeSeenAt && !user.tourDoneAt && state.started}
-      firstName={user.firstName}
-      programName={state.program.name}
-      pace={openingPoint(state.program.unitName, state.days.length, effectiveOpenRule(state.program, state.batch.unlockRule), formatTime(state.startsAt))}
-    />
-  );
-
   if (!state.started) {
     return (
       <>
@@ -66,7 +55,6 @@ export default async function TraineeDashboard() {
           unit={state.program.unitName}
           days={state.days.map((d) => ({ order: d.day.order, title: d.day.title, items: d.total, unlockLabel: formatDay(d.unlockAt) }))}
         />
-        {!user.welcomeSeenAt && firstRun}
       </>
     );
   }
@@ -113,7 +101,7 @@ export default async function TraineeDashboard() {
           <MonthCalendar events={events} todayYmd={istYmd(now)} undated={undated} />
         </div>
       </div>
-      {firstRun}
+      {user.welcomeSeenAt && !user.tourDoneAt && <CoachMarks />}
     </>
   );
 }

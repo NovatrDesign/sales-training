@@ -143,7 +143,7 @@ export default async function TrainerDashboard({ searchParams }: { searchParams:
           </p>
         )}
       </Card>
-      {!user.tourDoneAt && <StaffTour role="trainer" />}
+      {user.welcomeSeenAt && !user.tourDoneAt && <StaffTour role="trainer" />}
     </>
   );
 }
