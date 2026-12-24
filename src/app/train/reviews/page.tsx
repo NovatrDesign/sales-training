@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CheckCircle2, ClipboardCheck, Download } from "lucide-react";
+import { ClipboardCheck, Download } from "lucide-react";
 import { BatchFilter } from "@/components/staff/batch-filter";
 import { Table, Td } from "@/components/staff/table";
 import { Avatar } from "@/components/ui/avatar";
@@ -12,7 +12,8 @@ import { formatRelative } from "@/lib/time";
 import { reviewQueue, type QueueFilter } from "@/server/reviews";
 import { PermissionNotice } from "@/components/staff/permission-notice";
 import { requireUser } from "@/server/session";
-import { trainerBatches } from "@/server/staff";
+import { openQueryCount, trainerBatches } from "@/server/staff";
+import { NextStepCard } from "@/components/sketch/next-step";
 
 export const metadata: Metadata = { title: "Review submissions" };
 
@@ -27,7 +28,7 @@ export default async function ReviewQueue({ searchParams }: { searchParams: Prom
   const sp = await searchParams;
   const filter = (FILTERS.find((f) => f.key === sp.filter)?.key ?? "all") as QueueFilter;
   const batchId = sp.batch ?? null;
-  const [all, batches] = await Promise.all([reviewQueue(user.id, { batchId }), trainerBatches(user.id)]);
+  const [all, batches, openQueries] = await Promise.all([reviewQueue(user.id, { batchId }), trainerBatches(user.id), sp.done ? openQueryCount(user.id) : 0]);
   const rows = filter === "all" ? all : filter === "overdue" ? all.filter((r) => r.overdue) : all.filter((r) => r.attempt > 1);
   const now = new Date();
   const href = (f: QueueFilter) => {
@@ -62,9 +63,13 @@ export default async function ReviewQueue({ searchParams }: { searchParams: Prom
       />
       <PermissionNotice user={user} permission="reviews.score" />
       {sp.done && !all.length && (
-        <div role="status" className="flex items-center gap-2 rounded-md bg-success-bg px-4 py-3 text-body font-semibold text-success">
-          <CheckCircle2 className="size-4" aria-hidden /> Queue cleared. Nice work.
-        </div>
+        <NextStepCard
+          step={
+            openQueries
+              ? { title: "That was the last review", body: `${openQueries} ${openQueries === 1 ? "query is" : "queries are"} still open.`, action: { label: "Open queries", href: "/train/queries" } }
+              : { title: "That was the last review", body: "No queries are open either." }
+          }
+        />
       )}
       <Card padding={0}>
         <div className="flex flex-wrap items-center justify-between gap-3 px-6 pt-5 pb-4">
@@ -125,6 +130,7 @@ export default async function ReviewQueue({ searchParams }: { searchParams: Prom
           ) : (
             <EmptyState
               icon={ClipboardCheck}
+              sketch={filter === "all" ? "laptop" : undefined}
               title={filter === "all" ? "Nothing waiting for review" : "Nothing in this filter"}
               body={filter === "all" ? "New assignments and short answers from your trainees land here, oldest first." : "Try All to see everything waiting."}
             />

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { eq, ne } from "drizzle-orm";
 import { Pencil } from "lucide-react";
+import { SketchSetting } from "@/components/sketch/sketch-setting";
+import { sketchOn } from "@/server/sketch";
 import { PasswordCard } from "@/components/account/password-card";
 import { ProfileCard } from "@/components/account/profile-card";
 import { LinkButton } from "@/components/ui/button";
@@ -41,6 +43,7 @@ export default async function Page() {
             <StatCard label="Trainees" value={trainees} sub="with an account" href="/admin/users" />
             <StatCard label="Departments" value={departments} sub="in Novatr Learn" href="/admin/departments" />
           </div>
+          <SketchSetting userId={user.id} on={await sketchOn(user.id)} />
           <PasswordCard hasPassword={!!user.passwordHash} />
         </div>
       </div>

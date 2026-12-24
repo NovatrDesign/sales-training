@@ -10,7 +10,8 @@ import { trainerOptions } from "@/server/admin-programs";
 
 export const metadata: Metadata = { title: "Create a batch" };
 
-export default async function NewBatch() {
+export default async function NewBatch({ searchParams }: { searchParams: Promise<{ program?: string }> }) {
+  const { program } = await searchParams;
   const user = await requireStaff();
   const isAdmin = user.role === "admin";
   const [programs, departments, pool, trainers, anyDept] = await Promise.all([
@@ -26,6 +27,7 @@ export default async function NewBatch() {
     <CreateBatchForm
       emailOn={emailConfigured()}
       programs={programs}
+      defaultProgramId={programs.find((p) => p.id === program)?.id}
       departments={departments}
       pool={pool}
       trainers={trainers}

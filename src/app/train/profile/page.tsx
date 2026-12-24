@@ -3,6 +3,8 @@ import Link from "next/link";
 import { and, countDistinct, eq, isNotNull, min } from "drizzle-orm";
 import { Pencil } from "lucide-react";
 import { Table, Td } from "@/components/staff/table";
+import { SketchSetting } from "@/components/sketch/sketch-setting";
+import { sketchOn } from "@/server/sketch";
 import { PasswordCard } from "@/components/account/password-card";
 import { ProfileCard } from "@/components/account/profile-card";
 import { profileData } from "@/server/profile";
@@ -137,6 +139,7 @@ export default async function TrainerProfile() {
             )}
           </Card>
 
+          <SketchSetting userId={user.id} on={await sketchOn(user.id)} />
           <PasswordCard hasPassword={!!user.passwordHash} />
         </div>
       </div>

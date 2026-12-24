@@ -112,7 +112,7 @@ async function DepartmentList() {
         </div>
       ) : (
         <Card>
-          <EmptyState icon={Building2} title="No departments yet" body="Add a department, then invite people into it from Users and roles." />
+          <EmptyState icon={Building2} sketch="build" title="No departments yet" body="Add a department, then invite people into it from Users and roles." />
         </Card>
       )}
     </>

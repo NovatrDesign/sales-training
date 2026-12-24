@@ -7,10 +7,13 @@ import { buttonClass } from "@/components/ui/button";
 import { Card, CardLink, EmptyState, PageHeader } from "@/components/ui/card";
 import { TodoTile } from "@/components/staff/todo-tile";
 import { ProgressBar } from "@/components/ui/progress";
-import { formatMonth, istNowParts } from "@/lib/time";
+import { formatMonth, istNowParts, istYmd } from "@/lib/time";
+import { adminBrief } from "@/lib/staff-brief";
+import { StaffBrief } from "@/components/sketch/staff-brief";
+import { showBrief } from "@/server/sketch";
 import { requireUser } from "@/server/session";
 import { adminDashboard, adminQueueCount } from "@/server/staff";
-import { waitingApprovalNames } from "@/server/admin-programs";
+import { waitingApprovals } from "@/server/admin-programs";
 import { monthWindow } from "@/server/admin-reports";
 import { emailConfigured } from "@/server/email";
 import { PeriodSelect } from "@/components/admin/period-select";
@@ -31,7 +34,8 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
   const sp = await searchParams;
   // "This month" is live (who is training today); an earlier month looks back at that month.
   const month = sp.month && sp.month < thisMonth ? monthWindow(sp.month) : null;
-  const [d, waiting, queue] = await Promise.all([adminDashboard(now, month), waitingApprovalNames(), adminQueueCount(now)]);
+  const [d, approvals, queue, brief] = await Promise.all([adminDashboard(now, month), waitingApprovals(), adminQueueCount(now), showBrief(user.id, now)]);
+  const waiting = approvals.map((a) => a.name);
   // the departments that need a look first: most learners at risk, then most learners, then by name
   const topDepartments = [...d.departments].sort((a, b) => b.atRisk - a.atRisk || b.learners - a.learners || a.name.localeCompare(b.name)).slice(0, TOP_DEPARTMENTS);
   const lastMonth = month0 === 0 ? `${year - 1}-12` : `${year}-${String(month0).padStart(2, "0")}`;
@@ -42,6 +46,7 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
   const downloadHref = month ? `/admin/reports/download?month=${sp.month}` : "/admin/reports/download";
   const atRisk = d.departments.reduce((n, r) => n + r.atRisk, 0);
   const riskyDepartments = d.departments.filter((r) => r.atRisk).length;
+  const risky = topDepartments.find((r) => r.atRisk);
   // services that fail silently when their key is missing in production
   const off = [
     !emailConfigured() && "Emails aren't being sent: invites, password resets and notifications reach nobody.",
@@ -78,6 +83,15 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
             </Link>
           </div>
         </div>
+      )}
+
+      {/* about today, so not when looking back at an earlier month */}
+      {brief && !month && (
+        <StaffBrief
+          userId={user.id}
+          today={istYmd(now)}
+          brief={adminBrief({ approval: approvals[0] ?? null, queries: queue, risk: risky ? { id: risky.id, name: risky.name, learners: risky.atRisk, completion: risky.completion, expected: risky.expected } : null }, now)}
+        />
       )}
 
       <div data-tour="admin-stats" className="grid gap-4 sm:grid-cols-3">

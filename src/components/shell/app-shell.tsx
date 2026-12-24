@@ -8,6 +8,8 @@ import { TopBar, type SearchEntry } from "./top-bar";
 import { QueryPopups } from "./query-popups";
 import { Star } from "@/components/brand";
 import { WelcomeGuide } from "@/components/guide/welcome-guide";
+import { NextStepProvider } from "@/components/sketch/next-step";
+import { sketchOn } from "@/server/sketch";
 
 type Portal = "trainee" | "trainer" | "admin";
 const ROLE_LABEL: Record<Portal, string> = { trainee: "Trainee", trainer: "Trainer", admin: "Admin" };
@@ -35,10 +37,14 @@ export async function AppShell({
   canTour?: boolean;
   children: ReactNode;
 }) {
-  const notes = await db.query.notifications.findMany({ where: eq(s.notifications.userId, user.id), orderBy: desc(s.notifications.createdAt), limit: 30 });
+  const [notes, sketch] = await Promise.all([
+    db.query.notifications.findMany({ where: eq(s.notifications.userId, user.id), orderBy: desc(s.notifications.createdAt), limit: 30 }),
+    // only trainers and admins can turn Sketch off
+    portal === "trainee" ? true : sketchOn(user.id),
+  ]);
   return (
     <ShellProvider portal={portal}>
-      <div data-portal={portal} className="min-h-dvh bg-page">
+      <div data-portal={portal} data-sketch={sketch ? undefined : "off"} className="min-h-dvh bg-page">
         <a href="#main" data-print-hide className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[70] focus:rounded-md focus:bg-white focus:px-4 focus:py-2 focus:shadow-lg">
           Skip to content
         </a>
@@ -63,7 +69,7 @@ export async function AppShell({
           <main id="main" className="relative min-w-0 flex-1 overflow-x-clip">
             <Star size={56} className="right-6 top-2" opacity={0.08} />
             <Star size={20} className="right-2 top-14" opacity={0.08} />
-            <div className="relative mx-auto flex max-w-[1200px] flex-col gap-[26px] px-4 py-6 sm:px-6 lg:px-10 lg:py-9">{children}</div>
+            <div className="relative mx-auto flex max-w-[1200px] flex-col gap-[26px] px-4 py-6 sm:px-6 lg:px-10 lg:py-9">{portal === "trainee" ? children : <NextStepProvider>{children}</NextStepProvider>}</div>
           </main>
         </div>
       </div>

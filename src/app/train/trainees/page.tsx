@@ -105,7 +105,7 @@ export default async function TraineesPage({ searchParams }: { searchParams: Pro
               ))}
             </Table>
           ) : (
-            <EmptyState icon={Users} title={all.length ? "No trainees match" : "No trainees yet"} body={all.length ? "Clear the search or filters to see everyone." : "Trainees appear here once they're added to one of your batches."} />
+            <EmptyState icon={Users} sketch={all.length ? undefined : "peek"} title={all.length ? "No trainees match" : "No trainees yet"} body={all.length ? "Clear the search or filters to see everyone." : "Trainees appear here once they're added to one of your batches."} />
           )}
         </div>
       </Card>

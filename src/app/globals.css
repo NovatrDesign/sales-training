@@ -201,6 +201,11 @@
 .sketch-wave-2 { opacity: 0; animation: sketch-frame-2 0.7s 0.4s 4; }
 .sketch-hop { animation: sketch-hop 0.5s ease-in-out 0.3s 3; }
 .sketch-peek { animation: sketch-peek 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.15) both; }
+/* the trainer and admin portals: Sketch keeps still */
+.sketch-still { animation: none; }
+/* turned off in their profile: plain icons instead (AppShell sets data-sketch) */
+.sketch-alt, [data-sketch="off"] .sketch-art { display: none; }
+[data-sketch="off"] .sketch-alt { display: inline-flex; }
 @media (prefers-reduced-motion: reduce) {
   .sketch-wave-1, .sketch-wave-2, .sketch-hop, .sketch-peek { animation: none; }
 }

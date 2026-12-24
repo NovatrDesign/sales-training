@@ -124,7 +124,7 @@ async function ProgramList({ sp }: { sp: Search }) {
         />
       ) : (
         <div className="rounded-xl border border-subtle bg-surface">
-          <EmptyState icon={BookOpen} title={all.length ? "No programs match" : "No programs yet"} body={all.length ? "Clear the search or filters to see more." : "Create one with New program, or import it from a sheet."} action={all.length ? undefined : <LinkButton href="/train/programs/new">New program</LinkButton>} />
+          <EmptyState icon={BookOpen} sketch={all.length ? undefined : "build"} title={all.length ? "No programs match" : "No programs yet"} body={all.length ? "Clear the search or filters to see more." : "Create one with New program, or import it from a sheet."} action={all.length ? undefined : <LinkButton href="/train/programs/new">New program</LinkButton>} />
         </div>
       )}
     </>

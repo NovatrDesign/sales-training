@@ -8,7 +8,10 @@ import { Avatar } from "@/components/ui/avatar";
 import { Badge, type Tone } from "@/components/ui/badge";
 import { Card, CardLink, EmptyState, PageHeader } from "@/components/ui/card";
 import { ProgressBar } from "@/components/ui/progress";
-import { formatRelative } from "@/lib/time";
+import { formatRelative, istYmd } from "@/lib/time";
+import { trainerBrief } from "@/lib/staff-brief";
+import { StaffBrief } from "@/components/sketch/staff-brief";
+import { showBrief } from "@/server/sketch";
 import { requireUser } from "@/server/session";
 import { trainerDashboard, type Attention } from "@/server/staff";
 
@@ -25,7 +28,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 export default async function TrainerDashboard({ searchParams }: { searchParams: Promise<{ batch?: string }> }) {
   const user = await requireUser("trainer");
   const { batch } = await searchParams;
-  const d = await trainerDashboard(user.id, batch ?? null);
+  const [d, brief] = await Promise.all([trainerDashboard(user.id, batch ?? null), showBrief(user.id)]);
   const filter = batch && d.scoped.length ? batch : null;
   const now = new Date();
 
@@ -42,7 +45,7 @@ export default async function TrainerDashboard({ searchParams }: { searchParams:
       <>
         <PageHeader title={`Welcome back, ${user.firstName}`} subtitle="You aren't assigned to a batch yet." />
         <Card>
-          <EmptyState icon={LayoutGrid} title="No batches yet" body="An admin assigns trainers to batches. Your trainees, review queue and queries appear here once you're on one." />
+          <EmptyState icon={LayoutGrid} sketch="build" title="No batches yet" body="An admin assigns trainers to batches. Your trainees, review queue and queries appear here once you're on one." />
         </Card>
       </>
     );
@@ -62,6 +65,14 @@ export default async function TrainerDashboard({ searchParams }: { searchParams:
         subtitle={subtitle}
         actions={d.batches.length > 1 ? <BatchFilter batches={d.batches} value={filter} /> : undefined}
       />
+
+      {brief && (
+        <StaffBrief
+          userId={user.id}
+          today={istYmd(now)}
+          brief={trainerBrief({ review: d.oldestReview, query: d.oldestQuery, help: d.attention[0] ?? null, running: d.activeBatchCount }, now)}
+        />
+      )}
 
       <div data-tour="trainer-stats" className="grid gap-4 sm:grid-cols-3">
         <TodoTile
