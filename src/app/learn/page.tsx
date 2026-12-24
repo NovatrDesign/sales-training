@@ -9,7 +9,10 @@ import { dayLabel } from "@/components/learn/item-meta";
 import { formatDateTime, formatDay, formatTime, istYmd } from "@/lib/time";
 import { getTraineeEnrolments, loadProgramState } from "@/server/learning";
 import { loadPlans } from "@/server/retraining";
+import { loadMotivation } from "@/server/motivation";
 import { requireUser } from "@/server/session";
+import { StreakCard } from "@/components/sketch/streak-card";
+import { guideLine } from "@/lib/sketch";
 import { RetrainingPlans } from "@/components/learn/dashboard/retraining";
 import { db, schema as s } from "@/db";
 import { and, eq, inArray } from "drizzle-orm";
@@ -78,6 +81,18 @@ export default async function TraineeDashboard() {
   const askFeedback = feedbackDue(state, now) && !(await db.query.trainingFeedback.findFirst({ where: eq(s.trainingFeedback.enrolmentId, active.enrolmentId), columns: { id: true } }));
   const planAuthors = plans.length ? await db.query.users.findMany({ where: inArray(s.users.id, plans.map((p) => p.plan.createdBy)) }) : [];
   const trainers = Object.fromEntries(planAuthors.map((u) => [u.id, `${u.firstName} ${u.lastName}`.trim()]));
+  const { streak, badges } = await loadMotivation(state);
+  const next = state.upNext;
+  const secondsLeft = next?.activity.durationSeconds ? next.activity.durationSeconds - next.positionSeconds : 0;
+  const guide = guideLine({
+    firstName: user.firstName,
+    done: state.stats.done,
+    total: state.stats.total,
+    percent: state.stats.percent,
+    streak: streak.days,
+    activeToday: streak.activeToday,
+    next: next ? { status: next.status, minutes: secondsLeft >= 60 ? Math.round(secondsLeft / 60) : null } : null,
+  });
   const cur = state.currentDay;
   const subtitle = [state.program.name, cur?.day.weekNumber ? `Week ${cur.day.weekNumber}` : null, cur ? dayLabel(cur.day.order, state.program.unitName) : null, formatDay(now)].filter(Boolean).join(" · ");
 
@@ -91,11 +106,12 @@ export default async function TraineeDashboard() {
         <div className="flex min-w-0 flex-col gap-6">
           {askFeedback && <TrainingFeedbackForm enrolmentId={active.enrolmentId} programName={state.program.name} questions={traineeFormOf(state.program.feedbackQuestions)} />}
           <RetrainingPlans plans={plans} trainers={trainers} />
-          <ContinueLearning state={state} />
+          <ContinueLearning state={state} guide={guide} />
           <TrainingTimeline state={state} />
           <TodayAndPending state={state} now={now} />
         </div>
         <div className="flex min-w-0 flex-col gap-6">
+          <StreakCard streak={streak} badges={badges} />
           <OverallScore state={state} />
           <ProgramProgress programs={programs} />
           <MonthCalendar events={events} todayYmd={istYmd(now)} undated={undated} />

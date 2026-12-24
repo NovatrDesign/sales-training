@@ -29,6 +29,7 @@ import { extraAttempts, retakeLock } from "@/server/retraining";
 import { myRating } from "@/server/ratings";
 import { rateable } from "@/lib/ratings";
 import { RateItem } from "@/components/learn/items/rating";
+import { SketchNote } from "@/components/sketch/sketch";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -382,6 +383,11 @@ async function AssessmentPanel({ item, state }: { item: ItemState; state: Progra
               <Badge tone="warning">Waiting for your trainer to mark short answers</Badge>
             )}
           </div>
+          {latest.score != null && passMark != null && (latest.score >= passMark || left > 0) && (
+            <SketchNote className="mt-5" pose={latest.score >= passMark ? "cheer" : "build"} tone={latest.score >= passMark ? "success" : "brand"} title={latest.score >= 100 ? "Full marks!" : latest.score >= passMark ? "You passed!" : "Not this time, and that's fine"}>
+              {latest.score >= passMark ? (submitted.length > 1 ? "You came back and got it. That's how it's done." : "That one's done. On to the next.") : `You need ${passMark}% to pass. Look over the ones you missed, then try again.`}
+            </SketchNote>
+          )}
           {submitted.length > 1 && (
             <p className="mt-3 flex items-center gap-1.5 text-caption text-muted">
               <Trophy className="size-3.5" aria-hidden /> Earlier attempts: {submitted.slice(1).map((x) => (x.score != null ? `${x.score}%` : "pending")).join(", ")}

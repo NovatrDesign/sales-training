@@ -9,7 +9,9 @@ import { Card, EmptyState, PageHeader, StatCard } from "@/components/ui/card";
 import { formatDay } from "@/lib/time";
 import { STATUS_BADGE } from "@/server/learning-badges";
 import { traineePerformance } from "@/server/performance";
+import { loadMotivation } from "@/server/motivation";
 import { requireUser } from "@/server/session";
+import { BadgeWall } from "@/components/sketch/badge-wall";
 import { passMarkText, scoreTone } from "@/lib/pass-mark";
 
 export const metadata: Metadata = { title: "Performance" };
@@ -31,6 +33,7 @@ export default async function PerformancePage() {
     );
   }
   const { st, passMark } = p;
+  const { badges } = await loadMotivation(st);
   const score = st.scores.overall;
   const att = st.scores.attendance;
   const tests = [st.scores.quizzes, st.scores.assessments].filter((x): x is number => x != null);
@@ -59,6 +62,8 @@ export default async function PerformancePage() {
         <StatCard label="Quizzes and assessments" value={pc(testAvg)} sub={`assignments ${pc(st.scores.assignments)}`} />
         <StatCard label="Attendance" value={pc(att.percent)} sub={att.total ? `${att.attended} of ${att.total} sessions · not in the score` : "no sessions yet"} />
       </div>
+
+      <BadgeWall badges={badges} />
 
       <div className="grid gap-[26px] lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="flex min-w-0 flex-col gap-[26px]">
