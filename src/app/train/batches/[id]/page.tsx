@@ -10,6 +10,7 @@ import { AutoAddNotice } from "@/components/staff/auto-add-notice";
 import { AssessmentAccessList, type AccessRow } from "@/components/staff/assessment-access";
 import { NudgeButton } from "@/components/staff/nudge-button";
 import { AttendanceButton } from "@/components/staff/attendance-button";
+import { ActivitiesDone, type DoneRow } from "@/components/staff/activities-done";
 import { Table, Td } from "@/components/staff/table";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge, type Tone } from "@/components/ui/badge";
@@ -51,7 +52,7 @@ export default async function BatchDetail({ params }: { params: Promise<{ id: st
   // a batch stays on its version until an admin moves it to the published one
   const newest = await liveVersion(program.id);
   const behindBy = newest && newest.versionNo > version.versionNo ? { to: newest.versionNo, ...(await versionChange(version.id, newest.id)) } : null;
-  const [dayRows, trainers, openQ, scores, pool, audience, nudges] = await Promise.all([
+  const [dayRows, trainers, openQ, states, pool, audience, nudges] = await Promise.all([
     db.query.days.findMany({ where: eq(s.days.versionId, version.id), orderBy: asc(s.days.order) }),
     db
       .select({ first: s.users.firstName, last: s.users.lastName, primary: s.batchTrainers.isPrimary })
@@ -65,7 +66,7 @@ export default async function BatchDetail({ params }: { params: Promise<{ id: st
           .where(and(inArray(s.queries.enrolmentId, b.rows.map((r) => r.enrolmentId)), inArray(s.queries.status, ["open", "reassigned"])))
           .orderBy(asc(s.queries.createdAt))
       : [],
-    loadProgramStates(b.rows).then((m) => b.rows.map((r) => m.get(r.enrolmentId)?.scores.overall ?? null)),
+    loadProgramStates(b.rows),
     b.state !== "completed" ? traineePool(user) : [],
     db.query.programs.findFirst({ where: eq(s.programs.id, b.programId), columns: { audienceDepartmentIds: true } }).then((p) => batchAudience(p?.audienceDepartmentIds ?? null, b.departmentId)),
     db.query.auditEvents.findMany({
@@ -75,6 +76,7 @@ export default async function BatchDetail({ params }: { params: Promise<{ id: st
   ]);
 
   const passMark = batch.passMarkOverride ?? program.passMark;
+  const scores = b.rows.map((r) => states.get(r.enrolmentId)?.scores.overall ?? null);
   const avgScore = avg(scores.filter((x): x is number => x != null));
   const behind = b.rows.filter((r) => r.attention === "behind").length;
   const retraining = b.rows.filter((r) => r.attention === "retraining").length;
@@ -147,6 +149,21 @@ export default async function BatchDetail({ params }: { params: Promise<{ id: st
     .sort((x, y) => y.daysBehind - x.daysBehind || x.name.localeCompare(y.name))
     .map((r) => ({ enrolmentId: r.enrolmentId, name: r.name, issue: r.issue ?? "", nudged: lastNudge.has(r.userId) ? formatRelative(lastNudge.get(r.userId)!, now) : null }));
   const rows = b.rows.map((r, i) => ({ ...r, score: scores[i] })).sort((x, y) => x.name.localeCompare(y.name));
+
+  const doneRows: DoneRow[] = rows.flatMap((r) => {
+    const st = states.get(r.enrolmentId);
+    if (!st) return [];
+    return [
+      {
+        id: r.enrolmentId,
+        name: r.name,
+        href: isAdmin ? `/admin/users/${r.userId}` : `/train/trainees/${r.userId}`,
+        done: st.stats.done,
+        total: st.stats.total,
+        parts: st.days.map((d) => ({ done: d.done, total: d.total, started: d.items.some((i) => i.percent > 0 || i.status === "in_progress") })),
+      },
+    ];
+  });
 
   return (
     <>
@@ -258,6 +275,12 @@ export default async function BatchDetail({ params }: { params: Promise<{ id: st
               <EmptyState icon={Users} title="No trainees yet" body="People added to this batch show here." className="py-6" />
             )}
           </Card>
+          {doneRows.length > 0 && dayRows.length > 0 && b.state !== "upcoming" && (
+            <Card title="Activities done" titleId="activities-done">
+              <p className="-mt-2 mb-4 text-body text-tertiary">Every activity finished so far, including any that don&apos;t count towards progress.</p>
+              <ActivitiesDone parts={dayRows.map((d) => ({ label: unitLabel(program.unitName, d.order), title: d.title }))} rows={doneRows} />
+            </Card>
+          )}
           {sessions.length > 0 && (
             <Card title="Q&A sessions" titleId="sessions">
               <ul className="flex flex-col divide-y divide-subtle">
