@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { BookOpen, CalendarDays, Check, ChevronRight, CircleX, Clock, Lock, MapPin, Target, Timer, Trophy } from "lucide-react";
 import { db, schema as s } from "@/db";
@@ -71,6 +71,7 @@ export default async function ItemPage({ params }: Params) {
   const found = await findItemForUser(user.id, id);
   if (!found) notFound();
   const { state, item } = found;
+  if (item.activity.id !== id) redirect(`/learn/item/${item.activity.id}`);
   const a = item.activity;
   const day = state.days.find((d) => d.day.order === item.dayOrder)!;
   const blobEnabled = !!process.env.BLOB_READ_WRITE_TOKEN;

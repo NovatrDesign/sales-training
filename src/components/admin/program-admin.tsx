@@ -9,6 +9,8 @@ import { Field, Select, Textarea } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
 import { addProgramTrainer, approveProgram, archiveProgram, restoreProgram, sendBackProgram } from "@/server/actions/admin-programs";
+import { BatchPicker, busyText } from "@/components/staff/batch-version";
+import { updateBatches } from "@/server/actions/batch-version";
 import { cn } from "@/lib/cn";
 import { useUndoDelete, useUndoHiddenSet } from "@/components/ui/undo";
 
@@ -153,13 +155,23 @@ export function ArchiveButton({ programId, name, archived }: { programId: string
   );
 }
 
-type Waiting = { versionNo: number; submittedBy: string | null; note: string | null; ok: string[]; issues: { level: "error" | "warning"; text: string }[]; replaces: number | null };
+type Waiting = { versionNo: number; submittedBy: string | null; note: string | null; ok: string[]; issues: { level: "error" | "warning"; text: string }[]; replaces: number | null; /** running and upcoming batches on an older version */ batches: { id: string; name: string; trainees: number }[] };
 
 /** "Review and approve" (Figma 1271:3337): the trainer's checks, then publish or send back with notes. */
 export function ReviewButton({ programId, name, waiting }: { programId: string; name: string; waiting: Waiting }) {
   const { pending, error, setError, run } = useRun();
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState("");
+  const [picked, setPicked] = useState(waiting.batches.map((b) => b.id));
+  const { toast } = useToast();
+  const approve = async (): Promise<Res> => {
+    const res = await approveProgram(programId, note);
+    if (!res.ok || !picked.length) return res;
+    const moved = await updateBatches(picked);
+    if (!moved.ok) toast({ tone: "error", message: `The program is published. ${moved.error}`, duration: 12000 });
+    else if (moved.busy.length) toast({ tone: "error", message: `The program is published. ${busyText(moved.busy)}`, duration: 12000 });
+    return res;
+  };
   const blocked = waiting.issues.some((i) => i.level === "error");
   const who = waiting.submittedBy ?? "The trainer";
   const first = who.split(" ")[0];
@@ -181,14 +193,14 @@ export function ReviewButton({ programId, name, waiting }: { programId: string; 
         onClose={() => setOpen(false)}
         size="md"
         title={`Approve ${name} v${waiting.versionNo}?`}
-        description={`${who} submitted it. Once approved, new batches get this version${waiting.replaces ? `; running batches keep v${waiting.replaces}` : ""}.`}
+        description={`${who} submitted it. Once approved, new batches get this version${waiting.batches.length ? ", and so do the running ones you tick below" : ""}.`}
         dirty={!!note.trim()}
         footer={
           <div className="grid w-full grid-cols-2 gap-3">
             <Button variant="secondary" loading={pending} onClick={() => run(() => sendBackProgram(programId, note), `Sent back to ${first}.`, () => setOpen(false))} disabled={note.trim().length < 3}>
               Send back with notes
             </Button>
-            <Button loading={pending} disabled={blocked} onClick={() => run(() => approveProgram(programId, note), `${name} v${waiting.versionNo} is published.`, () => setOpen(false))}>
+            <Button loading={pending} disabled={blocked} onClick={() => run(approve, `${name} v${waiting.versionNo} is published.`, () => setOpen(false))}>
               Approve and publish
             </Button>
           </div>
@@ -212,6 +224,7 @@ export function ReviewButton({ programId, name, waiting }: { programId: string; 
               </li>
             ))}
           </ul>
+          <BatchPicker batches={waiting.batches} picked={picked} onChange={setPicked} />
           <Field label={`Note to ${first}`} hint="Needed to send it back. Optional when approving; they see it either way.">
             {(f) => <Textarea {...f} rows={3} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Looks good. Please add the Day 04 outcome before the next batch." />}
           </Field>

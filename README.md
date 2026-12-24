@@ -158,7 +158,11 @@ Other rules implemented from the PRD:
   or one entry as JSON. The design's Overrides tab isn't there because scores can't be overridden.
 - **Program approval**: trainers submit a version for approval and it's locked while it waits.
   An admin publishes it or sends it back with notes, and the trainers on the program are told.
-  Running batches keep the version they started with. Submitting (or publishing) happens from
+  When publishing, an admin picks which running and upcoming batches also get the new version; a
+  batch left behind can be updated later from its page or the program's. Trainees' progress, scores,
+  submissions, queries and ratings move to the matching items (`src/server/batch-version.ts`). An
+  item taken out keeps its records but no longer counts, and a batch can't be updated while someone
+  in it is taking a quiz. Submitting (or publishing) happens from
   the full program preview, reached with "Preview and submit" on the curriculum. On a new
   program the Details / Structure & content / Submit steps link to their pages, and Structure &
   content is only ticked once you've moved on to the preview with nothing blocking. The "+" after the unit

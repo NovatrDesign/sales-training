@@ -117,7 +117,7 @@ export async function approveProgram(programId: string, note: string): Promise<R
   await notifyUsers(await programPeople(programId, p.ownerId, draft.submittedBy), {
     event: "program_reviewed",
     title: `${p.name} v${draft.versionNo} is published`,
-    body: text ? `${fullName(admin)}: ${text}` : `${fullName(admin)} approved it. New batches get this version.`,
+    body: text ? `${fullName(admin)}: ${text}` : `${fullName(admin)} approved it. New batches get this version, and running ones once they're updated.`,
     href: `/train/programs/${programId}`,
   });
   done(programId);

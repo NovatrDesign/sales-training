@@ -42,7 +42,7 @@ const obj = (v: unknown): Obj => (v && typeof v === "object" && !Array.isArray(v
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Actions that record the name of what they created or deleted. */
-const NAMING = ["program.create", "program.delete", "batch.create", "batch.add_trainees", "department.create", "department.delete", "team.create", "team.delete"];
+const NAMING = ["program.create", "program.delete", "batch.create", "batch.add_trainees", "batch.update_version", "department.create", "department.delete", "team.create", "team.delete"];
 
 /** Collects every id an entry mentions, then looks them all up in one go per table. */
 async function namesFor(events: Ev[]) {
@@ -195,6 +195,8 @@ function detail(e: Ev, n: Lookup): string {
       return `${target} sent to the admin queue`;
     case "batch.create":
       return target;
+    case "batch.update_version":
+      return `${target} moved to version ${a.version}`;
     case "batch.add_trainees":
       return `${plural(arr(a.userIds).length, "trainee")} added to ${target}`;
     case "batch.nudge":

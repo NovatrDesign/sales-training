@@ -106,7 +106,7 @@ export const GUIDES: Record<GuideRole, Guide> = {
           "Drag activities to change their order.",
           "Press “Preview” to see it as a trainee will, then “Submit for approval”. An admin approves it and it goes live.",
         ],
-        note: "Batches that are already running keep the version they started with.",
+        note: "A batch that's already running gets the changes once an admin updates it to the new version. Trainees keep their finished work.",
       },
       {
         id: "batches",

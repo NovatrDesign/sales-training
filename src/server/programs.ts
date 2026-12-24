@@ -47,7 +47,7 @@ export async function assertNotSubmitted(programId: string) {
 
 /**
  * Make a draft the live version. Called when an admin approves it. New batches get it; running
- * batches keep the version they started with.
+ * batches keep theirs until an admin updates them (src/server/batch-version.ts).
  */
 export async function publishVersion(programId: string, versionId: string, approverId: string, days: number) {
   await db.transaction(async (tx) => {
@@ -211,7 +211,7 @@ export function checkCurriculum(c: Curriculum): { ok: string[]; issues: Issue[] 
 /**
  * Copy-on-edit: return the program's draft version, creating it from the latest live version when
  * needed. `map` translates day and activity ids of the copied version to their draft ids, so an edit
- * made from the live view lands on the right row. Running batches keep the version they started with.
+ * made from the live view lands on the right row. Running batches keep their version until an admin updates them.
  */
 export async function ensureDraft(programId: string, userId: string): Promise<{ version: Version; map: Map<string, string> }> {
   const versions = await db.query.programVersions.findMany({ where: eq(s.programVersions.programId, programId), orderBy: desc(s.programVersions.versionNo) });

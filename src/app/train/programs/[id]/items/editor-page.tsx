@@ -85,7 +85,7 @@ export function ItemEditorPage({ programId, data, blobEnabled = false, ratings =
             <h1 className="text-[26px] font-bold leading-[1.2] text-primary">{a ? `${label} · ${a.title}` : "Add an activity"}</h1>
             <p className="mt-2 text-body-strong font-normal text-muted">
               {data.c.program.name}
-              {data.c.version.status === "draft" ? " · changes go into the draft until you publish" : " · saving starts a draft; running batches aren't affected"}
+              {data.c.version.status === "draft" ? " · changes go into the draft until you publish" : " · saving starts a draft; trainees see it once it's published and their batch is updated"}
             </p>
             {ratings && <RatingsPanel r={ratings} />}
           </div>

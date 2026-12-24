@@ -16,6 +16,8 @@ import { categoryOf, iconOf, materialOf, TYPE_LABEL } from "@/lib/categories";
 import { cn } from "@/lib/cn";
 import { formatDateTime, formatDay } from "@/lib/time";
 import { checkCurriculum, loadCurriculum, programIdsFor } from "@/server/programs";
+import { UpdateBatchButton } from "@/components/staff/batch-version";
+import { batchesNotOn, versionChange } from "@/server/batch-version";
 import { PermissionNotice } from "@/components/staff/permission-notice";
 import { requireStaff } from "@/server/session";
 import { redirectIfDeleted } from "@/server/deleted";
@@ -49,6 +51,8 @@ export default async function CurriculumPage({ params, searchParams }: { params:
   const locked = waiting || archived;
   const reviewer = isDraft && !waiting && c.version.reviewNote && c.version.reviewedBy ? await db.query.users.findFirst({ where: eq(s.users.id, c.version.reviewedBy) }) : null;
   const isAdmin = user.role === "admin";
+  // only an admin can move a batch to the published version
+  const behind = isAdmin && c.version.status === "live" ? await Promise.all((await batchesNotOn(id, c.version.id)).map(async (b) => ({ ...b, ...(await versionChange(b.versionId, c.version.id)) }))) : [];
   const flat = c.days.flatMap((d) => d.items.map((a) => a.id));
 
   const subtitle = [
@@ -124,8 +128,28 @@ export default async function CurriculumPage({ params, searchParams }: { params:
       )}
       {!isDraft && !archived && (
         <p className="rounded-lg border border-subtle bg-surface px-4 py-3 text-body text-secondary">
-          You&apos;re looking at the published version. Your first change starts a draft; running batches keep this version until a new one is {isAdmin ? "published" : "approved"} and a new batch starts.
+          You&apos;re looking at the published version. Your first change starts a draft; trainees see it once it&apos;s {isAdmin ? "published" : "approved"} and their batch is updated.
         </p>
+      )}
+      {!isDraft && !archived && behind.length > 0 && (
+        <section aria-label="Batches on an older version" className="rounded-lg border border-subtle bg-info-bg px-5 py-4 text-body text-info">
+          <p className="font-semibold">
+            {behind.length === 1 ? "A batch is" : `${behind.length} batches are`} still on an older version, so {behind.length === 1 ? "its" : "their"} trainees don&apos;t see the latest changes.
+          </p>
+          <ul className="mt-3 flex flex-col gap-2.5">
+            {behind.map((b) => (
+              <li key={b.id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+                <span>
+                  <Link href={`/train/batches/${b.id}`} className="font-semibold hover:underline">
+                    {b.name}
+                  </Link>{" "}
+                  · version {b.versionNo} · {b.trainees} {b.trainees === 1 ? "trainee" : "trainees"}
+                </span>
+                <UpdateBatchButton batchId={b.id} name={b.name} trainees={b.trainees} to={c.version.versionNo} added={b.added} removed={b.removed} />
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
       {neverPublished && !items.length && c.days.length > 0 && (
         <p className="rounded-lg border border-subtle bg-surface px-4 py-3 text-body text-secondary">

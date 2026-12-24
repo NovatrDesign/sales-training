@@ -4,6 +4,7 @@ import { ProgramPreview } from "@/components/staff/program-preview";
 import { SubmitButton, WithdrawButton } from "@/components/staff/program-editor";
 import { ProgramSteps, stepsDone } from "@/components/staff/program-steps";
 import { checkCurriculum, loadCurriculum, programIdsFor } from "@/server/programs";
+import { batchesNotOn } from "@/server/batch-version";
 import { requireStaff } from "@/server/session";
 import { redirectIfDeleted } from "@/server/deleted";
 
@@ -34,7 +35,7 @@ export default async function PreviewPage({ params, searchParams }: { params: Pr
   const submit = archived || !isDraft || !items ? undefined : waiting ? (
     isAdmin ? undefined : <WithdrawButton programId={id} />
   ) : (
-    <SubmitButton programId={id} programName={c.program.name} ok={ok} issues={issues} canPublish={isAdmin} firstVersion={c.program.status === "draft"} />
+    <SubmitButton programId={id} programName={c.program.name} ok={ok} issues={issues} canPublish={isAdmin} firstVersion={c.program.status === "draft"} batches={isAdmin ? await batchesNotOn(id, c.version.id) : []} />
   );
   return <ProgramPreview id={id} want={(await searchParams).item} base="/train/programs" canEdit steps={steps} submit={submit} />;
 }

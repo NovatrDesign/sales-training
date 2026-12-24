@@ -2,7 +2,7 @@
 
 import { AlertTriangle, Check, Loader2, Plus, Send, Undo2 } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
@@ -12,6 +12,8 @@ import { cn } from "@/lib/cn";
 import { addDay, addSection, discardDraft, submitProgram, withdrawSubmission } from "@/server/actions/programs";
 import { unitLabel, untitledUnit } from "@/lib/units";
 import { useConfirm } from "@/components/ui/confirm";
+import { BatchPicker, busyText } from "@/components/staff/batch-version";
+import { updateBatches } from "@/server/actions/batch-version";
 
 type R = { ok: true } | { ok: false; error: string };
 
@@ -156,7 +158,10 @@ export function SubmitButton({
   disabled,
   canPublish = false,
   firstVersion = false,
+  batches = [],
 }: {
+  /** running and upcoming batches on an older version; admins can move them along */
+  batches?: { id: string; name: string; trainees: number }[];
   /** nothing is published yet, so no batch can have it */
   firstVersion?: boolean;
   canPublish?: boolean;
@@ -167,16 +172,31 @@ export function SubmitButton({
   disabled?: boolean;
 }) {
   const { pending, go } = useAction();
+  const { toast } = useToast();
+  const [picked, setPicked] = useState(batches.map((b) => b.id));
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState("");
   const path = usePathname();
   const { show } = useNextStep();
-  const published = () =>
+  const published = (updated: string[]) =>
     show(path, {
       title: `${programName} is published`,
-      body: firstVersion ? "Nobody has it yet. Create a batch to give it to trainees." : "New batches get this version. Running batches keep theirs.",
+      body: firstVersion ? "Nobody has it yet. Create a batch to give it to trainees." : updated.length ? `${updated.join(", ")} and new batches now have this version.` : "New batches get this version.",
       action: { label: "Create a batch", href: `/train/batches/new?program=${programId}` },
     });
+  const updated = useRef<string[]>([]);
+  const publish = async (): Promise<R> => {
+    updated.current = [];
+    const res = await submitProgram(programId, note);
+    if (!res.ok || !canPublish || !picked.length) return res;
+    const moved = await updateBatches(picked);
+    if (!moved.ok) toast({ tone: "error", message: `The program is published. ${moved.error}`, duration: 12000 });
+    else {
+      updated.current = moved.updated;
+      if (moved.busy.length) toast({ tone: "error", message: `The program is published. ${busyText(moved.busy)}`, duration: 12000 });
+    }
+    return res;
+  };
   const blocked = issues.some((i) => i.level === "error");
   const warned = issues.length > 0;
   return (
@@ -198,17 +218,19 @@ export function SubmitButton({
         }
         description={
           canPublish
-            ? "It goes live straight away. New batches get it; running batches keep the version they started with."
-            : "An admin reviews it, then publishes it or sends it back with notes. You’re told either way. Once it’s published, new batches get it; running batches keep the version they started with."
+            ? batches.length
+              ? "It goes live straight away, for new batches and the running ones you tick below."
+              : "It goes live straight away, for new batches."
+            : "An admin reviews it, then publishes it or sends it back with notes. You’re told either way. Once it’s published, new batches get it, and the admin chooses which running batches do too."
         }
         footer={
           <div className="grid w-full grid-cols-2 gap-3">
             <Button variant="secondary" onClick={() => setOpen(false)}>
               {warned ? "Fix first" : "Cancel"}
             </Button>
-            <Button disabled={blocked} loading={pending} onClick={() => go(() => submitProgram(programId, note), canPublish ? undefined : "Submitted. An admin will review it.", () => {
+            <Button disabled={blocked} loading={pending} onClick={() => go(publish, canPublish ? undefined : "Submitted. An admin will review it.", () => {
               setOpen(false);
-              if (canPublish) published();
+              if (canPublish) published(updated.current);
             })}>
               {canPublish ? (warned && !blocked ? "Publish anyway" : "Publish") : warned && !blocked ? "Submit anyway" : "Submit"}
             </Button>
@@ -227,6 +249,7 @@ export function SubmitButton({
             </li>
           ))}
         </ul>
+        {canPublish && <BatchPicker batches={batches} picked={picked} onChange={setPicked} />}
         <label className="mt-5 block text-body font-medium text-body" htmlFor="change-note">
           {canPublish ? "Change note (kept in the audit log)" : "Change note for the reviewer (also kept in the audit log)"}
         </label>
