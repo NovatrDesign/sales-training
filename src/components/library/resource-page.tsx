@@ -42,7 +42,7 @@ async function Viewer({ r, download }: { r: Resource; download: boolean }) {
   const view = resourceView(r);
   if (view === "pdf") return <PdfReader fileUrl={r.fileUrl!} title={r.title} viewOnly={!download} />;
   if (view === "image") return <ImageViewer fileUrl={r.fileUrl!} title={r.title} viewOnly={!download} />;
-  if (view === "office") return <OfficeViewer src={await officeViewerFor(r.fileUrl!)} fileUrl={r.fileUrl!} title={r.title} tall viewOnly={!download} />;
+  if (view === "office") return <OfficeViewer src={await officeViewerFor(r.fileUrl!)} fileUrl={r.fileUrl!} title={r.title} tall downloadAbove viewOnly={!download} />;
   if (view === "drive") {
     const url = driveLink(r.linkUrl!)!;
     return (

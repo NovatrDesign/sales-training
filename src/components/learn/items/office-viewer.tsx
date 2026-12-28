@@ -31,9 +31,10 @@ function Patches({ fileUrl }: { fileUrl: string }) {
 /**
  * Slides (and Word/Excel files) shown in Microsoft's Office viewer, so they open in the LMS instead
  * of downloading. `viewOnly` (library files with downloads off) takes away every download button.
+ * `downloadAbove` leaves out this bar's Download where the page already has one.
  * `src` is null where Microsoft can't reach the file (e.g. a local test server).
  */
-export function OfficeViewer({ src, fileUrl, title, viewOnly = false, tall = false }: { src: string | null; fileUrl: string; title: string; viewOnly?: boolean; tall?: boolean }) {
+export function OfficeViewer({ src, fileUrl, title, viewOnly = false, downloadAbove = false, tall = false }: { src: string | null; fileUrl: string; title: string; viewOnly?: boolean; downloadAbove?: boolean; tall?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   return (
     <div ref={box} data-print-hide={viewOnly || undefined} className="flex flex-col overflow-hidden rounded-xl border border-subtle bg-surface [&:fullscreen]:rounded-none">
@@ -43,7 +44,7 @@ export function OfficeViewer({ src, fileUrl, title, viewOnly = false, tall = fal
           <IconButton label="Full screen" onClick={() => (document.fullscreenElement ? void document.exitFullscreen() : void box.current?.requestFullscreen?.())}>
             <Maximize2 className="size-4" />
           </IconButton>
-          {!viewOnly && (
+          {!viewOnly && !downloadAbove && (
             <a href={fileUrl} download className="inline-flex h-[33px] items-center gap-2 rounded-md border border-input px-3 text-body font-semibold text-strong hover:bg-inset">
               <Download className="size-4" aria-hidden /> Download
             </a>

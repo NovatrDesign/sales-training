@@ -34,7 +34,7 @@ export default async function TrainerDashboard({ searchParams }: { searchParams:
 
   const subtitle = [
     plural(d.activeBatchCount, "active batch", "active batches"),
-    plural(d.activeTrainees, "trainee"),
+    plural(d.activeTrainees, "trainee still learning", "trainees still learning"),
     [...new Set(d.scoped.map((b) => b.programName))].join(", ") || null,
   ]
     .filter(Boolean)
