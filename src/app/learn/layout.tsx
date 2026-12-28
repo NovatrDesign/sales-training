@@ -5,6 +5,7 @@ import type { SerializableNav } from "@/components/shell/sidebar";
 import { db, schema as s } from "@/db";
 import { getTraineeEnrolments, loadProgramState } from "@/server/learning";
 import { announcementsFor } from "@/server/announcements";
+import { showLibrary } from "@/server/resources";
 import { requireUser } from "@/server/session";
 import { loadMotivation } from "@/server/motivation";
 import { Celebrate } from "@/components/sketch/celebrate";
@@ -14,7 +15,7 @@ import { effectiveOpenRule, openingPoint, unitLabel } from "@/lib/units";
 export default async function TraineeLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser("trainee");
   const { enrolments, active } = await getTraineeEnrolments(user.id);
-  const [state, [{ open } = { open: 0 }], news] = await Promise.all([
+  const [state, [{ open } = { open: 0 }], news, library] = await Promise.all([
     active ? loadProgramState(active.enrolmentId, user.id) : null,
     enrolments.length
       ? db
@@ -23,6 +24,7 @@ export default async function TraineeLayout({ children }: { children: React.Reac
           .where(and(inArray(s.queries.enrolmentId, enrolments.map((e) => e.enrolmentId)), eq(s.queries.status, "answered")))
       : [],
     announcementsFor(user.id),
+    showLibrary(user),
   ]);
 
   const nav: SerializableNav = [
@@ -32,7 +34,7 @@ export default async function TraineeLayout({ children }: { children: React.Reac
         { label: "Performance", href: "/learn/performance", icon: "chart" },
       ],
     },
-    { label: "Structured Learning", items: [{ label: "Training Studio", href: "/learn/studio", icon: "book", tourId: "nav-studio" }, { label: "My notes", href: "/learn/notes", icon: "notes" }] },
+    { label: "Structured Learning", items: [{ label: "Training Studio", href: "/learn/studio", icon: "book", tourId: "nav-studio" }, { label: "My notes", href: "/learn/notes", icon: "notes" }, ...(library ? [{ label: "Resource library", href: "/learn/resources", icon: "library" }] : [])] },
     {
       label: "Help",
       items: [

@@ -1,5 +1,6 @@
 import {
   BookOpen,
+  Books,
   Buildings,
   ChartLine,
   ChartBar,
@@ -29,6 +30,7 @@ const ICONS: Record<string, Icon> = {
   book: BookOpen,
   message: ChatCircleText,
   notes: NotePencil,
+  library: Books,
   announcements: Megaphone,
   user: User,
   users: Users,

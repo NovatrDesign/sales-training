@@ -20,6 +20,9 @@ export function checkFile(f: { type: string; size: number }): string | null {
   return null;
 }
 
+/** Word, PowerPoint and Excel files: browsers download these instead of showing them. */
+export const OFFICE_FILE = /\.(pptx?|docx?|xlsx?)$/i;
+
 /** Profile photos: PNG or JPG, up to 5 MB. */
 export const PHOTO_TYPES: Record<string, string> = { "image/png": ".png", "image/jpeg": ".jpg" };
 export const MAX_PHOTO_BYTES = 5 * 1024 * 1024;

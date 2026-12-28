@@ -10,6 +10,7 @@ export const orgSettingsSchema = z.object({
   escalateAfterHours: oneOf(ESCALATE_OPTIONS),
   passwordSignIn: z.boolean(),
   sessionDays: oneOf(SESSION_OPTIONS),
+  resourceLibrary: z.boolean(),
 });
 
 /** Current settings, falling back to the default for anything never saved or no longer valid. */
