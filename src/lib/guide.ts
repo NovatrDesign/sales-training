@@ -11,7 +11,7 @@ export const GUIDES: Record<GuideRole, Guide> = {
     home: "/learn",
     title: "Getting started",
     intro: "Finish your lessons, get help and see how you're doing.",
-    length: "2 minutes",
+    length: "3 minutes",
     sections: [
       {
         id: "dashboard",
@@ -19,7 +19,7 @@ export const GUIDES: Record<GuideRole, Guide> = {
         steps: [
           "Once your trainer adds you to a batch, your program shows on the Dashboard.",
           "The large card at the top is your next step. Press the button on it to go straight there.",
-          "Your overall score, your progress and your calendar are on the same page.",
+          "Your streak, overall score, progress and calendar are on the same page. Finish something each working day to keep your streak going.",
           "In more than one program? Switch between them with the program name at the top of the page.",
         ],
       },
@@ -66,9 +66,21 @@ export const GUIDES: Record<GuideRole, Guide> = {
         note: "News from the training team shows at the top of your Dashboard. “Announcements” in the menu keeps all of it.",
       },
       {
+        id: "library",
+        title: "Use the resource library",
+        steps: [
+          "Open “Resource library” for files to come back to, such as call scripts and brochures. It's in the menu once there's something in it for you.",
+          "Press the bookmark on the ones you use most. They're under “Saved”.",
+        ],
+      },
+      {
         id: "performance",
         title: "See how you're doing",
-        steps: ["Open “Performance” for your scores, progress and your trainer's remarks.", "Press “Download PDF” to keep a copy."],
+        steps: [
+          "Open “Performance” for your scores, progress and your trainer's remarks.",
+          "“Badges” shows the ones you've earned, and how to earn the rest.",
+          "Press “Download PDF” to keep a copy.",
+        ],
       },
     ],
   },
@@ -76,12 +88,13 @@ export const GUIDES: Record<GuideRole, Guide> = {
     home: "/train",
     title: "Getting started",
     intro: "Make a program, create a batch, review work and answer questions.",
-    length: "3½ minutes",
+    length: "4 minutes",
     sections: [
       {
         id: "dashboard",
         title: "Start from your dashboard",
         steps: [
+          "The strip at the top picks the one thing to do first.",
           "The three tiles show work to review, open queries and trainees who need help. Press one to open its list.",
           "“Batch progress” compares what's done with where the batch should be today.",
           "“Needs attention” lists trainees who are behind, inactive or retraining.",
@@ -153,11 +166,22 @@ export const GUIDES: Record<GuideRole, Guide> = {
         ],
       },
       {
+        id: "library",
+        title: "Add to the resource library",
+        steps: [
+          "Open “Resource library” and press “Add to library”.",
+          "Upload a file, or paste a link. Give it a name, then choose a category and who can open it.",
+          "Trainees can only view it in the portal, unless you turn on “Allow download”.",
+        ],
+        note: "Not in your menu? An admin can turn it on in Settings.",
+      },
+      {
         id: "trainees",
         title: "Follow your trainees",
         steps: [
           "Open “Trainees” and choose a person to see their scores, assignments and questions.",
           "Press “Assign retraining” if they need more practice.",
+          "Open a batch and look under “Activities done” to see what each person has finished.",
           "Open “Reports” for a whole batch, including the hardest items. Press “Export” to share it.",
           "Open “Ratings” for anonymous feedback on your programs.",
         ],
@@ -168,12 +192,13 @@ export const GUIDES: Record<GuideRole, Guide> = {
     home: "/admin",
     title: "Getting started",
     intro: "Add people, approve programs, set up batches and follow results.",
-    length: "2 minutes",
+    length: "2½ minutes",
     sections: [
       {
         id: "dashboard",
         title: "Start from your dashboard",
         steps: [
+          "The strip at the top picks the first thing to look at.",
           "The tiles show programs to approve, queries for admins and learners at risk. Press one to open its list.",
           "The table shows learners, programs and completion for each department. Open a department for its report.",
         ],
@@ -225,10 +250,16 @@ export const GUIDES: Record<GuideRole, Guide> = {
         ],
       },
       {
+        id: "announcements",
+        title: "Post an announcement",
+        steps: ["Open “Announcements” and press “New announcement”.", "Choose any batch, or everyone. Trainees see it at the top of their Dashboard."],
+      },
+      {
         id: "settings",
         title: "Settings and records",
         steps: [
           "In “Settings”, control how people sign in and how long a query waits before it reaches you.",
+          "Turn the “Resource library” on or off for everyone there too.",
           "Open the “Audit log” to see important changes and who made them.",
         ],
       },
