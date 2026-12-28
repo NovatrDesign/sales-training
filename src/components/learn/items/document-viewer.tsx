@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Download, FileWarning, Loader2, Maximize2, Minimize2, Minus, Plus } from "lucide-react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
-import { VIEWER_HEADER } from "@/lib/resources";
 import { saveReadingPage } from "@/server/actions/learn";
 import { cn } from "@/lib/cn";
 
@@ -18,10 +17,9 @@ function Ctl({ label, onClick, disabled, children }: { label: string; onClick: (
 /**
  * DocumentViewer: draws the PDF's pages itself (pdf.js), in the same rounded frame as the video
  * player, with page, zoom, sections, full screen and download controls over it. Slides use a
- * 16:9 frame, other documents 4:3. Remembers the last page the trainee was on. With `viewOnly` (library
- * files with downloads off) there's no download, right-click menu or printing.
+ * 16:9 frame, other documents 4:3. Remembers the last page the trainee was on.
  */
-export function DocumentViewer({ activityId, fileUrl, pages, outline, startPage, title, preview = false, shape = "page", viewOnly = false }: { activityId: string; fileUrl: string; pages: number; outline: { title: string; page: number }[]; startPage: number; title: string; preview?: boolean; shape?: "slides" | "page"; viewOnly?: boolean }) {
+export function DocumentViewer({ activityId, fileUrl, pages, outline, startPage, title, preview = false, shape = "page" }: { activityId: string; fileUrl: string; pages: number; outline: { title: string; page: number }[]; startPage: number; title: string; preview?: boolean; shape?: "slides" | "page" }) {
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   const [failed, setFailed] = useState(false);
   const [total, setTotal] = useState(pages || 0);
@@ -43,7 +41,7 @@ export function DocumentViewer({ activityId, fileUrl, pages, outline, startPage,
       try {
         const pdfjs = await import("pdfjs-dist");
         pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
-        loaded = await pdfjs.getDocument({ url: fileUrl, withCredentials: true, httpHeaders: { [VIEWER_HEADER]: "1" } }).promise;
+        loaded = await pdfjs.getDocument({ url: fileUrl, withCredentials: true }).promise;
         if (cancelled) return void loaded.destroy();
         setDoc(loaded);
         setTotal(loaded.numPages);
@@ -125,8 +123,6 @@ export function DocumentViewer({ activityId, fileUrl, pages, outline, startPage,
     <div
       ref={box}
       tabIndex={0}
-      onContextMenu={viewOnly ? (e) => e.preventDefault() : undefined}
-      data-print-hide={viewOnly || undefined}
       aria-label={`${title}, page ${page} of ${total || "?"}`}
       onKeyDown={(e) => {
         if (e.key === "ArrowRight" || e.key === "PageDown") (e.preventDefault(), go(page + 1));
@@ -145,11 +141,9 @@ export function DocumentViewer({ activityId, fileUrl, pages, outline, startPage,
           <div className="m-auto flex max-w-sm flex-col items-center gap-3 px-6 text-center text-white/80">
             <FileWarning className="size-6" aria-hidden />
             <p className="text-body">This document couldn&apos;t be shown here.</p>
-            {!viewOnly && (
-              <a href={fileUrl} download className="inline-flex h-9 items-center gap-2 rounded-md bg-white px-3 text-body font-semibold text-strong">
-                <Download className="size-4" aria-hidden /> Download it
-              </a>
-            )}
+            <a href={fileUrl} download className="inline-flex h-9 items-center gap-2 rounded-md bg-white px-3 text-body font-semibold text-strong">
+              <Download className="size-4" aria-hidden /> Download it
+            </a>
           </div>
         )}
       </div>
@@ -196,11 +190,9 @@ export function DocumentViewer({ activityId, fileUrl, pages, outline, startPage,
             <Ctl label={full ? "Exit full screen" : "Full screen"} onClick={() => (document.fullscreenElement ? void document.exitFullscreen() : void box.current?.requestFullscreen?.())}>
               {full ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
             </Ctl>
-            {!viewOnly && (
-              <a href={fileUrl} download aria-label="Download" title="Download" className="inline-flex size-8 items-center justify-center rounded-full text-white hover:bg-white/15">
-                <Download className="size-4" />
-              </a>
-            )}
+            <a href={fileUrl} download aria-label="Download" title="Download" className="inline-flex size-8 items-center justify-center rounded-full text-white hover:bg-white/15">
+              <Download className="size-4" />
+            </a>
           </div>
         </div>
       )}
