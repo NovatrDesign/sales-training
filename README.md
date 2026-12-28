@@ -263,6 +263,11 @@ Other rules implemented from the PRD:
   under My notes. They're private: no staff page, report or data export reads `video_notes`. Notes
   follow the video when a batch moves to a newer version, and never count towards progress. A video's
   page takes `?t=272` to start there. Migration 0020 adds the table.
+- **Announcements**: admins post to every trainee or any batch, trainers to their own batches (the
+  "Post announcements" permission). They show at the top of the Dashboard from their first day to
+  their last (IST), can be closed there, and stay on the trainee's Announcements page. Trainees are
+  notified once, on the first day: straight away if that's today, otherwise by the daily run.
+  Emails only go out when the poster ticks the box. Migration 0021 adds the tables.
 - **Links to deleted things**: opening a program, department or item that has been deleted takes
   admins to its entry in the audit log, which blinks, with a note saying why they're there; others
   see what was deleted, by whom and when. Deleting an item from a draft is now logged too. Links to

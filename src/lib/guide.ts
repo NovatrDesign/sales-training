@@ -63,6 +63,7 @@ export const GUIDES: Record<GuideRole, Guide> = {
           "Write a short title, say where you got stuck, and press “Send question”.",
           "Read the reply, or add more detail, under “Queries”.",
         ],
+        note: "News from the training team shows at the top of your Dashboard. “Announcements” in the menu keeps all of it.",
       },
       {
         id: "performance",
@@ -139,6 +140,16 @@ export const GUIDES: Record<GuideRole, Guide> = {
           "Open “Queries” and choose a question. It shows the lesson it's about.",
           "Write your answer and press “Send reply”. You can attach a file or a link.",
           "If someone else should answer, press “Reassign”.",
+        ],
+      },
+      {
+        id: "announcements",
+        title: "Post an announcement",
+        steps: [
+          "Open “Announcements” and press “New announcement”.",
+          "Write a title and a short message, and choose your batches.",
+          "Pick the first and last day to show it, then press “Post”. Trainees see it at the top of their Dashboard.",
+          "The list shows how many people have seen it. You can change or remove it at any time.",
         ],
       },
       {

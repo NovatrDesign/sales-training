@@ -668,6 +668,59 @@ export const ratings = pgTable(
   (t) => [uniqueIndex("ratings_activity_user_idx").on(t.activityId, t.userId), index("ratings_batch_idx").on(t.batchId)],
 );
 
+/** A message from the training team, on trainees' Dashboards from `show_on` to `ends_on` (IST days, both included). */
+export const announcements = pgTable(
+  "announcements",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    authorId: uuid("author_id")
+      .notNull()
+      .references(() => users.id),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    linkUrl: text("link_url"),
+    linkLabel: text("link_label"),
+    important: boolean("important").notNull().default(false),
+    /** email it too, on its first day */
+    email: boolean("email").notNull().default(false),
+    /** every trainee; otherwise the batches in announcement_batches */
+    everyone: boolean("everyone").notNull().default(false),
+    showOn: date("show_on").notNull(),
+    endsOn: date("ends_on"),
+    ...timestamps,
+  },
+  (t) => [index("announcements_show_on_idx").on(t.showOn)],
+);
+
+export const announcementBatches = pgTable(
+  "announcement_batches",
+  {
+    announcementId: uuid("announcement_id")
+      .notNull()
+      .references(() => announcements.id, { onDelete: "cascade" }),
+    batchId: uuid("batch_id")
+      .notNull()
+      .references(() => batches.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.announcementId, t.batchId] }), index("announcement_batches_batch_idx").on(t.batchId)],
+);
+
+export const announcementReads = pgTable(
+  "announcement_reads",
+  {
+    announcementId: uuid("announcement_id")
+      .notNull()
+      .references(() => announcements.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    seenAt: timestamp("seen_at", { withTimezone: true }).notNull().defaultNow(),
+    /** closed on the Dashboard; it stays on the Announcements page */
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+  },
+  (t) => [primaryKey({ columns: [t.announcementId, t.userId] })],
+);
+
 /** A trainee's private notes on a video, at a moment in it. Never shown to staff or exported. */
 export const videoNotes = pgTable(
   "video_notes",

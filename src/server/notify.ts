@@ -16,6 +16,7 @@ const EMAIL_DEFAULT: Record<string, boolean> = {
   query_escalated: true,
   query_handed: true,
   nudge: true,
+  announcement: true, // only sent when the poster ticks email
   retraining_completed: true,
   below_pass_mark: true,
   assessment_requested: true,

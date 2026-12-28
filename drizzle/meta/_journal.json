@@ -148,6 +148,13 @@
       "when": 1798435644521,
       "tag": "0020_video_notes",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798436858791,
+      "tag": "0021_announcements",
+      "breakpoints": true
     }
   ]
 }

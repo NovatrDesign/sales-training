@@ -13,7 +13,7 @@ export const AUDIT_KINDS = {
   programs: { label: "Programs", tone: "brand", prefixes: ["program."] },
   people: { label: "People and roles", tone: "info", prefixes: ["user.", "department.", "team.", "trainer.", "role."] },
   queries: { label: "Queries", tone: "warning", prefixes: ["query."] },
-  training: { label: "Training", tone: "success", prefixes: ["batch.", "attendance.", "retraining.", "enrolment.", "assessment."] },
+  training: { label: "Training", tone: "success", prefixes: ["batch.", "attendance.", "retraining.", "enrolment.", "assessment.", "announcement."] },
   signins: { label: "Sign-ins", tone: "neutral", prefixes: ["auth."] },
   system: { label: "Settings and data", tone: "error", prefixes: ["settings.", "data.", "report_schedule.", "jobs."] },
 } as const satisfies Record<string, { label: string; tone: Tone; prefixes: readonly string[] }>;
@@ -42,7 +42,7 @@ const obj = (v: unknown): Obj => (v && typeof v === "object" && !Array.isArray(v
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Actions that record the name of what they created or deleted. */
-const NAMING = ["program.create", "program.delete", "batch.create", "batch.add_trainees", "batch.update_version", "department.create", "department.delete", "team.create", "team.delete"];
+const NAMING = ["program.create", "program.delete", "batch.create", "batch.add_trainees", "batch.update_version", "department.create", "department.delete", "team.create", "team.delete", "announcement.create", "announcement.delete"];
 
 /** Collects every id an entry mentions, then looks them all up in one go per table. */
 async function namesFor(events: Ev[]) {
@@ -199,6 +199,11 @@ function detail(e: Ev, n: Lookup): string {
       return `${target} moved to version ${a.version}`;
     case "batch.add_trainees":
       return `${plural(arr(a.userIds).length, "trainee")} added to ${target}`;
+    case "announcement.create":
+    case "announcement.update":
+      return `${a.name} to ${a.everyone ? "all trainees" : plural(arr(a.batchIds).length, "batch", "batches")}`;
+    case "announcement.delete":
+      return String(b.name);
     case "batch.nudge":
       return `${plural(arr(a.userIds).length, "trainee")} in ${target}`;
     case "attendance.mark":

@@ -1,6 +1,7 @@
 import "server-only";
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { db, schema as s } from "@/db";
+import { deliverDueAnnouncements } from "@/server/announcements";
 import { recordSnapshots } from "@/server/progress-history";
 import { addDaysYmd, formatDateTime, istNowParts, istYmd, isWorkingDay, previousMonth } from "@/lib/time";
 import { monthWindow } from "@/server/admin-reports";
@@ -22,6 +23,7 @@ import { unitLabel, unitPlural } from "@/lib/units";
  *  - Work waiting for review: one email per trainer, working days after 9:00 AM
  *  - Weekly summary (trainee) and weekly batch summary (trainer): email, Mondays
  *  - Monthly reports: the 1st of the month, to each schedule's recipients
+ *  - Scheduled announcements, on their first day
  *  - Emails held during trainees' quiet hours, once the quiet hours end
  */
 
@@ -38,6 +40,7 @@ export type JobSummary = {
   weeklyTrainer: number;
   monthlyReports: number;
   heldEmails: number;
+  announcements: number;
   snapshots?: number;
 };
 export const JOB_LABELS: Record<keyof JobSummary, string> = {
@@ -48,6 +51,7 @@ export const JOB_LABELS: Record<keyof JobSummary, string> = {
   weeklyTrainer: "Weekly batch summaries (trainers)",
   monthlyReports: "Monthly reports",
   heldEmails: "Held emails sent",
+  announcements: "Announcements sent",
   snapshots: "Progress saved for history",
 };
 
@@ -276,10 +280,11 @@ export async function runJobs(trigger: "schedule" | "manual", now = new Date()) 
   const { hour, date } = istNowParts(now);
   const morning = hour >= DIGEST_HOUR;
   const monday = isWorkingDay(today) && new Date(`${today}T00:00:00Z`).getUTCDay() === 1;
-  const summary: JobSummary = { dayUnlocked: 0, dueSoon: 0, reviewDigests: 0, weeklyTrainee: 0, weeklyTrainer: 0, monthlyReports: 0, heldEmails: 0 };
+  const summary: JobSummary = { dayUnlocked: 0, dueSoon: 0, reviewDigests: 0, weeklyTrainee: 0, weeklyTrainer: 0, monthlyReports: 0, heldEmails: 0, announcements: 0 };
   let error: string | null = null;
   try {
     summary.heldEmails = await sendHeldEmails(now);
+    summary.announcements = await deliverDueAnnouncements(now);
     const all = await liveEnrolments(now);
     const live = all.filter((l) => !l.completed);
     summary.snapshots = await recordSnapshots(
