@@ -1,7 +1,7 @@
 import { after } from "next/server";
 import { Download, ExternalLink, FileWarning } from "lucide-react";
 import { ImageViewer } from "@/components/library/image-viewer";
-import { DocumentViewer } from "@/components/learn/items/document-viewer";
+import { PdfReader } from "@/components/library/pdf-reader";
 import { OfficeViewer } from "@/components/learn/items/office-viewer";
 import { buttonClass } from "@/components/ui/button";
 import { Card, EmptyState, PageHeader } from "@/components/ui/card";
@@ -40,7 +40,7 @@ export async function ResourcePage({ r, user, back }: { r: Resource; user: { id:
 
 async function Viewer({ r, download }: { r: Resource; download: boolean }) {
   const view = resourceView(r);
-  if (view === "pdf") return <DocumentViewer preview activityId="" fileUrl={r.fileUrl!} pages={0} outline={[]} startPage={1} title={r.title} viewOnly={!download} />;
+  if (view === "pdf") return <PdfReader fileUrl={r.fileUrl!} title={r.title} viewOnly={!download} />;
   if (view === "image") return <ImageViewer fileUrl={r.fileUrl!} title={r.title} viewOnly={!download} />;
   if (view === "office")
     return download ? (
