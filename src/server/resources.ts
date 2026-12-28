@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { and, count, desc, eq, exists, or, type SQL } from "drizzle-orm";
 import { db, schema as s } from "@/db";
-import { downloads, isNew, mayChangeResource, resourceKind, type ResourceAudience, type ResourceCategory, type ResourceKind } from "@/lib/resources";
+import { isNew, mayChangeResource, needsDownload, resourceKind, type ResourceAudience, type ResourceCategory, type ResourceKind } from "@/lib/resources";
 import { formatRelative } from "@/lib/time";
 import { getOrgSettings } from "@/server/org-settings";
 
@@ -47,18 +47,23 @@ export async function openable(user: Viewer, id: string) {
   return r ?? null;
 }
 
-/** For the file check in src/server/files.ts: is this stored file something in the library they can open? */
-export async function inLibrary(user: Viewer, fileUrl: string): Promise<boolean> {
-  if (!(await libraryOn())) return false;
-  const [r] = await db.select({ id: s.resources.id }).from(s.resources).where(and(eq(s.resources.fileUrl, fileUrl), visibleTo(user))).limit(1);
-  return !!r;
+/** Staff can always download; trainees when it's allowed on that file. Links have nothing to download here. */
+export const mayDownload = (user: Viewer, r: { fileUrl: string | null; allowDownload: boolean }) => !!r.fileUrl && (user.role !== "trainee" || r.allowDownload);
+
+/** For the file check in src/server/files.ts: what a trainee may do with this stored file through the library. */
+export async function libraryAccess(user: Viewer, fileUrl: string): Promise<"full" | "view" | null> {
+  if (!(await libraryOn())) return null;
+  const rows = await db.select({ allowDownload: s.resources.allowDownload }).from(s.resources).where(and(eq(s.resources.fileUrl, fileUrl), visibleTo(user)));
+  if (!rows.length) return null;
+  if (rows.some((r) => r.allowDownload)) return "full";
+  return needsDownload(fileUrl) ? null : "view";
 }
 
 export async function recordOpen(userId: string, resourceId: string) {
   await db.insert(s.resourceOpens).values({ userId, resourceId }).onConflictDoUpdate({ target: [s.resourceOpens.resourceId, s.resourceOpens.userId], set: { openedAt: new Date() } });
 }
 
-export type LibraryItem = { id: string; title: string; description: string; category: ResourceCategory; kind: ResourceKind; download: boolean; updated: string; isNew: boolean; saved: boolean };
+export type LibraryItem = { id: string; title: string; description: string; category: ResourceCategory; kind: ResourceKind; /** they may keep a copy */ download: boolean; updated: string; isNew: boolean; saved: boolean };
 
 export async function libraryFor(user: Viewer): Promise<LibraryItem[]> {
   const rows = await db
@@ -73,7 +78,7 @@ export async function libraryFor(user: Viewer): Promise<LibraryItem[]> {
     description: r.description,
     category: r.category,
     kind: resourceKind(r),
-    download: downloads(r.fileUrl),
+    download: mayDownload(user, r),
     updated: formatRelative(r.contentAt),
     isNew: isNew(r.contentAt),
     saved: !!savedAt,
@@ -86,7 +91,7 @@ export type StaffResource = {
   description: string;
   category: ResourceCategory;
   kind: ResourceKind;
-  download: boolean;
+  allowDownload: boolean;
   fileUrl: string | null;
   fileName: string | null;
   linkUrl: string | null;
@@ -118,7 +123,7 @@ export async function staffLibrary(user: Viewer): Promise<StaffResource[]> {
       description: r.description,
       category: r.category,
       kind: resourceKind(r),
-      download: downloads(r.fileUrl),
+      allowDownload: r.allowDownload,
       fileUrl: r.fileUrl,
       fileName: r.fileName,
       linkUrl: r.linkUrl,

@@ -44,7 +44,7 @@ export async function saveResource(id: string | null, raw: ResourceInput): Promi
 
     const now = new Date();
     const changed = !old || old.fileUrl !== fileUrl || old.linkUrl !== linkUrl;
-    const row = { title: d.title, description: d.description, category: d.category, fileUrl, fileName: fileUrl ? d.fileName || null : null, linkUrl, audience: d.audience, updatedAt: now, ...(changed && { contentAt: now }) };
+    const row = { title: d.title, description: d.description, category: d.category, fileUrl, fileName: fileUrl ? d.fileName || null : null, linkUrl, audience: d.audience, allowDownload: !!fileUrl && d.allowDownload, updatedAt: now, ...(changed && { contentAt: now }) };
     const saved = await db.transaction(async (tx) => {
       let key = old?.id;
       if (key) await tx.update(s.resources).set(row).where(eq(s.resources.id, key));
@@ -53,7 +53,7 @@ export async function saveResource(id: string | null, raw: ResourceInput): Promi
       if (batchIds.length) await tx.insert(s.resourceBatches).values(batchIds.map((batchId) => ({ resourceId: key!, batchId })));
       return key;
     });
-    await audit({ actorId: user.id, action: old ? "resource.update" : "resource.create", targetType: "resource", targetId: saved, after: { name: d.title, category: d.category, audience: d.audience, batchIds, fileName: row.fileName, linkUrl } });
+    await audit({ actorId: user.id, action: old ? "resource.update" : "resource.create", targetType: "resource", targetId: saved, after: { name: d.title, category: d.category, audience: d.audience, allowDownload: row.allowDownload, batchIds, fileName: row.fileName, linkUrl } });
     revalidatePath("/train/resources");
     return { ok: true };
   } catch (e) {

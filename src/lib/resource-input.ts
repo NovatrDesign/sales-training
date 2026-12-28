@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { RESOURCE_AUDIENCES, RESOURCE_BODY_MAX, RESOURCE_CATEGORIES, RESOURCE_TITLE_MAX, webLink } from "./resources";
+import { needsDownload, RESOURCE_AUDIENCES, RESOURCE_BODY_MAX, RESOURCE_CATEGORIES, RESOURCE_TITLE_MAX, resourceView, webLink } from "./resources";
 import { parseFilePath } from "./uploads";
 
 /* What the server accepts. Kept apart from resources.ts so the browser doesn't load zod. */
@@ -19,13 +19,16 @@ export const resourceInput = z
     fileName: z.string().trim().max(255),
     linkUrl: z.string().trim().max(1000),
     audience: z.enum(RESOURCE_AUDIENCES),
+    allowDownload: z.boolean(),
     batchIds: z.array(z.string().uuid()).max(500),
   })
   .superRefine((d, ctx) => {
     const fail = (path: string, message: string) => ctx.addIssue({ code: "custom", path: [path], message });
     if (d.source === "file" && !d.fileUrl) fail("fileUrl", "Upload a file.");
     else if (d.source === "file" && !contentFile(d.fileUrl)) fail("fileUrl", "Upload the file again.");
+    else if (d.source === "file" && needsDownload(d.fileUrl) && !d.allowDownload) fail("fileUrl", "Word, PowerPoint and Excel files can't be shown without a download option. Save it as a PDF and upload that, or turn on “Allow download”.");
     if (d.source === "link" && !webLink(d.linkUrl)) fail("linkUrl", "Paste a full web link, starting with https://");
+    else if (d.source === "link" && resourceView({ fileUrl: null, linkUrl: d.linkUrl }) === "website") fail("linkUrl", "Only Google Drive and YouTube links can be shown inside the portal.");
     if (d.audience === "batches" && !d.batchIds.length) fail("batchIds", "Choose at least one batch.");
   });
 export type ResourceInput = z.input<typeof resourceInput>;

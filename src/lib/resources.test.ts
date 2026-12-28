@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { resourceInput } from "./resource-input";
-import { downloads, isNew, mayChangeResource, resourceKind, searchResources, webLink } from "./resources";
+import { isNew, mayChangeResource, needsDownload, resourceKind, resourceView, searchResources, webLink, youtubeVideo } from "./resources";
 
 const U = "11111111-1111-4111-8111-111111111111";
 const file = (kind: string, name: string) => `/api/files/u/${U}/${kind}/${name}`;
-const ok = { title: "T", description: "", category: "Pricing", source: "file", fileUrl: file("content", "a.pdf"), fileName: "a.pdf", linkUrl: "", audience: "everyone", batchIds: [] };
+const ok = { title: "T", description: "", category: "Pricing", source: "file", fileUrl: file("content", "a.pdf"), fileName: "a.pdf", linkUrl: "", audience: "everyone", allowDownload: false, batchIds: [] };
 const errors = (x: object) => {
   const r = resourceInput.safeParse({ ...ok, ...x });
   return r.success ? [] : r.error.issues.map((i) => i.path[0]);
@@ -13,7 +13,19 @@ const errors = (x: object) => {
 describe("resource types", () => {
   it("reads the type from the file", () => expect(["a.pdf", "a.docx", "a.ppt", "a.xlsx", "a.PNG"].map((n) => resourceKind({ fileUrl: file("content", n) }))).toEqual(["pdf", "word", "slides", "sheet", "image"]));
   it("is a link with no file", () => expect(resourceKind({ fileUrl: null })).toBe("link"));
-  it("downloads Office files and opens the rest", () => expect([downloads("a.docx"), downloads("a.pdf"), downloads(null)]).toEqual([true, false, false]));
+  it("picks how the portal shows it", () => {
+    const f = (n: string) => resourceView({ fileUrl: file("content", n), linkUrl: null });
+    const l = (linkUrl: string) => resourceView({ fileUrl: null, linkUrl });
+    expect([f("a.pdf"), f("a.jpg"), f("a.pptx")]).toEqual(["pdf", "image", "office"]);
+    expect(l("https://docs.google.com/document/d/abc123/edit")).toBe("drive");
+    expect(l("https://youtu.be/M7lc1UVf-VE")).toBe("youtube");
+    expect([l("https://example.com/a"), l("https://docs.google.com/forms/d/e/x/viewform")]).toEqual(["website", "website"]);
+  });
+  it("only calls Office files undisplayable without a download", () => expect([needsDownload("a.docx"), needsDownload("a.pdf"), needsDownload(null)]).toEqual([true, false, false]));
+  it("reads YouTube links", () => {
+    for (const x of ["https://www.youtube.com/watch?v=M7lc1UVf-VE&t=5", "https://youtu.be/M7lc1UVf-VE?si=1", "https://m.youtube.com/shorts/M7lc1UVf-VE"]) expect(youtubeVideo(x)).toBe("M7lc1UVf-VE");
+    for (const x of ["https://youtube.com.evil.example/watch?v=M7lc1UVf-VE", "https://youtube.com/watch?v=short", "https://youtube.com/@someone"]) expect(youtubeVideo(x)).toBe(null);
+  });
 });
 
 describe("webLink", () => {
@@ -26,15 +38,20 @@ describe("webLink", () => {
 describe("what can be added", () => {
   it("accepts a file or a link", () => {
     expect(errors({})).toEqual([]);
-    expect(errors({ source: "link", fileUrl: "", linkUrl: "https://x.co/a" })).toEqual([]);
+    expect(errors({ source: "link", fileUrl: "", linkUrl: "https://youtu.be/M7lc1UVf-VE" })).toEqual([]);
   });
   it("refuses a file that isn't library content", () => {
     expect(errors({ fileUrl: "" })).toEqual(["fileUrl"]);
     expect(errors({ fileUrl: file("submissions", "a.pdf") })).toEqual(["fileUrl"]);
     expect(errors({ fileUrl: "https://evil.example/a.pdf" })).toEqual(["fileUrl"]);
   });
+  it("takes Office files only when downloads are allowed", () => {
+    expect(errors({ fileUrl: file("content", "a.docx") })).toEqual(["fileUrl"]);
+    expect(errors({ fileUrl: file("content", "a.docx"), allowDownload: true })).toEqual([]);
+  });
   it("needs a real link, and a batch when it's for batches", () => {
     expect(errors({ source: "link", linkUrl: "javascript:1" })).toEqual(["linkUrl"]);
+    expect(errors({ source: "link", linkUrl: "https://example.com/a" })).toEqual(["linkUrl"]);
     expect(errors({ audience: "batches" })).toEqual(["batchIds"]);
   });
 });
