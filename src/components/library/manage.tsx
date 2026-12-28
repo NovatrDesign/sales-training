@@ -13,7 +13,7 @@ import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
 import { useUndoDelete, useUndoHiddenSet } from "@/components/ui/undo";
 import { cn } from "@/lib/cn";
-import { KIND_LABEL, needsDownload, RESOURCE_BODY_MAX, RESOURCE_CATEGORIES, RESOURCE_TITLE_MAX, searchResources, type ResourceAudience, type ResourceCategory } from "@/lib/resources";
+import { CATEGORY_MAX, categoryList, KIND_LABEL, needsDownload, OTHER, RESOURCE_BODY_MAX, RESOURCE_CATEGORIES, RESOURCE_TITLE_MAX, searchResources, type ResourceAudience } from "@/lib/resources";
 import { uploadFile } from "@/lib/upload-client";
 import { ACCEPT_ATTR, ALLOWED_LABEL, checkFile } from "@/lib/uploads";
 import { saveResource } from "@/server/actions/resources";
@@ -91,18 +91,18 @@ export function ManageLibrary({ items, batches, mayAdd, blobEnabled }: { items: 
           </ul>
         )}
       </Card>
-      {form && <ResourceForm key={form === "new" ? "new" : form.id} old={form === "new" ? null : form} batches={batches} blobEnabled={blobEnabled} onClose={() => setForm(null)} />}
+      {form && <ResourceForm key={form === "new" ? "new" : form.id} old={form === "new" ? null : form} batches={batches} categories={categoryList(items.map((r) => r.category))} blobEnabled={blobEnabled} onClose={() => setForm(null)} />}
     </>
   );
 }
 
-function ResourceForm({ old, batches, blobEnabled, onClose }: { old: StaffResource | null; batches: BatchChoice[]; blobEnabled: boolean; onClose: () => void }) {
+function ResourceForm({ old, batches, categories, blobEnabled, onClose }: { old: StaffResource | null; batches: BatchChoice[]; categories: string[]; blobEnabled: boolean; onClose: () => void }) {
   const router = useRouter();
   const { toast } = useToast();
   const [first] = useState({
     title: old?.title ?? "",
     description: old?.description ?? "",
-    category: old?.category ?? (RESOURCE_CATEGORIES[0] as ResourceCategory),
+    category: old?.category ?? RESOURCE_CATEGORIES[0]!,
     source: (old?.linkUrl ? "link" : "file") as "file" | "link",
     fileUrl: old?.fileUrl ?? "",
     fileName: old?.fileName ?? "",
@@ -112,6 +112,8 @@ function ResourceForm({ old, batches, blobEnabled, onClose }: { old: StaffResour
     batchIds: old?.batchIds ?? [],
   });
   const [v, setV] = useState(first);
+  /** what they write when the category is "Other" */
+  const [own, setOwn] = useState("");
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState<{ field: string; text: string } | null>(null);
   const [pending, start] = useTransition();
@@ -144,7 +146,7 @@ function ResourceForm({ old, batches, blobEnabled, onClose }: { old: StaffResour
   };
   const save = () =>
     start(async () => {
-      const r = await saveResource(old?.id ?? null, v).catch(() => ({ ok: false as const, error: "That couldn't be saved. Check your connection and try again.", field: "" }));
+      const r = await saveResource(old?.id ?? null, { ...v, category: v.category === OTHER ? own : v.category }).catch(() => ({ ok: false as const, error: "That couldn't be saved. Check your connection and try again.", field: "" }));
       if (!r.ok) return setError({ field: r.field ?? "", text: r.error });
       toast({ tone: "success", message: old ? "Library updated." : "Added to the library." });
       onClose();
@@ -156,7 +158,7 @@ function ResourceForm({ old, batches, blobEnabled, onClose }: { old: StaffResour
       open
       onClose={onClose}
       size="md"
-      dirty={uploading || JSON.stringify(v) !== JSON.stringify(first)}
+      dirty={uploading || !!own.trim() || JSON.stringify(v) !== JSON.stringify(first)}
       title={old ? "Edit" : "Add to library"}
       description={old ? "Replace the file here to give everyone the new version." : undefined}
       footer={
@@ -218,10 +220,10 @@ function ResourceForm({ old, batches, blobEnabled, onClose }: { old: StaffResour
           {(f) => <Textarea {...f} value={v.description} maxLength={RESOURCE_BODY_MAX} rows={2} className="min-h-[64px]" onChange={(e) => set({ description: e.target.value })} />}
         </Field>
         <div className="grid gap-5 sm:grid-cols-2">
-          <Field label="Category" error={err("category")}>
+          <Field label="Category" error={v.category === OTHER ? null : err("category")}>
             {(f) => (
-              <Select {...f} value={v.category} onChange={(e) => set({ category: e.target.value as ResourceCategory })}>
-                {RESOURCE_CATEGORIES.map((c) => (
+              <Select {...f} value={v.category} onChange={(e) => set({ category: e.target.value })}>
+                {categories.map((c) => (
                   <option key={c}>{c}</option>
                 ))}
               </Select>
@@ -236,6 +238,22 @@ function ResourceForm({ old, batches, blobEnabled, onClose }: { old: StaffResour
               </Select>
             )}
           </Field>
+          {v.category === OTHER && (
+            <Field label="Your own category (optional)" error={err("category")} hint="It joins the list for next time." className="sm:col-span-2">
+              {(f) => (
+                <Input
+                  {...f}
+                  value={own}
+                  maxLength={CATEGORY_MAX}
+                  placeholder="For example, Case studies"
+                  onChange={(e) => {
+                    setOwn(e.target.value);
+                    setError(null);
+                  }}
+                />
+              )}
+            </Field>
+          )}
         </div>
         {v.source === "file" && (
           <div className="flex items-center justify-between gap-4 rounded-lg border border-divider px-4 py-3.5">

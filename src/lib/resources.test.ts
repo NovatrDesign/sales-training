@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { resourceInput } from "./resource-input";
-import { isNew, mayChangeResource, needsDownload, resourceKind, resourceView, searchResources, webLink, youtubeVideo } from "./resources";
+import { categoryList, isNew, mayChangeResource, needsDownload, resourceKind, resourceView, searchResources, tidyCategory, webLink, youtubeVideo } from "./resources";
 
 const U = "11111111-1111-4111-8111-111111111111";
 const file = (kind: string, name: string) => `/api/files/u/${U}/${kind}/${name}`;
@@ -53,6 +53,21 @@ describe("what can be added", () => {
     expect(errors({ source: "link", linkUrl: "javascript:1" })).toEqual(["linkUrl"]);
     expect(errors({ source: "link", linkUrl: "https://example.com/a" })).toEqual(["linkUrl"]);
     expect(errors({ audience: "batches" })).toEqual(["batchIds"]);
+  });
+});
+
+describe("categories", () => {
+  it("keeps one spelling, and falls back to Other", () => {
+    expect(["price  LISTS", "brochures", " Case studies ", "  "].map((c) => tidyCategory(c, ["Price lists"]))).toEqual(["Price lists", "Brochures", "Case studies", "Other"]);
+  });
+  it("lists the usual ones, then people's own, then Other", () => {
+    expect(categoryList(["Zoning", "Case studies", "Other", "Zoning"])).toEqual(["Call scripts", "Brochures", "Pricing", "Templates", "Case studies", "Zoning", "Other"]);
+    expect(categoryList(["Zoning", "Pricing"], true)).toEqual(["Pricing", "Zoning"]);
+  });
+  it("takes a written one, but not the name of a tab or a long one", () => {
+    expect(errors({ category: "Case studies" })).toEqual([]);
+    expect(errors({ category: "" })).toEqual([]);
+    expect([errors({ category: "saved" }), errors({ category: "x".repeat(31) })]).toEqual([["category"], ["category"]]);
   });
 });
 
