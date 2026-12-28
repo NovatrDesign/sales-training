@@ -23,6 +23,7 @@ function Page({ doc, n, scale, size, root, onSize }: { doc: PDFDocumentProxy; n:
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [near, setNear] = useState(n === 1);
+  const [slow, setSlow] = useState(false); // still drawing after a moment: say so, rather than show a blank page
   useEffect(() => {
     if (!box.current) return;
     const io = new IntersectionObserver(([e]) => setNear(e!.isIntersecting), { root, rootMargin: "1000px 0px" });
@@ -38,6 +39,11 @@ function Page({ doc, n, scale, size, root, onSize }: { doc: PDFDocumentProxy; n:
     }
     let task: RenderTask | null = null;
     let cancelled = false;
+    const wait = setTimeout(() => setSlow(true), 150);
+    const done = () => {
+      clearTimeout(wait);
+      setSlow(false);
+    };
     (async () => {
       const pg = await doc.getPage(n);
       if (cancelled) return;
@@ -49,15 +55,27 @@ function Page({ doc, n, scale, size, root, onSize }: { doc: PDFDocumentProxy; n:
       c.height = Math.floor(vp.height);
       task = pg.render({ canvas: c, canvasContext: c.getContext("2d")!, viewport: vp });
       await task.promise;
-    })().catch(() => {}); // cancelled, or the document closed
+    })()
+      .catch(() => {}) // cancelled, or the document closed
+      .finally(() => {
+        if (!cancelled) done();
+      });
     return () => {
       cancelled = true;
+      done();
       task?.cancel();
     };
   }, [doc, n, scale, near, onSize]);
   return (
-    <div ref={box} data-page={n} className="mx-auto shrink-0 overflow-hidden rounded-md bg-white shadow-[0_1px_3px_rgba(16,24,40,0.1),0_6px_20px_rgba(16,24,40,0.1)]" style={{ width: Math.floor(size.w * scale), height: Math.floor(size.h * scale) }}>
+    <div ref={box} data-page={n} className="relative mx-auto shrink-0 overflow-hidden rounded-md bg-white shadow-[0_1px_3px_rgba(16,24,40,0.1),0_6px_20px_rgba(16,24,40,0.1)]" style={{ width: Math.floor(size.w * scale), height: Math.floor(size.h * scale) }}>
       <canvas ref={canvas} aria-hidden className="block size-full" />
+      {slow && (
+        <div className="absolute inset-0 flex items-center justify-center">
+          <p className="flex items-center gap-2 rounded-full bg-surface px-3 py-1.5 text-body text-secondary shadow-[0_2px_8px_rgba(16,24,40,0.18)]">
+            <Loader2 className="size-4 animate-spin" aria-hidden /> Loading page…
+          </p>
+        </div>
+      )}
     </div>
   );
 }
