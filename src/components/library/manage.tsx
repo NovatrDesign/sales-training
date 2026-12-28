@@ -13,7 +13,7 @@ import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
 import { useUndoDelete, useUndoHiddenSet } from "@/components/ui/undo";
 import { cn } from "@/lib/cn";
-import { CATEGORY_MAX, categoryList, KIND_LABEL, needsDownload, OTHER, RESOURCE_BODY_MAX, RESOURCE_CATEGORIES, RESOURCE_TITLE_MAX, searchResources, type ResourceAudience } from "@/lib/resources";
+import { CATEGORY_MAX, categoryList, KIND_LABEL, OTHER, RESOURCE_BODY_MAX, RESOURCE_CATEGORIES, RESOURCE_TITLE_MAX, searchResources, type ResourceAudience } from "@/lib/resources";
 import { uploadFile } from "@/lib/upload-client";
 import { ACCEPT_ATTR, ALLOWED_LABEL, checkFile } from "@/lib/uploads";
 import { saveResource } from "@/server/actions/resources";
@@ -69,7 +69,7 @@ export function ManageLibrary({ items, batches, mayAdd, blobEnabled }: { items: 
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  {r.fileUrl && r.audience !== "trainers" && (needsDownload(r.fileUrl) && !r.allowDownload ? <Badge tone="warning">Needs a PDF</Badge> : <Badge tone="neutral">{r.allowDownload ? "Download allowed" : "View only"}</Badge>)}
+                  {r.fileUrl && r.audience !== "trainers" && <Badge tone="neutral">{r.allowDownload ? "Download allowed" : "View only"}</Badge>}
                   {r.audience !== "trainers" && (
                     <Badge tone={r.openedBy ? "success" : "neutral"}>
                       Opened by {r.openedBy} {r.openedBy === 1 ? "trainee" : "trainees"}

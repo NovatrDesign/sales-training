@@ -1,5 +1,5 @@
 import { after } from "next/server";
-import { Download, ExternalLink, FileWarning } from "lucide-react";
+import { Download, ExternalLink } from "lucide-react";
 import { ImageViewer } from "@/components/library/image-viewer";
 import { PdfReader } from "@/components/library/pdf-reader";
 import { OfficeViewer } from "@/components/learn/items/office-viewer";
@@ -42,14 +42,7 @@ async function Viewer({ r, download }: { r: Resource; download: boolean }) {
   const view = resourceView(r);
   if (view === "pdf") return <PdfReader fileUrl={r.fileUrl!} title={r.title} viewOnly={!download} />;
   if (view === "image") return <ImageViewer fileUrl={r.fileUrl!} title={r.title} viewOnly={!download} />;
-  if (view === "office")
-    return download ? (
-      <OfficeViewer src={await officeViewerFor(r.fileUrl!)} fileUrl={r.fileUrl!} title={r.title} />
-    ) : (
-      <Card>
-        <EmptyState icon={FileWarning} title="This file can't be shown yet" body="It needs to be added again as a PDF. Tell your trainer, and they can replace it." />
-      </Card>
-    );
+  if (view === "office") return <OfficeViewer src={await officeViewerFor(r.fileUrl!)} fileUrl={r.fileUrl!} title={r.title} tall viewOnly={!download} />;
   if (view === "drive") {
     const url = driveLink(r.linkUrl!)!;
     return (

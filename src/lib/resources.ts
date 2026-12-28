@@ -61,12 +61,6 @@ export function resourceView(r: { fileUrl: string | null; linkUrl: string | null
   return r.linkUrl && youtubeVideo(r.linkUrl) ? "youtube" : "website";
 }
 
-/**
- * Microsoft's viewer, the only way to show Word, PowerPoint and Excel files, always has its own
- * download option. So these need downloads allowed; otherwise they have to be uploaded as a PDF.
- */
-export const needsDownload = (fileUrl: string | null) => !!fileUrl && OFFICE_FILE.test(fileUrl);
-
 /** Sent by the portal's own viewers. A view-only file isn't served without it, so its address alone opens nothing. */
 export const VIEWER_HEADER = "x-portal-viewer";
 

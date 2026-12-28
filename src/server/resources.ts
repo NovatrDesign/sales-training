@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { and, count, desc, eq, exists, or, type SQL } from "drizzle-orm";
 import { db, schema as s } from "@/db";
-import { isNew, mayChangeResource, needsDownload, resourceKind, type ResourceAudience, type ResourceKind } from "@/lib/resources";
+import { isNew, mayChangeResource, resourceKind, type ResourceAudience, type ResourceKind } from "@/lib/resources";
 import { formatRelative } from "@/lib/time";
 import { getOrgSettings } from "@/server/org-settings";
 
@@ -55,8 +55,7 @@ export async function libraryAccess(user: Viewer, fileUrl: string): Promise<"ful
   if (!(await libraryOn())) return null;
   const rows = await db.select({ allowDownload: s.resources.allowDownload }).from(s.resources).where(and(eq(s.resources.fileUrl, fileUrl), visibleTo(user)));
   if (!rows.length) return null;
-  if (rows.some((r) => r.allowDownload)) return "full";
-  return needsDownload(fileUrl) ? null : "view";
+  return rows.some((r) => r.allowDownload) ? "full" : "view";
 }
 
 export async function recordOpen(userId: string, resourceId: string) {
