@@ -17,10 +17,10 @@ export function SketchSetting({ userId, on: initial }: { userId: string; on: boo
     start(() => router.refresh());
   };
   return (
-    <Card title="Sketch" titleId="sketch-setting">
+    <Card title="Cat guide" titleId="sketch-setting">
       <div className="flex items-center justify-between gap-6">
-        <p className="max-w-md text-body text-secondary">Sketch points out what to do first and what comes next. Turn it off for plain icons and no note on your dashboard. This applies to this browser.</p>
-        <Toggle checked={on} onChange={set} label="Show Sketch" />
+        <p className="max-w-md text-body text-secondary">The cat points out what to do first and what comes next. Turn it off for plain icons and no note on your dashboard. This applies to this browser.</p>
+        <Toggle checked={on} onChange={set} label="Show the cat guide" />
       </div>
     </Card>
   );

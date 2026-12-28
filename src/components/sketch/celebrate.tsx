@@ -83,7 +83,7 @@ export function Celebrate({ storageKey, events, hold }: { storageKey: string; ev
         description={big || badges.length === 1 ? top.body : undefined}
         footer={
           <Button onClick={close} data-autofocus>
-            {top.kind === "program" ? "Thank you, Sketch" : "Keep going"}
+            {top.kind === "program" ? "Thank you!" : "Keep going"}
           </Button>
         }
       >
