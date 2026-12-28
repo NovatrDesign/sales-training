@@ -22,7 +22,7 @@ export function UpdateNotice() {
   }, []);
   if (!show) return null;
   return (
-    <div role="alert" className="fixed inset-x-4 bottom-6 z-[70] mx-auto flex max-w-[520px] flex-wrap items-center gap-3 rounded-lg border border-divider bg-surface px-4 py-3 text-body text-primary shadow-lg">
+    <div role="alert" className="pointer-events-auto mt-2 flex flex-wrap items-center gap-3 rounded-lg border border-divider bg-surface px-4 py-3 text-body text-primary shadow-lg">
       <RefreshCw className="size-4 shrink-0 text-brand-600" aria-hidden />
       <span className="min-w-[180px] flex-1 font-medium">The portal was just updated. Refresh the page to carry on.</span>
       <Button size="sm" onClick={() => window.location.reload()}>

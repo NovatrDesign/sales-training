@@ -19,11 +19,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en-IN" data-portal="trainee" className={figtree.variable}>
       <body>
-        <ToastProvider>
+        <ToastProvider notice={<UpdateNotice />}>
           <UndoProvider>
             <ConfirmProvider>{children}</ConfirmProvider>
           </UndoProvider>
-          <UpdateNotice />
         </ToastProvider>
       </body>
     </html>
