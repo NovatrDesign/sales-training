@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { needsDownload, RESOURCE_AUDIENCES, RESOURCE_BODY_MAX, RESOURCE_CATEGORIES, RESOURCE_TITLE_MAX, resourceView, webLink } from "./resources";
+import { CATEGORY_MAX, categoryAllowed, needsDownload, RESOURCE_AUDIENCES, RESOURCE_BODY_MAX, RESOURCE_TITLE_MAX, resourceView, webLink } from "./resources";
 import { parseFilePath } from "./uploads";
 
 /* What the server accepts. Kept apart from resources.ts so the browser doesn't load zod. */
@@ -13,7 +13,7 @@ export const resourceInput = z
   .object({
     title: z.string().trim().min(1, "Add a name.").max(RESOURCE_TITLE_MAX, `Keep the name under ${RESOURCE_TITLE_MAX} characters.`),
     description: z.string().trim().max(RESOURCE_BODY_MAX, `Keep the description under ${RESOURCE_BODY_MAX} characters.`),
-    category: z.enum(RESOURCE_CATEGORIES),
+    category: z.string().trim().max(CATEGORY_MAX, `Keep the category under ${CATEGORY_MAX} characters.`).refine(categoryAllowed, "Trainees already have a tab with that name. Pick another."),
     source: z.enum(["file", "link"]),
     fileUrl: z.string().max(500),
     fileName: z.string().trim().max(255),

@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { and, count, desc, eq, exists, or, type SQL } from "drizzle-orm";
 import { db, schema as s } from "@/db";
-import { isNew, mayChangeResource, needsDownload, resourceKind, type ResourceAudience, type ResourceCategory, type ResourceKind } from "@/lib/resources";
+import { isNew, mayChangeResource, needsDownload, resourceKind, type ResourceAudience, type ResourceKind } from "@/lib/resources";
 import { formatRelative } from "@/lib/time";
 import { getOrgSettings } from "@/server/org-settings";
 
@@ -63,7 +63,7 @@ export async function recordOpen(userId: string, resourceId: string) {
   await db.insert(s.resourceOpens).values({ userId, resourceId }).onConflictDoUpdate({ target: [s.resourceOpens.resourceId, s.resourceOpens.userId], set: { openedAt: new Date() } });
 }
 
-export type LibraryItem = { id: string; title: string; description: string; category: ResourceCategory; kind: ResourceKind; /** they may keep a copy */ download: boolean; updated: string; isNew: boolean; saved: boolean };
+export type LibraryItem = { id: string; title: string; description: string; category: string; kind: ResourceKind; /** they may keep a copy */ download: boolean; updated: string; isNew: boolean; saved: boolean };
 
 export async function libraryFor(user: Viewer): Promise<LibraryItem[]> {
   const rows = await db
@@ -89,7 +89,7 @@ export type StaffResource = {
   id: string;
   title: string;
   description: string;
-  category: ResourceCategory;
+  category: string;
   kind: ResourceKind;
   allowDownload: boolean;
   fileUrl: string | null;

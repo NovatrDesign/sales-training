@@ -5,7 +5,7 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema as s } from "@/db";
 import { resourceInput, type ResourceInput } from "@/lib/resource-input";
-import { mayChangeResource, webLink } from "@/lib/resources";
+import { mayChangeResource, tidyCategory, webLink } from "@/lib/resources";
 import { fileUrlOwner } from "@/lib/uploads";
 import { batchChoices } from "@/server/announcements";
 import { audit } from "@/server/audit";
@@ -42,9 +42,11 @@ export async function saveResource(id: string | null, raw: ResourceInput): Promi
     const allowed = new Set([...(await batchChoices(user)).map((b) => b.id), ...(old?.batchIds ?? [])]);
     if (batchIds.some((b) => !allowed.has(b))) return { ok: false, error: user.role === "admin" ? "One of those batches was deleted. Refresh the page." : "You can only choose your own batches.", field: "batchIds" };
 
+    const used = await db.selectDistinct({ category: s.resources.category }).from(s.resources);
+    const category = tidyCategory(d.category, used.map((u) => u.category));
     const now = new Date();
     const changed = !old || old.fileUrl !== fileUrl || old.linkUrl !== linkUrl;
-    const row = { title: d.title, description: d.description, category: d.category, fileUrl, fileName: fileUrl ? d.fileName || null : null, linkUrl, audience: d.audience, allowDownload: !!fileUrl && d.allowDownload, updatedAt: now, ...(changed && { contentAt: now }) };
+    const row = { title: d.title, description: d.description, category, fileUrl, fileName: fileUrl ? d.fileName || null : null, linkUrl, audience: d.audience, allowDownload: !!fileUrl && d.allowDownload, updatedAt: now, ...(changed && { contentAt: now }) };
     const saved = await db.transaction(async (tx) => {
       let key = old?.id;
       if (key) await tx.update(s.resources).set(row).where(eq(s.resources.id, key));
@@ -53,7 +55,7 @@ export async function saveResource(id: string | null, raw: ResourceInput): Promi
       if (batchIds.length) await tx.insert(s.resourceBatches).values(batchIds.map((batchId) => ({ resourceId: key!, batchId })));
       return key;
     });
-    await audit({ actorId: user.id, action: old ? "resource.update" : "resource.create", targetType: "resource", targetId: saved, after: { name: d.title, category: d.category, audience: d.audience, allowDownload: row.allowDownload, batchIds, fileName: row.fileName, linkUrl } });
+    await audit({ actorId: user.id, action: old ? "resource.update" : "resource.create", targetType: "resource", targetId: saved, after: { name: d.title, category, audience: d.audience, allowDownload: row.allowDownload, batchIds, fileName: row.fileName, linkUrl } });
     revalidatePath("/train/resources");
     return { ok: true };
   } catch (e) {

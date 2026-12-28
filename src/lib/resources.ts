@@ -3,8 +3,26 @@ import { OFFICE_FILE } from "./uploads";
 
 /** Resource library: files and links people can come back to, such as call scripts, brochures and templates. */
 
-export const RESOURCE_CATEGORIES = ["Call scripts", "Brochures", "Pricing", "Templates", "Other"] as const;
-export type ResourceCategory = (typeof RESOURCE_CATEGORIES)[number];
+export const OTHER = "Other";
+/** Always offered; people can also write their own under "Other". */
+export const RESOURCE_CATEGORIES = ["Call scripts", "Brochures", "Pricing", "Templates"];
+export const CATEGORY_MAX = 30;
+/** Tabs trainees already have, so a category can't be called that. */
+const TAKEN = ["all", "saved"];
+export const categoryAllowed = (name: string) => !TAKEN.includes(name.trim().toLowerCase());
+
+/** The name to save: spelled as it already is somewhere, so "price lists" and "Price lists" stay one category. */
+export function tidyCategory(raw: string, used: string[]): string {
+  const name = raw.trim().replace(/\s+/g, " ") || OTHER;
+  return [...RESOURCE_CATEGORIES, OTHER, ...used].find((c) => c.toLowerCase() === name.toLowerCase()) ?? name;
+}
+
+/** Every category in use or always offered: the usual ones, then people's own by name, then "Other". */
+export function categoryList(used: string[], onlyUsed = false): string[] {
+  const own = [...new Set(used)].filter((c) => !RESOURCE_CATEGORIES.includes(c) && c !== OTHER).sort((a, b) => a.localeCompare(b));
+  const all = [...RESOURCE_CATEGORIES, ...own, OTHER];
+  return onlyUsed ? all.filter((c) => used.includes(c)) : all;
+}
 export const RESOURCE_AUDIENCES = ["everyone", "batches", "trainers"] as const;
 export type ResourceAudience = (typeof RESOURCE_AUDIENCES)[number];
 

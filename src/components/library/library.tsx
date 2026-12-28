@@ -9,7 +9,7 @@ import { buttonClass } from "@/components/ui/button";
 import { Input } from "@/components/ui/form";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
-import { KIND_LABEL, RESOURCE_CATEGORIES, searchResources } from "@/lib/resources";
+import { categoryList, KIND_LABEL, searchResources } from "@/lib/resources";
 import { saveForLater } from "@/server/actions/resources";
 import type { LibraryItem } from "@/server/resources";
 
@@ -22,7 +22,7 @@ export function Library({ items }: { items: LibraryItem[] }) {
   const [tab, setTab] = useState<string>(ALL);
   const [saved, setSaved] = useState<ReadonlySet<string>>(() => new Set(items.filter((r) => r.saved).map((r) => r.id)));
   const { toast } = useToast();
-  const tabs = [ALL, ...RESOURCE_CATEGORIES.filter((c) => items.some((r) => r.category === c)), SAVED];
+  const tabs = [ALL, ...categoryList(items.map((r) => r.category), true), SAVED];
   const inTab = items.filter((r) => tab === ALL || (tab === SAVED ? saved.has(r.id) : r.category === tab));
   const found = searchResources(inTab, q);
 

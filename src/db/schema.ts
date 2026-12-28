@@ -25,7 +25,7 @@ import {
   uniqueIndex,
   index,
 } from "drizzle-orm/pg-core";
-import type { ResourceAudience, ResourceCategory } from "@/lib/resources";
+import type { ResourceAudience } from "@/lib/resources";
 import type { FeedbackAnswers, FeedbackQuestion } from "@/lib/feedback-form";
 
 export const roleEnum = pgEnum("role", ["trainee", "trainer", "admin"]);
@@ -732,7 +732,7 @@ export const resources = pgTable(
       .references(() => users.id),
     title: text("title").notNull(),
     description: text("description").notNull().default(""),
-    category: text("category").$type<ResourceCategory>().notNull(),
+    category: text("category").notNull(),
     fileUrl: text("file_url"),
     fileName: text("file_name"),
     linkUrl: text("link_url"),
