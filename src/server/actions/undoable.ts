@@ -7,6 +7,7 @@ import { deleteDepartment, removeTeam, setProgramAudience } from "@/server/actio
 import { removeProgramTrainer } from "@/server/actions/admin-programs";
 import { cancelRetraining } from "@/server/actions/trainees";
 import { stopReportSchedule } from "@/server/actions/report-schedules";
+import { deleteVideoNote } from "@/server/actions/video-notes";
 
 /*
  * Deletes that wait for their Undo window (src/components/ui/undo.tsx). The page hides the thing
@@ -26,6 +27,7 @@ const deleteOp = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("program-trainer"), programId: id, userId: id }),
   z.object({ kind: z.literal("retraining"), planId: id }),
   z.object({ kind: z.literal("report-schedule"), scheduleId: id }),
+  z.object({ kind: z.literal("note"), noteId: id }),
 ]);
 export type DeleteOp = z.infer<typeof deleteOp>;
 
@@ -55,6 +57,8 @@ export async function commitDelete(raw: DeleteOp): Promise<{ ok: true } | { ok: 
         return cancelRetraining(op.planId);
       case "report-schedule":
         return stopReportSchedule(op.scheduleId);
+      case "note":
+        return deleteVideoNote(op.noteId);
     }
   })();
   return r.ok ? { ok: true } : { ok: false, error: r.error ?? "That couldn't be deleted." };

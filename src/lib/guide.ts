@@ -29,6 +29,7 @@ export const GUIDES: Record<GuideRole, Guide> = {
         steps: [
           "Open “Training Studio” to see the whole program. Each activity shows whether it's done, up next or locked.",
           "Open a video and watch it. It completes once you've watched enough of it, and skipping ahead doesn't count.",
+          "Write notes in “My notes” beside the video. Press a note's time to go back to that moment. Only you can see them.",
           "If you see “Mark as complete”, use it for something you've already watched or read.",
         ],
         note: "Locked activities open on their date, or when you finish the required ones before them.",

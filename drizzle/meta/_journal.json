@@ -141,6 +141,13 @@
       "when": 1796978459608,
       "tag": "0019_company_departments",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798435644521,
+      "tag": "0020_video_notes",
+      "breakpoints": true
     }
   ]
 }

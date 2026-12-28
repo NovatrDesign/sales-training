@@ -30,7 +30,7 @@ export default async function TraineeLayout({ children }: { children: React.Reac
         { label: "Performance", href: "/learn/performance", icon: "chart" },
       ],
     },
-    { label: "Structured Learning", items: [{ label: "Training Studio", href: "/learn/studio", icon: "book", tourId: "nav-studio" }] },
+    { label: "Structured Learning", items: [{ label: "Training Studio", href: "/learn/studio", icon: "book", tourId: "nav-studio" }, { label: "My notes", href: "/learn/notes", icon: "notes" }] },
     { label: "Help", items: [{ label: "Queries", href: "/learn/queries", icon: "message", badge: open || undefined }] },
     { label: "Account", items: [{ label: "Profile", href: "/learn/profile", icon: "user" }] },
   ];

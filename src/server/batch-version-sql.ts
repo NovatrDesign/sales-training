@@ -22,5 +22,6 @@ export function repointStatements(batchId: string, pairs: [string, string][]): S
     sql`update session_questions t set activity_id = m.new_id from ${m} where t.activity_id = m.old_id and t.batch_id = ${batchId}::uuid`,
     sql`update assessment_access t set activity_id = m.new_id from ${m} where t.activity_id = m.old_id and t.batch_id = ${batchId}::uuid`,
     sql`update ratings t set activity_id = m.new_id from ${m} where t.activity_id = m.old_id and t.batch_id = ${batchId}::uuid and not exists (select 1 from ratings x where x.activity_id = m.new_id and x.user_id = t.user_id)`,
+    sql`update video_notes t set activity_id = m.new_id from ${m} where t.activity_id = m.old_id and t.enrolment_id in ${mine}`,
   ];
 }

@@ -254,11 +254,15 @@ Other rules implemented from the PRD:
   have a cards/list switch next to their filters. The choice is remembered per page in a cookie.
 - **Sidebar icons** are Phosphor icons; the current page's icon is filled.
 - **Undo after deleting**: deleting a program, item, day, section, department, team, a program's
-  trainer, a department's program, a retraining plan or a monthly report hides it at once and
+  trainer, a department's program, a retraining plan, a monthly report or a trainee's own note hides it at once and
   offers Undo for 8 seconds; the delete is only sent when that time is up. Moving to another page
   doesn't cancel it, and closing the tab sends it with a beacon (`/api/undo-commit`), which a
   browser can, rarely, fail to deliver; the thing then simply isn't deleted. Removing a question or
   rubric line in an unsaved form also offers Undo. The confirm boxes stay as they were.
+- **Notes on videos**: trainees write notes beside a video, each kept with its time, and see them all
+  under My notes. They're private: no staff page, report or data export reads `video_notes`. Notes
+  follow the video when a batch moves to a newer version, and never count towards progress. A video's
+  page takes `?t=272` to start there. Migration 0020 adds the table.
 - **Links to deleted things**: opening a program, department or item that has been deleted takes
   admins to its entry in the audit log, which blinks, with a note saying why they're there; others
   see what was deleted, by whom and when. Deleting an item from a draft is now logged too. Links to
