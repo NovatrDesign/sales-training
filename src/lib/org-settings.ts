@@ -13,9 +13,11 @@ export type OrgSettings = {
   passwordSignIn: boolean;
   /** "keep me signed in" sessions end after this many days */
   sessionDays: (typeof SESSION_OPTIONS)[number];
+  /** the resource library shows in the menus; turning it off keeps what's in it */
+  resourceLibrary: boolean;
 };
 
-export const ORG_DEFAULTS: OrgSettings = { escalateAfterHours: 48, passwordSignIn: true, sessionDays: 30 };
+export const ORG_DEFAULTS: OrgSettings = { escalateAfterHours: 48, passwordSignIn: true, sessionDays: 30, resourceLibrary: false };
 
 export const escalateLabel = (h: number) => (h ? `${h} hours` : "Never");
 export const sessionLabel = (d: number) => (d === 1 ? "1 day" : `${d} days`);

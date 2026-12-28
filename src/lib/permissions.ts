@@ -18,6 +18,7 @@ export const TRAINER_PERMISSIONS = [
   { key: "attendance.mark", group: "Batches and trainees", label: "Mark Q&A attendance", default: true },
   { key: "programs.create", group: "Content", label: "Create programs", note: "Includes deleting the programs they're on, with every batch and record in them", default: true },
   { key: "programs.edit", group: "Content", label: "Edit programs they own or are added to, and submit them for approval", default: true },
+  { key: "resources.add", group: "Content", label: "Add to the resource library", note: "They can change or remove only what they added", default: true },
   { key: "reviews.score", group: "Reviews and reports", label: "Review and score assignments and assessments", default: true },
   { key: "retraining.assign", group: "Reviews and reports", label: "Assign and cancel retraining", default: true },
   { key: "queries.reassign", group: "Reviews and reports", label: "Hand queries over to another trainer or an admin", note: "Answering queries in their batches is always on", default: true },

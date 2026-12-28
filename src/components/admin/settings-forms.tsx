@@ -33,8 +33,8 @@ function useSave() {
 /** Settings (Figma 1244:10147): sign-in and learning rules, saved together. */
 export function SettingsForm({ initial, google, domain }: { initial: OrgSettings; google: boolean; domain: string }) {
   const { pending, error, save } = useSave();
-  const [v, setV] = useState({ escalateAfterHours: initial.escalateAfterHours, passwordSignIn: initial.passwordSignIn });
-  const dirty = v.escalateAfterHours !== initial.escalateAfterHours || v.passwordSignIn !== initial.passwordSignIn;
+  const [v, setV] = useState({ escalateAfterHours: initial.escalateAfterHours, passwordSignIn: initial.passwordSignIn, resourceLibrary: initial.resourceLibrary });
+  const dirty = v.escalateAfterHours !== initial.escalateAfterHours || v.passwordSignIn !== initial.passwordSignIn || v.resourceLibrary !== initial.resourceLibrary;
   const set = <K extends keyof typeof v>(k: K, val: (typeof v)[K]) => setV((x) => ({ ...x, [k]: val }));
 
   return (
@@ -100,6 +100,16 @@ export function SettingsForm({ initial, google, domain }: { initial: OrgSettings
                   ))}
                 </Select>
               </label>
+            </SettingRow>
+            <SettingRow
+              title="Resource library"
+              body={
+                v.resourceLibrary
+                  ? "Files and links people can come back to, such as call scripts and brochures. Trainees see it once there's something in it for them."
+                  : "Off: nobody sees it in the menu. Anything already in it is kept."
+              }
+            >
+              <Toggle label="Resource library" checked={v.resourceLibrary} onChange={(on) => set("resourceLibrary", on)} />
             </SettingRow>
             <SettingRow
               title="Keeping records"

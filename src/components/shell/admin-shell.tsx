@@ -3,6 +3,7 @@ import { ScopeChip } from "@/components/shell/scope-chip";
 import type { SerializableNav } from "@/components/shell/sidebar";
 import { waitingApprovalCount } from "@/server/admin-programs";
 import { adminQueueCount } from "@/server/staff";
+import { libraryOn } from "@/server/resources";
 import type { User } from "@/db/schema";
 
 /**
@@ -10,7 +11,7 @@ import type { User } from "@/db/schema";
  * admin opens them, so admins keep their own sidebar there.
  */
 export async function AdminShell({ user, children }: { user: User; children: React.ReactNode }) {
-  const [queue, waiting] = await Promise.all([adminQueueCount(), waitingApprovalCount()]);
+  const [queue, waiting, library] = await Promise.all([adminQueueCount(), waitingApprovalCount(), libraryOn()]);
   const nav: SerializableNav = [
     {
       items: [
@@ -31,6 +32,7 @@ export async function AdminShell({ user, children }: { user: User; children: Rea
         { label: "Programs", href: "/admin/programs", icon: "programs", badge: waiting || undefined, also: ["/train/programs"] },
         { label: "Ratings", href: "/train/ratings", icon: "ratings" },
         { label: "Batches", href: "/train/batches", icon: "batches" },
+        ...(library ? [{ label: "Resource library", href: "/train/resources", icon: "library" }] : []),
       ],
     },
     {

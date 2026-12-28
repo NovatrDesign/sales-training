@@ -25,6 +25,7 @@ import {
   uniqueIndex,
   index,
 } from "drizzle-orm/pg-core";
+import type { ResourceAudience, ResourceCategory } from "@/lib/resources";
 import type { FeedbackAnswers, FeedbackQuestion } from "@/lib/feedback-form";
 
 export const roleEnum = pgEnum("role", ["trainee", "trainer", "admin"]);
@@ -719,6 +720,72 @@ export const announcementReads = pgTable(
     closedAt: timestamp("closed_at", { withTimezone: true }),
   },
   (t) => [primaryKey({ columns: [t.announcementId, t.userId] })],
+);
+
+/** The resource library: a stored file or a web link, never both. */
+export const resources = pgTable(
+  "resources",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    authorId: uuid("author_id")
+      .notNull()
+      .references(() => users.id),
+    title: text("title").notNull(),
+    description: text("description").notNull().default(""),
+    category: text("category").$type<ResourceCategory>().notNull(),
+    fileUrl: text("file_url"),
+    fileName: text("file_name"),
+    linkUrl: text("link_url"),
+    /** "batches": the ones in resource_batches */
+    audience: text("audience").$type<ResourceAudience>().notNull().default("everyone"),
+    /** when the file or link itself last changed */
+    contentAt: timestamp("content_at", { withTimezone: true }).notNull().defaultNow(),
+    ...timestamps,
+  },
+  (t) => [index("resources_file_url_idx").on(t.fileUrl)],
+);
+
+export const resourceBatches = pgTable(
+  "resource_batches",
+  {
+    resourceId: uuid("resource_id")
+      .notNull()
+      .references(() => resources.id, { onDelete: "cascade" }),
+    batchId: uuid("batch_id")
+      .notNull()
+      .references(() => batches.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.resourceId, t.batchId] }), index("resource_batches_batch_idx").on(t.batchId)],
+);
+
+/** Bookmarked by someone. */
+export const resourceSaves = pgTable(
+  "resource_saves",
+  {
+    resourceId: uuid("resource_id")
+      .notNull()
+      .references(() => resources.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    savedAt: timestamp("saved_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.resourceId, t.userId] })],
+);
+
+/** Who has opened it, and when they last did. */
+export const resourceOpens = pgTable(
+  "resource_opens",
+  {
+    resourceId: uuid("resource_id")
+      .notNull()
+      .references(() => resources.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    openedAt: timestamp("opened_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.resourceId, t.userId] })],
 );
 
 /** A trainee's private notes on a video, at a moment in it. Never shown to staff or exported. */

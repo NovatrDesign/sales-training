@@ -7,6 +7,7 @@ import { deleteDepartment, removeTeam, setProgramAudience } from "@/server/actio
 import { removeProgramTrainer } from "@/server/actions/admin-programs";
 import { cancelRetraining } from "@/server/actions/trainees";
 import { stopReportSchedule } from "@/server/actions/report-schedules";
+import { deleteResource } from "@/server/actions/resources";
 import { deleteAnnouncement } from "@/server/actions/announcements";
 import { deleteVideoNote } from "@/server/actions/video-notes";
 
@@ -30,6 +31,7 @@ const deleteOp = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("report-schedule"), scheduleId: id }),
   z.object({ kind: z.literal("note"), noteId: id }),
   z.object({ kind: z.literal("announcement"), announcementId: id }),
+  z.object({ kind: z.literal("resource"), resourceId: id }),
 ]);
 export type DeleteOp = z.infer<typeof deleteOp>;
 
@@ -63,6 +65,8 @@ export async function commitDelete(raw: DeleteOp): Promise<{ ok: true } | { ok: 
         return deleteVideoNote(op.noteId);
       case "announcement":
         return deleteAnnouncement(op.announcementId);
+      case "resource":
+        return deleteResource(op.resourceId);
     }
   })();
   return r.ok ? { ok: true } : { ok: false, error: r.error ?? "That couldn't be deleted." };

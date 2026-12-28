@@ -1,6 +1,7 @@
 import "server-only";
 import { and, eq, sql } from "drizzle-orm";
 import { db, schema as s } from "@/db";
+import { inLibrary } from "@/server/resources";
 
 type Viewer = { id: string; role: "trainee" | "trainer" | "admin" };
 
@@ -14,7 +15,7 @@ const isBatchTrainer = async (userId: string, batchId: string) =>
  *  - for a query attachment: the trainee who raised the query, the trainer it's routed to and
  *    the batch's trainers;
  *  - for program content (PDFs, slides): trainers, and trainees in a batch on a version that uses
- *    it, as long as the uploader is staff.
+ *    it, as long as the uploader is staff; also anyone it's shared with in the resource library.
  * A file only counts as part of a submission or message written by its own uploader, so linking
  * someone else's file into your own record grants nothing.
  */
@@ -31,6 +32,7 @@ export async function canReadFile(viewer: Viewer, ownerId: string, url: string):
     const owner = await db.query.users.findFirst({ where: eq(s.users.id, ownerId), columns: { role: true } });
     if (!owner || owner.role === "trainee") return false;
     if (viewer.role === "trainer") return true;
+    if (await inLibrary(viewer, url)) return true;
     const [row] = await db
       .select({ id: s.enrolments.id })
       .from(s.activities)

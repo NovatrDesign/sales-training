@@ -39,6 +39,10 @@ export async function saveOrgSettings(input: unknown): Promise<Result> {
   revalidatePath("/admin/queries", "layout");
   revalidatePath("/admin", "layout");
   revalidatePath("/login");
+  if (parsed.data.resourceLibrary !== undefined) {
+    revalidatePath("/train", "layout");
+    revalidatePath("/learn", "layout");
+  }
   return { ok: true };
 }
 

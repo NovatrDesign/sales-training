@@ -268,6 +268,11 @@ Other rules implemented from the PRD:
   their last (IST), can be closed there, and stay on the trainee's Announcements page. Trainees are
   notified once, on the first day: straight away if that's today, otherwise by the daily run.
   Emails only go out when the poster ticks the box. Migration 0021 adds the tables.
+- **Resource library**: files and links people come back to, off until an admin turns it on in
+  Settings. Trainees see it in the menu only once there's something in it for them. Things are for
+  everyone, chosen batches, or trainers only; opening goes through `/api/resources/<id>`, which
+  checks access and counts who opened it. Trainers add and change their own ("Add to the resource
+  library" permission), admins any. Turning it off keeps what's in it. Migration 0022 adds the tables.
 - **Links to deleted things**: opening a program, department or item that has been deleted takes
   admins to its entry in the audit log, which blinks, with a note saying why they're there; others
   see what was deleted, by whom and when. Deleting an item from a draft is now logged too. Links to

@@ -10,7 +10,7 @@ import { describeAudit } from "@/server/staff";
 
 type Tone = "brand" | "info" | "warning" | "success" | "neutral" | "error";
 export const AUDIT_KINDS = {
-  programs: { label: "Programs", tone: "brand", prefixes: ["program."] },
+  programs: { label: "Programs", tone: "brand", prefixes: ["program.", "resource."] },
   people: { label: "People and roles", tone: "info", prefixes: ["user.", "department.", "team.", "trainer.", "role."] },
   queries: { label: "Queries", tone: "warning", prefixes: ["query."] },
   training: { label: "Training", tone: "success", prefixes: ["batch.", "attendance.", "retraining.", "enrolment.", "assessment.", "announcement."] },
@@ -42,7 +42,7 @@ const obj = (v: unknown): Obj => (v && typeof v === "object" && !Array.isArray(v
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Actions that record the name of what they created or deleted. */
-const NAMING = ["program.create", "program.delete", "batch.create", "batch.add_trainees", "batch.update_version", "department.create", "department.delete", "team.create", "team.delete", "announcement.create", "announcement.delete"];
+const NAMING = ["program.create", "program.delete", "batch.create", "batch.add_trainees", "batch.update_version", "department.create", "department.delete", "team.create", "team.delete", "announcement.create", "announcement.delete", "resource.create", "resource.delete"];
 
 /** Collects every id an entry mentions, then looks them all up in one go per table. */
 async function namesFor(events: Ev[]) {
@@ -116,12 +116,12 @@ const arr = (v: unknown) => (Array.isArray(v) ? v : []);
 
 /* ───────────── What each entry means ───────────── */
 
-const SETTING_LABEL: Record<string, string> = { defaultPassMark: "Default pass mark", escalateAfterHours: "Query escalation", passwordSignIn: "Password sign-in", sessionDays: "Sign out after" };
+const SETTING_LABEL: Record<string, string> = { defaultPassMark: "Default pass mark", escalateAfterHours: "Query escalation", passwordSignIn: "Password sign-in", sessionDays: "Sign out after", resourceLibrary: "Resource library" };
 function settingValue(key: string, v: unknown) {
   if (key === "defaultPassMark") return `${v}%`;
   if (key === "escalateAfterHours") return escalateLabel(Number(v));
   if (key === "sessionDays") return sessionLabel(Number(v));
-  if (key === "passwordSignIn") return v ? "On" : "Off";
+  if (key === "passwordSignIn" || key === "resourceLibrary") return v ? "On" : "Off";
   return String(v);
 }
 
@@ -202,6 +202,10 @@ function detail(e: Ev, n: Lookup): string {
     case "announcement.create":
     case "announcement.update":
       return `${a.name} to ${a.everyone ? "all trainees" : plural(arr(a.batchIds).length, "batch", "batches")}`;
+    case "resource.create":
+    case "resource.update":
+      return `${a.name} in ${a.category}`;
+    case "resource.delete":
     case "announcement.delete":
       return String(b.name);
     case "batch.nudge":
