@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { resourceInput } from "./resource-input";
-import { categoryList, isNew, mayChangeResource, needsDownload, resourceKind, resourceView, searchResources, tidyCategory, webLink, youtubeVideo } from "./resources";
+import { categoryList, isNew, mayChangeResource, resourceKind, resourceView, searchResources, tidyCategory, webLink, youtubeVideo } from "./resources";
 
 const U = "11111111-1111-4111-8111-111111111111";
 const file = (kind: string, name: string) => `/api/files/u/${U}/${kind}/${name}`;
@@ -21,7 +21,6 @@ describe("resource types", () => {
     expect(l("https://youtu.be/M7lc1UVf-VE")).toBe("youtube");
     expect([l("https://example.com/a"), l("https://docs.google.com/forms/d/e/x/viewform")]).toEqual(["website", "website"]);
   });
-  it("only calls Office files undisplayable without a download", () => expect([needsDownload("a.docx"), needsDownload("a.pdf"), needsDownload(null)]).toEqual([true, false, false]));
   it("reads YouTube links", () => {
     for (const x of ["https://www.youtube.com/watch?v=M7lc1UVf-VE&t=5", "https://youtu.be/M7lc1UVf-VE?si=1", "https://m.youtube.com/shorts/M7lc1UVf-VE"]) expect(youtubeVideo(x)).toBe("M7lc1UVf-VE");
     for (const x of ["https://youtube.com.evil.example/watch?v=M7lc1UVf-VE", "https://youtube.com/watch?v=short", "https://youtube.com/@someone"]) expect(youtubeVideo(x)).toBe(null);
@@ -45,10 +44,7 @@ describe("what can be added", () => {
     expect(errors({ fileUrl: file("submissions", "a.pdf") })).toEqual(["fileUrl"]);
     expect(errors({ fileUrl: "https://evil.example/a.pdf" })).toEqual(["fileUrl"]);
   });
-  it("takes Office files only when downloads are allowed", () => {
-    expect(errors({ fileUrl: file("content", "a.docx") })).toEqual(["fileUrl"]);
-    expect(errors({ fileUrl: file("content", "a.docx"), allowDownload: true })).toEqual([]);
-  });
+  it("takes Office files with downloads on or off", () => expect([false, true].map((allowDownload) => errors({ fileUrl: file("content", "a.pptx"), allowDownload }))).toEqual([[], []]));
   it("needs a real link, and a batch when it's for batches", () => {
     expect(errors({ source: "link", linkUrl: "javascript:1" })).toEqual(["linkUrl"]);
     expect(errors({ source: "link", linkUrl: "https://example.com/a" })).toEqual(["linkUrl"]);

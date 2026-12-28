@@ -271,8 +271,9 @@ Other rules implemented from the PRD:
 - **Resource library**: files and links people come back to, off until an admin turns it on in
   Settings. Trainees see it in the menu only once there's something in it for them. Things are for
   everyone, chosen batches, or trainers only, and open inside the portal. "Allow download" is off by
-  default: the file is then only served to the portal's own viewer, never to a plain link. Word,
-  PowerPoint and Excel files need it on, because Microsoft's viewer has its own download. Links
+  default: the file is then only served to the portal's own viewer, never to a plain link. For
+  Word, PowerPoint and Excel, the download buttons in Microsoft's viewer are covered
+  (`office-viewer.tsx`). Links
   can be Google Drive or YouTube. Trainers add and change their own ("Add to the resource
   library" permission), admins any. Turning it off keeps what's in it. Migrations 0022 and 0023 add the tables.
 - **Links to deleted things**: opening a program, department or item that has been deleted takes
