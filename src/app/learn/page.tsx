@@ -9,6 +9,8 @@ import { dayLabel } from "@/components/learn/item-meta";
 import { formatDateTime, formatDay, formatTime, istYmd } from "@/lib/time";
 import { getTraineeEnrolments, loadProgramState } from "@/server/learning";
 import { loadPlans } from "@/server/retraining";
+import { announcementsFor } from "@/server/announcements";
+import { AnnouncementCards } from "@/components/learn/announcements";
 import { loadMotivation } from "@/server/motivation";
 import { requireUser } from "@/server/session";
 import { StreakCard } from "@/components/sketch/streak-card";
@@ -27,6 +29,7 @@ export default async function TraineeDashboard() {
   const user = await requireUser("trainee");
   const { enrolments, active } = await getTraineeEnrolments(user.id);
   const now = new Date();
+  const news = <AnnouncementCards items={(await announcementsFor(user.id)).filter((a) => a.onDashboard)} />;
 
   if (!active) {
     // batches only go away when their program is deleted
@@ -34,6 +37,7 @@ export default async function TraineeDashboard() {
     return (
       <>
         <PageHeader title={`Hi ${user.firstName}`} />
+        {news}
         <div className="rounded-xl border border-subtle bg-surface">
           {hadOne ? (
             <EmptyState icon={GraduationCap} title="You're not in a batch right now" body="The training you were in has been removed, and its lessons and scores aren't available any more. Ask your trainer or L&D admin what's next." />
@@ -50,6 +54,7 @@ export default async function TraineeDashboard() {
     return (
       <>
         <PageHeader title={`Hi ${user.firstName}, welcome aboard!`} subtitle={`${state.program.name} · starts ${formatDay(state.startsAt)}`} />
+        {news}
         <BeforeStart
           startsAtIso={state.startsAt.toISOString()}
           startLabel={formatDateTime(state.startsAt).replace(", ", " at ")}
@@ -102,6 +107,7 @@ export default async function TraineeDashboard() {
         title={`Hi ${user.firstName}, here's your plan for today!`}
         subtitle={subtitle}
       />
+      {news}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,766fr)_minmax(0,330fr)]">
         <div className="flex min-w-0 flex-col gap-6">
           {askFeedback && <TrainingFeedbackForm enrolmentId={active.enrolmentId} programName={state.program.name} questions={traineeFormOf(state.program.feedbackQuestions)} />}

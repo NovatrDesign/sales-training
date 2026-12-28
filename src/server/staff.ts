@@ -463,6 +463,8 @@ export function describeAudit(action: string, targetType: string): string {
     "batch.add_trainees": "added trainees to a batch",
     "batch.auto_add_off": "stopped adding trainees automatically",
     "batch.nudge": "sent a nudge",
+    "announcement.create": "posted an announcement",
+    "announcement.delete": "removed an announcement",
     "attendance.mark": "marked attendance",
     "retraining.assign": "assigned retraining",
     "retraining.cancel": "cancelled retraining",

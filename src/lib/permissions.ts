@@ -14,6 +14,7 @@ export const TRAINER_PERMISSIONS = [
     default: false,
   },
   { key: "nudges.send", group: "Batches and trainees", label: "Send nudges to trainees", default: true },
+  { key: "announcements.post", group: "Batches and trainees", label: "Post announcements to their batches", note: "Only admins can post to all trainees", default: true },
   { key: "attendance.mark", group: "Batches and trainees", label: "Mark Q&A attendance", default: true },
   { key: "programs.create", group: "Content", label: "Create programs", note: "Includes deleting the programs they're on, with every batch and record in them", default: true },
   { key: "programs.edit", group: "Content", label: "Edit programs they own or are added to, and submit them for approval", default: true },

@@ -103,6 +103,8 @@ export async function deleteProgram(programId: string): Promise<Result> {
       }
       if (batchIds.length) {
         await tx.delete(s.batchTrainers).where(inArray(s.batchTrainers.batchId, batchIds));
+        // announcements that only went to these batches
+        await tx.execute(sql`delete from announcements a where not a.everyone and exists (select 1 from announcement_batches x where x.announcement_id = a.id and x.batch_id in ${batchIds}) and not exists (select 1 from announcement_batches x where x.announcement_id = a.id and x.batch_id not in ${batchIds})`);
         await tx.delete(s.batches).where(inArray(s.batches.id, batchIds));
       }
       // monthly reports about this program or its batches stop

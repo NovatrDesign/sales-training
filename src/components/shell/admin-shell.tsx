@@ -33,7 +33,13 @@ export async function AdminShell({ user, children }: { user: User; children: Rea
         { label: "Batches", href: "/train/batches", icon: "batches" },
       ],
     },
-    { label: "Help", items: [{ label: "Queries", href: "/admin/queries", icon: "message", badge: queue || undefined }] },
+    {
+      label: "Help",
+      items: [
+        { label: "Queries", href: "/admin/queries", icon: "message", badge: queue || undefined },
+        { label: "Announcements", href: "/train/announcements", icon: "announcements" },
+      ],
+    },
     {
       label: "Governance",
       items: [
