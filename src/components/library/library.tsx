@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
-import { Bookmark, Download, ExternalLink, Search } from "lucide-react";
+import { Bookmark, Download, Search } from "lucide-react";
 import { KindIcon } from "@/components/library/kind-icon";
 import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
@@ -87,10 +88,14 @@ export function Library({ items }: { items: LibraryItem[] }) {
                     {KIND_LABEL[r.kind]} · Updated {r.updated}
                   </span>
                   {r.isNew && <Badge tone="success">New</Badge>}
-                  <a href={`/api/resources/${r.id}`} target="_blank" rel="noopener noreferrer" className={buttonClass("secondary", "sm")} aria-label={`${r.download ? "Download" : "Open"} ${r.title}`}>
-                    {r.download ? <Download className="size-3.5" aria-hidden /> : <ExternalLink className="size-3.5" aria-hidden />}
-                    {r.download ? "Download" : "Open"}
-                  </a>
+                  {r.download && (
+                    <a href={`/api/resources/${r.id}`} className={buttonClass("tertiary", "sm", "px-2")} aria-label={`Download ${r.title}`} title="Download">
+                      <Download className="size-4" aria-hidden />
+                    </a>
+                  )}
+                  <Link href={`/learn/resources/${r.id}`} prefetch={false} className={buttonClass("secondary", "sm")} aria-label={`Open ${r.title}`}>
+                    Open
+                  </Link>
                 </div>
               </li>
             );

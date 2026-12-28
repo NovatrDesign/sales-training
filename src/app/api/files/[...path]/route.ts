@@ -4,8 +4,9 @@ import { eq } from "drizzle-orm";
 import { get } from "@vercel/blob";
 import { auth } from "@/auth";
 import { db, schema as s } from "@/db";
+import { VIEWER_HEADER } from "@/lib/resources";
 import { ALLOWED_TYPES, fileUrl, parseFilePath } from "@/lib/uploads";
-import { canReadFile } from "@/server/files";
+import { fileAccess } from "@/server/files";
 
 export const runtime = "nodejs";
 
@@ -14,10 +15,10 @@ const INLINE = new Set(["application/pdf", "image/png", "image/jpeg"]);
 const notFound = () => new Response("Not found", { status: 404 });
 
 /**
- * Serves a stored file after checking the viewer may see it (see canReadFile). Answers 404 rather
+ * Serves a stored file after checking the viewer may see it (see fileAccess). Answers 404 rather
  * than 403 so the response doesn't reveal whether a file exists.
  */
-export async function GET(_: Request, { params }: { params: Promise<{ path: string[] }> }) {
+export async function GET(req: Request, { params }: { params: Promise<{ path: string[] }> }) {
   const segs = [...(await params).path];
   const local = segs[0] === "local";
   if (local) segs.shift();
@@ -29,7 +30,11 @@ export async function GET(_: Request, { params }: { params: Promise<{ path: stri
   if (!session?.user?.id) return new Response("Sign in to open this file", { status: 401 });
   const viewer = await db.query.users.findFirst({ where: eq(s.users.id, session.user.id) });
   if (!viewer || viewer.status === "deactivated") return new Response("Sign in to open this file", { status: 401 });
-  if (!(await canReadFile(viewer, parsed.ownerId, fileUrl(pathname, local)))) return notFound();
+  const access = await fileAccess(viewer, parsed.ownerId, fileUrl(pathname, local));
+  if (!access) return notFound();
+  // view only: the portal's viewers send this header, a browser opening or saving the address doesn't
+  if (access === "view" && !req.headers.get(VIEWER_HEADER)) return new Response("This file can only be viewed inside the portal.", { status: 403, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+  const save = access === "full" && new URL(req.url).searchParams.has("download");
 
   let body: ReadableStream<Uint8Array> | Buffer;
   let type: string;
@@ -53,7 +58,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ path: stri
   return new Response(body as BodyInit, {
     headers: {
       "Content-Type": INLINE.has(type) ? type : "application/octet-stream",
-      "Content-Disposition": `${INLINE.has(type) ? "inline" : "attachment"}; filename="${name}"`,
+      "Content-Disposition": `${INLINE.has(type) && !save ? "inline" : "attachment"}; filename="${name}"`,
       "X-Content-Type-Options": "nosniff",
       "Cache-Control": "private, no-store",
     },

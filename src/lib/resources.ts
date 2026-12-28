@@ -1,3 +1,4 @@
+import { driveEmbed, driveLink } from "./drive";
 import { OFFICE_FILE } from "./uploads";
 
 /** Resource library: files and links people can come back to, such as call scripts, brochures and templates. */
@@ -23,8 +24,33 @@ export function resourceKind(r: { fileUrl: string | null }): ResourceKind {
   if (/^(png|jpe?g)$/.test(ext)) return "image";
   return "pdf";
 }
-/** Office files download; PDFs, images and links open in a tab. */
-export const downloads = (fileUrl: string | null) => !!fileUrl && OFFICE_FILE.test(fileUrl);
+/** The YouTube video in a link, or null. */
+export function youtubeVideo(raw: string): string | null {
+  const url = webLink(raw);
+  if (!url) return null;
+  const u = new URL(url);
+  const host = u.hostname.replace(/^(www|m)\./, "");
+  const id = host === "youtu.be" ? u.pathname.slice(1) : host === "youtube.com" ? (u.searchParams.get("v") ?? /^\/(?:embed|shorts|live)\/([^/]+)/.exec(u.pathname)?.[1]) : null;
+  return id && /^[\w-]{11}$/.test(id) ? id : null;
+}
+
+/** How the portal shows it. "website" can't be shown inside the portal, so it's a button to the site. */
+export type ResourceView = "pdf" | "image" | "office" | "drive" | "youtube" | "website";
+export function resourceView(r: { fileUrl: string | null; linkUrl: string | null }): ResourceView {
+  if (r.fileUrl) return OFFICE_FILE.test(r.fileUrl) ? "office" : resourceKind(r) === "image" ? "image" : "pdf";
+  const drive = r.linkUrl ? driveLink(r.linkUrl) : null;
+  if (drive && driveEmbed(drive)) return "drive";
+  return r.linkUrl && youtubeVideo(r.linkUrl) ? "youtube" : "website";
+}
+
+/**
+ * Microsoft's viewer, the only way to show Word, PowerPoint and Excel files, always has its own
+ * download option. So these need downloads allowed; otherwise they have to be uploaded as a PDF.
+ */
+export const needsDownload = (fileUrl: string | null) => !!fileUrl && OFFICE_FILE.test(fileUrl);
+
+/** Sent by the portal's own viewers. A view-only file isn't served without it, so its address alone opens nothing. */
+export const VIEWER_HEADER = "x-portal-viewer";
 
 export const isNew = (contentAt: Date, now = new Date()) => now.getTime() - contentAt.getTime() < NEW_FOR_MS;
 

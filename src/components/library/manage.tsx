@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { FolderOpen, Pencil, Plus, Trash2, Upload } from "lucide-react";
@@ -7,12 +8,12 @@ import { KindIcon } from "@/components/library/kind-icon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, EmptyState, PageHeader } from "@/components/ui/card";
-import { Checkbox, Field, Input, Select, Textarea } from "@/components/ui/form";
+import { Checkbox, Field, Input, Select, Textarea, Toggle } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
 import { useUndoDelete, useUndoHiddenSet } from "@/components/ui/undo";
 import { cn } from "@/lib/cn";
-import { KIND_LABEL, RESOURCE_BODY_MAX, RESOURCE_CATEGORIES, RESOURCE_TITLE_MAX, searchResources, type ResourceAudience, type ResourceCategory } from "@/lib/resources";
+import { KIND_LABEL, needsDownload, RESOURCE_BODY_MAX, RESOURCE_CATEGORIES, RESOURCE_TITLE_MAX, searchResources, type ResourceAudience, type ResourceCategory } from "@/lib/resources";
 import { uploadFile } from "@/lib/upload-client";
 import { ACCEPT_ATTR, ALLOWED_LABEL, checkFile } from "@/lib/uploads";
 import { saveResource } from "@/server/actions/resources";
@@ -60,14 +61,15 @@ export function ManageLibrary({ items, batches, mayAdd, blobEnabled }: { items: 
                 <div className="flex min-w-0 flex-[1_1_260px] items-start gap-3">
                   <KindIcon kind={r.kind} />
                   <div className="min-w-0">
-                    <a href={`/api/resources/${r.id}`} target="_blank" rel="noopener noreferrer" className="text-body-strong font-semibold text-primary [overflow-wrap:anywhere] hover:text-brand-600 hover:underline">
+                    <Link href={`/train/resources/${r.id}`} prefetch={false} className="text-body-strong font-semibold text-primary [overflow-wrap:anywhere] hover:text-brand-600 hover:underline">
                       {r.title}
-                    </a>
+                    </Link>
                     {r.description && <p className="mt-0.5 text-body text-secondary [overflow-wrap:anywhere]">{r.description}</p>}
                     <p className="mt-1 text-caption text-tertiary">{[r.category, KIND_LABEL[r.kind], r.who, `Updated ${r.updated}`, `By ${r.author}`].join(" · ")}</p>
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  {r.fileUrl && r.audience !== "trainers" && (needsDownload(r.fileUrl) && !r.allowDownload ? <Badge tone="warning">Needs a PDF</Badge> : <Badge tone="neutral">{r.allowDownload ? "Download allowed" : "View only"}</Badge>)}
                   {r.audience !== "trainers" && (
                     <Badge tone={r.openedBy ? "success" : "neutral"}>
                       Opened by {r.openedBy} {r.openedBy === 1 ? "trainee" : "trainees"}
@@ -106,6 +108,7 @@ function ResourceForm({ old, batches, blobEnabled, onClose }: { old: StaffResour
     fileName: old?.fileName ?? "",
     linkUrl: old?.linkUrl ?? "",
     audience: old?.audience ?? ("everyone" as ResourceAudience),
+    allowDownload: old?.allowDownload ?? false,
     batchIds: old?.batchIds ?? [],
   });
   const [v, setV] = useState(first);
@@ -204,7 +207,7 @@ function ResourceForm({ old, batches, blobEnabled, onClose }: { old: StaffResour
             )}
           </Field>
         ) : (
-          <Field label="Web link" error={err("linkUrl")} hint="For Google Drive, share it with the people who need it, or they can't open it.">
+          <Field label="Web link" error={err("linkUrl")} hint="Google Drive or YouTube, so it opens inside the portal. In Drive, share it with the people who need it, and turn off downloads there if you don't want copies made.">
             {(f) => <Input {...f} type="url" value={v.linkUrl} placeholder="https://" onChange={(e) => set({ linkUrl: e.target.value })} />}
           </Field>
         )}
@@ -234,6 +237,15 @@ function ResourceForm({ old, batches, blobEnabled, onClose }: { old: StaffResour
             )}
           </Field>
         </div>
+        {v.source === "file" && (
+          <div className="flex items-center justify-between gap-4 rounded-lg border border-divider px-4 py-3.5">
+            <span className="min-w-0">
+              <span className="block text-body font-semibold text-primary">Allow download</span>
+              <span className="mt-0.5 block text-caption text-tertiary">{v.allowDownload ? "Trainees can view it in the portal and keep a copy." : "Off: trainees can only view it in the portal."}</span>
+            </span>
+            <Toggle label="Allow download" checked={v.allowDownload} onChange={(on) => set({ allowDownload: on })} />
+          </div>
+        )}
         {v.audience === "batches" && (
           <fieldset>
             <legend className="text-body font-medium text-body">Batches</legend>

@@ -738,6 +738,8 @@ export const resources = pgTable(
     linkUrl: text("link_url"),
     /** "batches": the ones in resource_batches */
     audience: text("audience").$type<ResourceAudience>().notNull().default("everyone"),
+    /** trainees may keep a copy of the file; off means they can only view it in the portal */
+    allowDownload: boolean("allow_download").notNull().default(false),
     /** when the file or link itself last changed */
     contentAt: timestamp("content_at", { withTimezone: true }).notNull().defaultNow(),
     ...timestamps,
