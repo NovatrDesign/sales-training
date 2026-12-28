@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PlayCircle } from "lucide-react";
 import { formatClock } from "@/lib/time";
+import { registerVideo } from "@/lib/video-notes";
 import { saveVideoProgress } from "@/server/actions/learn";
 import { useToast } from "@/components/ui/toast";
 
@@ -12,6 +13,8 @@ type Props = {
   provider: Provider;
   mediaId: string;
   startAt: number;
+  /** a time from one of their notes: start there, and don't offer to resume */
+  jumpTo?: number | null;
   initialPercent: number;
   durationHint: number | null;
   completed: boolean;
@@ -68,7 +71,9 @@ function queue(p: Pending) {
  * at the configured watch percent. Seeking ahead does not count as watching: the furthest point
  * only advances during normal playback. Offline progress is queued and sent on reconnect.
  */
-export function VideoPlayer({ activityId, provider, mediaId, startAt, initialPercent, durationHint, completed, completionPercent, onCompleted, preview = false }: Props) {
+export function VideoPlayer({ activityId, provider, mediaId, startAt: savedAt, jumpTo = null, initialPercent, durationHint, completed, completionPercent, onCompleted, preview = false }: Props) {
+  // kept from the first render: a page refresh (say, when the video completes) must not restart it
+  const [startAt] = useState(jumpTo ?? savedAt);
   const host = useRef<HTMLDivElement>(null);
   const api = useRef<{ time: () => number; duration: () => number; seek: (s: number) => void } | null>(null);
   const furthest = useRef(((initialPercent || 0) / 100) * (durationHint ?? 0));
@@ -77,7 +82,7 @@ export function VideoPlayer({ activityId, provider, mediaId, startAt, initialPer
   const done = useRef(completed);
   const [error, setError] = useState<string | null>(null);
   const [tries, setTries] = useState(0);
-  const [resume, setResume] = useState(startAt > 5 && !completed ? startAt : 0);
+  const [resume, setResume] = useState(jumpTo == null && savedAt > 5 && !completed ? savedAt : 0);
   const { toast } = useToast();
 
   const send = useCallback(async () => {
@@ -120,6 +125,14 @@ export function VideoPlayer({ activityId, provider, mediaId, startAt, initialPer
   useEffect(() => {
     let destroyed = false;
     let cleanup = () => {};
+    const unregister = registerVideo(activityId, {
+      time: () => api.current?.time() ?? startAt,
+      seek: (s) => {
+        api.current?.seek(s);
+        setResume(0);
+        host.current?.scrollIntoView({ block: "nearest" });
+      },
+    });
     const el = document.createElement("div");
     host.current?.appendChild(el);
 
@@ -179,6 +192,7 @@ export function VideoPlayer({ activityId, provider, mediaId, startAt, initialPer
 
     return () => {
       destroyed = true;
+      unregister();
       void send();
       clearInterval(tick);
       clearInterval(save);
@@ -187,7 +201,7 @@ export function VideoPlayer({ activityId, provider, mediaId, startAt, initialPer
       cleanup();
       el.remove();
     };
-  }, [provider, mediaId, startAt, send, tries]);
+  }, [activityId, provider, mediaId, startAt, send, tries]);
 
   return (
     <div className="overflow-hidden rounded-xl bg-[#0c111d]">

@@ -84,6 +84,7 @@ const TABLES = [
   "org_settings",
   "audit_events",
 ] as const;
+// video_notes is left out on purpose: trainees' notes are private to them
 // rating authors stay anonymous everywhere, exports included (PRD 8.7)
 const HIDDEN: Record<string, string[]> = { users: ["password_hash", "failed_sign_ins", "locked_until"], ratings: ["user_id"] };
 

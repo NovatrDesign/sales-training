@@ -668,6 +668,24 @@ export const ratings = pgTable(
   (t) => [uniqueIndex("ratings_activity_user_idx").on(t.activityId, t.userId), index("ratings_batch_idx").on(t.batchId)],
 );
 
+/** A trainee's private notes on a video, at a moment in it. Never shown to staff or exported. */
+export const videoNotes = pgTable(
+  "video_notes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    enrolmentId: uuid("enrolment_id")
+      .notNull()
+      .references(() => enrolments.id, { onDelete: "cascade" }),
+    activityId: uuid("activity_id")
+      .notNull()
+      .references(() => activities.id, { onDelete: "cascade" }),
+    seconds: integer("seconds").notNull(),
+    body: text("body").notNull(),
+    ...timestamps,
+  },
+  (t) => [index("video_notes_enrolment_activity_idx").on(t.enrolmentId, t.activityId)],
+);
+
 /**
  * Assessments that open only when staff say so (config.openBy): a row with no enrolment opens the
  * assessment for the whole batch; a row with an enrolment is one trainee's request ("requested")

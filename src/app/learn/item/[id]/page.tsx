@@ -25,13 +25,16 @@ import { cn } from "@/lib/cn";
 import { iconOf } from "@/lib/categories";
 import { passPointsFor } from "@/lib/completion";
 import { AWAITING_MARKS, awaitingMarks, answersVisible, shortAnswerMarks, shortAnswerRight } from "@/lib/quiz-review";
+import { jumpSeconds } from "@/lib/video-notes";
+import { notesOnVideo } from "@/server/video-notes";
 import { extraAttempts, retakeLock } from "@/server/retraining";
 import { myRating } from "@/server/ratings";
 import { rateable } from "@/lib/ratings";
+import { VideoNotes } from "@/components/learn/items/video-notes";
 import { RateItem } from "@/components/learn/items/rating";
 import { SketchNote } from "@/components/sketch/sketch";
 
-type Params = { params: Promise<{ id: string }> };
+type Params = { params: Promise<{ id: string }>; searchParams: Promise<{ t?: string | string[] }> };
 
 /** Tasks show what they cover before the steps; lectures and readings after the content (Figma 1244:5203, 1244:5020). */
 /** "Key coverage" and "Outcome" cards. Ones the trainer hasn't written are left out. */
@@ -64,7 +67,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   return { title: a?.title ?? "Item" };
 }
 
-export default async function ItemPage({ params }: Params) {
+export default async function ItemPage({ params, searchParams }: Params) {
   const user = await requireUser("trainee");
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
@@ -78,6 +81,9 @@ export default async function ItemPage({ params }: Params) {
   // Every item follows the lecture layout (Figma 1244:5020): the content first, then its title,
   // a status card for videos and documents, then key coverage and outcome; "Up next" on the right.
   const locked = item.status === "locked";
+  const hasVideo = !locked && a.type === "lecture" && !!(a.youtubeId ?? a.jwMediaId);
+  const jumpTo = hasVideo ? jumpSeconds((await searchParams).t, a.durationSeconds) : null;
+  const notes = hasVideo ? await notesOnVideo(state.enrolment.id, a.id) : [];
   const statusCard = !locked && (a.type === "lecture" || a.type === "reading");
   const after = day.items.slice(day.items.findIndex((i) => i.activity.id === a.id) + 1);
   const titleRow = (
@@ -135,7 +141,7 @@ export default async function ItemPage({ params }: Params) {
               </LinkButton>
             </section>
           ) : (
-            <ItemBody item={item} state={state} userId={user.id} blobEnabled={blobEnabled} />
+            <ItemBody item={item} state={state} userId={user.id} blobEnabled={blobEnabled} jumpTo={jumpTo} />
           )}
           {titleRow}
           {statusCard && <LectureStatus item={item} state={state} userId={user.id} />}
@@ -145,6 +151,7 @@ export default async function ItemPage({ params }: Params) {
         </div>
 
         <aside className="flex flex-col gap-6">
+          {hasVideo && <VideoNotes key={a.id} activityId={a.id} initial={notes} startAt={jumpTo ?? (item.completed ? 0 : item.positionSeconds)} />}
           {a.type === "assignment" && item.status !== "locked" && <HowReviewed item={item} state={state} />}
           <section className="rounded-xl border border-subtle bg-surface p-5 lg:p-6" aria-labelledby="next-title">
             <h2 id="next-title" className="flex items-center gap-2.5 text-title-sm font-bold text-primary">
@@ -198,7 +205,7 @@ export default async function ItemPage({ params }: Params) {
   );
 }
 
-async function ItemBody({ item, state, userId, blobEnabled }: { item: ItemState; state: ProgramState; userId: string; blobEnabled: boolean }) {
+async function ItemBody({ item, state, userId, blobEnabled, jumpTo }: { item: ItemState; state: ProgramState; userId: string; blobEnabled: boolean; jumpTo: number | null }) {
   const a = item.activity;
   switch (a.type) {
     case "lecture": {
@@ -207,6 +214,8 @@ async function ItemBody({ item, state, userId, blobEnabled }: { item: ItemState;
         <>
           {provider ? (
             <VideoPlayer
+              key={`${a.id}:${jumpTo ?? ""}`}
+              jumpTo={jumpTo}
               activityId={a.id}
               provider={provider}
               mediaId={(a.youtubeId ?? a.jwMediaId)!}
