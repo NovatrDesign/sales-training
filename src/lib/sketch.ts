@@ -23,7 +23,7 @@ export type GuideFacts = {
 export function guideLine(f: GuideFacts): { pose: Pose; line: string } {
   if (f.total > 0 && f.done === f.total) return { pose: "build", line: `That's the whole program. Brilliant work, ${f.firstName}!` };
   if (!f.next) return { pose: "peek", line: "You're all caught up. I'll shout when something new opens." };
-  if (f.done === 0 && f.next.status !== "overdue") return { pose: "wave", line: `Hi ${f.firstName}, I'm Sketch. I'll keep you company. Let's start here.` };
+  if (f.done === 0 && f.next.status !== "overdue") return { pose: "wave", line: `Hi ${f.firstName}! I'll keep you company. Let's start here.` };
   if (f.next.status === "needs_resubmission") return { pose: "laptop", line: "Your trainer left you notes on this one. A small fix and it's done." };
   if (f.next.status === "below_pass") return { pose: "build", line: "So close last time. Have another go when you're ready." };
   if (f.next.status === "overdue") return { pose: "peek", line: "This one's still waiting for you. Shall we get it done?" };
