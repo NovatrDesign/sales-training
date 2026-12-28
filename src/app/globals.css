@@ -163,6 +163,12 @@
   --animate-blink: blink 0.8s ease-in-out 4;
 }
 
+/* Cards in the bottom right corner: they move up to make room for toasts (see ui/toast.tsx). */
+@utility above-toasts {
+  bottom: calc(1.5rem + var(--corner-stack, 0px));
+  transition: bottom 150ms ease-out;
+}
+
 @keyframes shimmer {
   0% { background-position: -400px 0; }
   100% { background-position: 400px 0; }

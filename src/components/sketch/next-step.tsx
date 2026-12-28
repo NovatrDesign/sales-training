@@ -18,7 +18,7 @@ export function NextStepCard({ step, onClose }: { step: Step; onClose?: () => vo
     onClose?.();
   };
   return (
-    <div role="status" className="fixed bottom-6 right-6 z-40 flex w-[380px] max-w-[calc(100vw-48px)] animate-rise items-stretch overflow-hidden rounded-xl border border-divider bg-surface shadow-lg" data-print-hide>
+    <div role="status" className="above-toasts fixed right-6 z-40 flex w-[380px] max-w-[calc(100vw-48px)] animate-rise items-stretch overflow-hidden rounded-xl border border-divider bg-surface shadow-lg" data-print-hide>
       <div className="sketch-art flex w-[88px] shrink-0 items-end justify-center bg-brand-50 pt-3" aria-hidden>
         <Sketch pose="build" height={72} />
       </div>

@@ -58,7 +58,7 @@ export function Celebrate({ storageKey, events, hold }: { storageKey: string; ev
 
   if (inLesson) {
     return createPortal(
-      <div role="status" className="fixed bottom-5 right-5 z-40 flex w-[320px] max-w-[calc(100vw-40px)] animate-rise items-center gap-3 rounded-xl border border-subtle bg-surface p-3.5 shadow-lg" data-print-hide>
+      <div role="status" className="above-toasts fixed right-6 z-40 flex w-[380px] max-w-[calc(100vw-48px)] animate-rise items-center gap-3 rounded-xl border border-subtle bg-surface p-3.5 shadow-lg" data-print-hide>
         {top.badge ? <BadgeSign badge={top.badge} size={56} /> : <Sketch pose="peek" height={44} />}
         <div className="min-w-0 flex-1">
           <p className="text-body-strong font-bold text-primary">{top.badge ? `New badge: ${top.title}` : top.title}</p>
