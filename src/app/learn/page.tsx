@@ -68,14 +68,14 @@ export default async function TraineeDashboard() {
   }
 
   const others = await Promise.all(enrolments.map((e) => (e.enrolmentId === active.enrolmentId ? state : loadProgramState(e.enrolmentId, user.id))));
-  const programs = others.filter(Boolean).map((p) => ({ name: p!.program.name, percent: p!.stats.percent, selfPaced: p!.program.freeAccess }));
+  const programs = others.filter(Boolean).map((p) => ({ name: p!.program.name, percent: p!.stats.percent, withTrainer: p!.withTrainer.items.length, onlyTrainer: p!.withTrainer.only }));
 
   const events: CalendarEvent[] = [];
   for (const i of state.items) {
     if (i.activity.type === "qa" && i.activity.config.startsAt) {
       const d = new Date(i.activity.config.startsAt);
       events.push({ ymd: istYmd(d), time: formatTime(d), title: `${i.activity.title} (in person)`, href: `/learn/item/${i.activity.id}` });
-    } else if (i.dueAt && !i.completed) {
+    } else if (i.dueAt && !i.completed && i.status !== "submitted") {
       events.push({ ymd: istYmd(i.dueAt), time: formatTime(i.dueAt), title: `${i.activity.title} due`, href: `/learn/item/${i.activity.id}` });
     }
   }
@@ -97,6 +97,7 @@ export default async function TraineeDashboard() {
     streak: streak.days,
     activeToday: streak.activeToday,
     next: next ? { status: next.status, minutes: secondsLeft >= 60 ? Math.round(secondsLeft / 60) : null } : null,
+    withTrainer: state.withTrainer.items.length > 0,
   });
   const cur = state.currentDay;
   const subtitle = [state.program.name, cur?.day.weekNumber ? `Week ${cur.day.weekNumber}` : null, cur ? dayLabel(cur.day.order, state.program.unitName) : null, formatDay(now)].filter(Boolean).join(" · ");

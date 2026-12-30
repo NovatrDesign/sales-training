@@ -113,9 +113,9 @@ export function AssignmentView({
             <h2 id="sub-title" className="flex items-center gap-2 text-title-md font-semibold text-primary">
               <Hourglass className="size-4 text-warning" aria-hidden /> Submitted for review
             </h2>
-            <Badge tone="warning">Pending review</Badge>
+            <Badge tone="warning">With your trainer</Badge>
           </div>
-          <p className="mt-2 text-body text-secondary">Submitted {submission.submittedLabel}. You&apos;ll get a notification when your trainer reviews it.</p>
+          <p className="mt-2 text-body text-secondary">Submitted {submission.submittedLabel}. You&apos;ve done your part: your trainer reviews it next, and you&apos;ll get a notification when they do.</p>
           <SubmittedFiles files={submission.files} link={submission.link} />
         </section>
       )}

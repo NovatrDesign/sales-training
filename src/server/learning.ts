@@ -9,6 +9,7 @@ import { average, overallScore } from "@/lib/scoring";
 import { assessmentDone, progressBasis } from "@/lib/completion";
 import { currentDayOf } from "@/lib/current-day";
 import { unitLabel } from "@/lib/units";
+import { lockedByTrainer, trainerStep, withTrainer, type TrainerStep } from "@/lib/with-trainer";
 
 /* ───────────────────────── Types ───────────────────────── */
 
@@ -231,7 +232,7 @@ function buildProgramState({ enrolment, batch, version, program, dayRows, acts, 
   const unit = program.unitName;
   const today = istYmd(now);
   const days: DayState[] = [];
-  let blocker: { label: string } | null = null; // first unfinished required item so far
+  let blocker: { label: string; step: TrainerStep | null } | null = null; // first unfinished required item so far
 
   // late joiners keep the batch's access but get their own due dates (src/lib/time.ts planStart)
   const ownStart = planStart(batch, enrolment.joinedAt);
@@ -242,7 +243,7 @@ function buildProgramState({ enrolment, batch, version, program, dayRows, acts, 
     const unlockAt = dayUnlockAt({ startDate: batch.startDate, unlockHour: batch.unlockHour, unlockRule: rule }, day.order);
     const planAt = dayUnlockAt({ startDate: ownStart, unlockHour: batch.unlockHour, unlockRule: planRule }, day.order);
     const timeLocked = now < unlockAt;
-    const prereqReason = !free && blocker ? `Finish ${blocker.label} to unlock ${unitLabel(unit, day.order)}` : null;
+    const prereqReason = !free && blocker ? (blocker.step ? lockedByTrainer(blocker.step, blocker.label) : `Finish ${blocker.label} to unlock ${unitLabel(unit, day.order)}`) : null;
     const dayActs = acts.filter((a) => a.dayId === day.id);
     const lecturesDone = dayActs.filter((a) => a.type === "lecture").every(isComplete);
 
@@ -340,7 +341,7 @@ function buildProgramState({ enrolment, batch, version, program, dayRows, acts, 
 
     if (!blocker) {
       const firstReq = items.find((i) => i.activity.required && !i.completed && !(i.activity.type === "assessment" && anyAttempt.has(i.activity.id)));
-      if (firstReq) blocker = { label: firstReq.label };
+      if (firstReq) blocker = { label: firstReq.label, step: trainerStep(firstReq) };
     }
   }
 
@@ -355,6 +356,7 @@ function buildProgramState({ enrolment, batch, version, program, dayRows, acts, 
   const upNext =
     currentDay?.items.find(actionable) ?? days.filter((d) => d.status === "in_progress").flatMap((d) => d.items).find(actionable) ?? null;
   if (upNext) upNext.upNext = true;
+  const waiting = withTrainer(allItems, basis, !!upNext);
 
   const percent = basis.length ? Math.round((basis.filter((i) => i.completed).length / basis.length) * 100) : 0;
 
@@ -378,6 +380,8 @@ function buildProgramState({ enrolment, batch, version, program, dayRows, acts, 
     items: allItems,
     currentDay,
     upNext,
+    /** work that's waiting for the trainer; `only` when nothing else is left */
+    withTrainer: waiting,
     started: now >= firstUnlock,
     startsAt: firstUnlock,
     /** the raw records behind this, for streaks and badges (src/server/motivation.ts) */

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronRight, Check, FileText, Play } from "lucide-react";
+import { ChevronRight, Check, FileText, Hourglass, Play } from "lucide-react";
 import { Card, CardLink } from "@/components/ui/card";
 import { LinkButton } from "@/components/ui/button";
 import { ProgressBar, ProgressRing } from "@/components/ui/progress";
@@ -7,6 +7,7 @@ import { iconKeyOf, iconOf } from "@/lib/categories";
 import { formatDuration } from "@/lib/time";
 import type { ProgramState } from "@/server/learning";
 import { ItemStatusBadge } from "../status";
+import { dayWithTrainer, itemsWithTrainer, STEP_LINE, trainerStep, WITH_TRAINER } from "@/lib/with-trainer";
 import { dayLabel, itemMeta, kindLabel } from "../item-meta";
 import { cn } from "@/lib/cn";
 import { PendingList } from "./pending-list";
@@ -30,14 +31,26 @@ function GuideCorner({ guide }: { guide: Guide }) {
 export function ContinueLearning({ state, guide }: { state: ProgramState; guide: Guide }) {
   const next = state.upNext;
   if (!next) {
+    const waiting = state.withTrainer;
+    const complete = state.stats.done === state.stats.total;
+    const n = waiting.items.length;
+    const step = n === 1 && !complete ? trainerStep(waiting.items[0]!) : null;
+    const sentOne = step === "review" || step === "marking";
+    const [title, body] = complete
+      ? ["Program complete", "Everything is done. You can go back to any lesson whenever you like."]
+      : waiting.only
+        ? ["Waiting for your trainer", `You've done your part. ${n === 1 ? "One item is" : `${n} items are`} with your trainer, and there's nothing you need to do until they get back to you.`]
+        : n > 0
+          ? ["Nothing for you to do right now", `${n === 1 ? "One item is" : `${n} items are`} with your trainer. You'll get a notification when there's news.`]
+          : ["You're all caught up", "Nothing is open right now. New items appear when the next part opens."];
     return (
       <section className="relative overflow-hidden rounded-xl bg-brand-950 px-6 pt-6 text-white sm:flex sm:gap-6">
         <div className="min-w-0 flex-1 sm:pb-6">
         <p className="text-body text-white/70">Continue learning</p>
-        <h2 className="mt-2 text-title-lg font-bold">{state.stats.done === state.stats.total ? "Program complete" : "You're all caught up"}</h2>
-        <p className="mt-2 text-body text-white/70">{state.stats.done === state.stats.total ? "Everything is done. You can go back to any lesson whenever you like." : "Nothing is open right now. New items appear when the next part opens."}</p>
-        <LinkButton href="/learn/studio" variant="inverse" className="mt-6">
-          Open Training Studio
+        <h2 className="mt-2 text-title-lg font-bold">{title}</h2>
+        <p className="mt-2 text-body text-white/70">{body}</p>
+        <LinkButton href={sentOne ? `/learn/item/${waiting.items[0]!.activity.id}` : "/learn/studio"} variant="inverse" className="mt-6">
+          {sentOne ? "See what you sent" : "Open Training Studio"}
         </LinkButton>
         </div>
         <GuideCorner guide={guide} />
@@ -46,7 +59,7 @@ export function ContinueLearning({ state, guide }: { state: ProgramState; guide:
   }
   const a = next.activity;
   const left = a.durationSeconds ? Math.max(0, a.durationSeconds - next.positionSeconds) : null;
-  const moreToday = (state.currentDay?.items.filter((i) => !i.completed && i.activity.id !== a.id && i.status !== "locked").length ?? 0);
+  const moreToday = (state.currentDay?.items.filter((i) => !i.completed && i.activity.id !== a.id && i.status !== "locked" && i.status !== "submitted").length ?? 0);
   const Icon = iconOf(next.activity);
   return (
     <section data-tour="continue" aria-labelledby="continue-title" className="relative overflow-hidden rounded-xl bg-brand-950 px-6 pt-6 text-white sm:flex sm:gap-6">
@@ -90,6 +103,7 @@ export function TrainingTimeline({ state }: { state: ProgramState }) {
         {state.days.map((d) => {
           const isCurrent = d.day.order === current && d.status !== "completed";
           const done = d.status === "completed";
+          const waiting = d.status === "in_progress" && dayWithTrainer(d.items);
           return (
             <li key={d.day.id}>
               <Link
@@ -100,9 +114,10 @@ export function TrainingTimeline({ state }: { state: ProgramState }) {
                   isCurrent ? "border-brand-500 bg-brand-50" : "border-divider bg-surface",
                 )}
               >
-                <span className={cn("inline-flex items-center gap-1.5 text-caption font-medium", done ? "text-success" : isCurrent ? "text-brand-600" : "text-muted")}>
-                  {done ? <Check className="size-3.5" strokeWidth={3} aria-hidden /> : <span className={cn("size-2.5 rounded-full border-2", isCurrent ? "border-brand-600" : "border-divider")} aria-hidden />}
+                <span className={cn("inline-flex items-center gap-1.5 text-caption font-medium", done ? "text-success" : waiting ? "text-warning" : isCurrent ? "text-brand-600" : "text-muted")}>
+                  {done ? <Check className="size-3.5" strokeWidth={3} aria-hidden /> : waiting ? <Hourglass className="size-3.5" aria-hidden /> : <span className={cn("size-2.5 rounded-full border-2", isCurrent ? "border-brand-600" : "border-divider")} aria-hidden />}
                   {dayLabel(d.day.order, state.program.unitName)}
+                  {waiting && ` · ${WITH_TRAINER}`}
                   <span className="sr-only">{done ? "completed" : isCurrent ? "current" : "upcoming"}</span>
                 </span>
                 <span className="line-clamp-2 text-body-strong font-semibold text-primary">{d.day.title}</span>
@@ -121,7 +136,7 @@ export function TodayAndPending({ state, now }: { state: ProgramState; now: Date
   const open = state.days
     .filter((d) => d.status === "in_progress" || d.status === "completed")
     .flatMap((d) => d.items)
-    .filter((i) => !i.completed && i.status !== "locked")
+    .filter((i) => !i.completed && i.status !== "locked" && i.status !== "submitted")
     .sort((a, b) => rank[a.status] - rank[b.status] || a.dayOrder - b.dayOrder);
   const rows = open.map((i) => ({
     id: i.activity.id,
@@ -130,9 +145,25 @@ export function TodayAndPending({ state, now }: { state: ProgramState; now: Date
     icon: iconKeyOf(i.activity),
     badge: <ItemStatusBadge status={i.status} />,
   }));
+  const sent = state.withTrainer.items.map((i) => ({
+    id: i.activity.id,
+    title: i.activity.title,
+    meta: `${kindLabel(i)} · ${dayLabel(i.dayOrder, i.unit)} · ${STEP_LINE[trainerStep(i)!]}`,
+    icon: iconKeyOf(i.activity),
+    badge: null,
+  }));
   return (
     <Card title="Today and pending" titleId="pending-title">
-      <PendingList rows={rows} />
+      {(rows.length > 0 || !sent.length) && <PendingList rows={rows} />}
+      {sent.length > 0 && (
+        <section aria-labelledby="sent-title" className={cn(rows.length > 0 && "mt-4 border-t border-divider pt-5")}>
+          <h3 id="sent-title" className="flex items-center gap-2 text-body-strong font-semibold text-primary">
+            <Hourglass className="size-4 text-warning" aria-hidden /> {WITH_TRAINER}
+          </h3>
+          <p className="mb-1 mt-1 text-caption text-muted">Nothing for you to do on {sent.length === 1 ? "this one" : "these"}. You&apos;ll get a notification when there&apos;s news.</p>
+          <PendingList rows={sent} />
+        </section>
+      )}
     </Card>
   );
 }
@@ -172,18 +203,23 @@ export function OverallScore({ state }: { state: ProgramState }) {
   );
 }
 
-export function ProgramProgress({ programs }: { programs: { name: string; percent: number; selfPaced: boolean }[] }) {
+export function ProgramProgress({ programs }: { programs: { name: string; percent: number; withTrainer: number; onlyTrainer: boolean }[] }) {
   const tones = ["brand", "success", "warning"] as const;
   return (
     <Card title="Program progress" titleId="progress-title">
       <ul className="flex flex-col gap-5">
         {programs.map((p, i) => (
-          <li key={p.name}>
+          <li key={i}>
             <div className="mb-2 flex items-center justify-between text-body">
               <span className="font-medium text-strong">{p.name}</span>
               <span className="text-muted">{p.percent}%</span>
             </div>
             <ProgressBar value={p.percent} tone={tones[i % tones.length]} height={6} label={`${p.name} progress`} />
+            {p.withTrainer > 0 && (
+              <p className="mt-2 flex items-start gap-1.5 text-caption text-warning">
+                <Hourglass className="mt-px size-3.5 shrink-0" aria-hidden /> {p.onlyTrainer ? "You've done your part. Waiting for your trainer." : itemsWithTrainer(p.withTrainer)}
+              </p>
+            )}
           </li>
         ))}
       </ul>
