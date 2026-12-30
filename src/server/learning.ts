@@ -7,6 +7,7 @@ import { dayUnlockAt, formatDateTime, istYmd, planStart } from "@/lib/time";
 import { categoryOf, TYPE_LABEL, type Category } from "@/lib/categories";
 import { average, overallScore } from "@/lib/scoring";
 import { assessmentDone, progressBasis } from "@/lib/completion";
+import { currentDayOf } from "@/lib/current-day";
 import { unitLabel } from "@/lib/units";
 
 /* ───────────────────────── Types ───────────────────────── */
@@ -344,16 +345,17 @@ function buildProgramState({ enrolment, batch, version, program, dayRows, acts, 
   }
 
   const allItems = days.flatMap((d) => d.items);
-  // PRD 5.2: the current day is the trainee's latest unlocked day, not the calendar day.
-  const currentDay = [...days].reverse().find((d) => d.status === "in_progress" || d.status === "completed") ?? days[0] ?? null;
-
   // Up next: first actionable item in the current day, else the earliest open day with work left.
   const actionable = (i: ItemState) => !i.completed && i.status !== "locked" && i.status !== "submitted" && !(i.status === "below_pass" && !i.attemptsLeft);
+  const basis = progressBasis(allItems, (i) => i.activity, version);
+  // PRD 5.2: the current day is the trainee's latest unlocked day, not the calendar day. Where days
+  // don't open by date, it's the first one with work left (src/lib/current-day.ts).
+  const undated = free || program.openRule === "after_previous" || batch.unlockRule === "all_at_once";
+  const currentDay = currentDayOf(days, undated, actionable, (i) => basis.includes(i));
   const upNext =
     currentDay?.items.find(actionable) ?? days.filter((d) => d.status === "in_progress").flatMap((d) => d.items).find(actionable) ?? null;
   if (upNext) upNext.upNext = true;
 
-  const basis = progressBasis(allItems, (i) => i.activity, version);
   const percent = basis.length ? Math.round((basis.filter((i) => i.completed).length / basis.length) * 100) : 0;
 
   // Scores (PRD 8.3). Attendance is shown beside the score, not weighted (decision Q7).
