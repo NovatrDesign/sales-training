@@ -1,9 +1,9 @@
 import { Fragment } from "react";
 import Link from "next/link";
-import { BookOpen, Check, ChevronLeft, ChevronRight, Lock, Star } from "lucide-react";
+import { BookOpen, Check, ChevronLeft, ChevronRight, Hourglass, Lock, Star } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState, PageHeader } from "@/components/ui/card";
-import { DayStatusBadge } from "@/components/learn/status";
+import { DayStatusBadge, WithTrainerBadge } from "@/components/learn/status";
 import { kindLabel } from "@/components/learn/item-meta";
 import { iconOf } from "@/lib/categories";
 import { formatDay, formatDuration, formatTime } from "@/lib/time";
@@ -13,6 +13,7 @@ import { getTraineeEnrolments, loadProgramStates, type DayState, type ItemState,
 import { ProgramCards, type ProgramCard } from "./program-cards";
 import { cn } from "@/lib/cn";
 import { alwaysCounts } from "@/lib/completion";
+import { dayWithTrainer, STEP_LINE, trainerStep, WITH_TRAINER } from "@/lib/with-trainer";
 import { ViewToggle } from "@/components/ui/view-toggle";
 import { viewOf } from "@/server/view";
 
@@ -82,6 +83,7 @@ const isOptional = (i: ItemState, version: ProgramState["version"]) => !i.activi
 
 function ItemChip({ i }: { i: ItemState }) {
   if (i.status === "completed") return <Badge tone="success">Completed</Badge>;
+  if (i.status === "submitted" || i.approval === "requested") return <WithTrainerBadge />;
   if (i.upNext) return <Badge tone="brand-solid">Up next</Badge>;
   if (i.activity.type === "lecture" && i.status === "in_progress" && i.percent > 0) return <Badge tone="brand">{i.percent}% watched</Badge>;
   if (i.status === "due_today" && i.dueAt) return <Badge tone="critical">Due {formatTime(i.dueAt)}</Badge>;
@@ -92,6 +94,7 @@ function ItemChip({ i }: { i: ItemState }) {
 function ActivityItem({ i, letter }: { i: ItemState; letter: string }) {
   const locked = i.status === "locked";
   const Icon = locked ? Lock : iconOf(i.activity);
+  const step = trainerStep(i);
   const body = (
     <>
       <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
@@ -102,7 +105,7 @@ function ActivityItem({ i, letter }: { i: ItemState; letter: string }) {
           {letter}. {i.activity.title}
           {i.activity.required && <span className="text-micro font-medium text-muted">Required</span>}
         </span>
-        <span className="mt-1 block text-caption text-tertiary">{locked && i.lockReason ? i.lockReason : meta(i)}</span>
+        <span className="mt-1 block text-caption text-tertiary">{step && step !== "opens" ? `${kindLabel(i)} · ${STEP_LINE[step]}` : locked && i.lockReason ? i.lockReason : meta(i)}</span>
       </span>
       <ItemChip i={i} />
       {!locked && <ChevronRight className="size-4 shrink-0 text-tertiary" aria-hidden />}
@@ -164,7 +167,7 @@ export async function StudioView({ userId, selected }: { userId: string; selecte
     const st = states.get(e.enrolmentId);
     if (!st) return [];
     const done = st.days.length > 0 && st.days.every((d) => d.status === "completed");
-    const status = !st.started ? "Upcoming" : done ? "Completed" : "Ongoing";
+    const status = !st.started ? "Upcoming" : done ? "Completed" : st.withTrainer.only ? WITH_TRAINER : "Ongoing";
     const { eyebrow, weeks, groups } = names(st);
     const cur = st.currentDay?.day;
     const where = cur
@@ -176,7 +179,7 @@ export async function StudioView({ userId, selected }: { userId: string; selecte
     return [{ enrolmentId: e.enrolmentId, name: e.programName, sub, status, percent: st.stats.percent, active: e.enrolmentId === active!.enrolmentId }];
   });
   // Running programs first, finished ones next, ones that haven't started last.
-  const rank = { Ongoing: 0, Completed: 1, Upcoming: 2 } as const;
+  const rank = { Ongoing: 0, [WITH_TRAINER]: 0, Completed: 1, Upcoming: 2 } as const;
   cards.sort((a, b) => rank[a.status] - rank[b.status]);
 
   const unit = state.program.unitName;
@@ -202,6 +205,7 @@ export async function StudioView({ userId, selected }: { userId: string; selecte
             {short.get(d.day.order)} · {d.day.title}
           </span>
           {d.status === "completed" && <Check className="size-4 shrink-0 text-success" strokeWidth={2.5} aria-label="Completed" />}
+          {d.status === "in_progress" && dayWithTrainer(d.items) && <Hourglass className="size-4 shrink-0 text-warning" aria-label={WITH_TRAINER} />}
         </Link>
       </li>
     );
@@ -272,7 +276,7 @@ export async function StudioView({ userId, selected }: { userId: string; selecte
                   {day.day.title}
                 </h1>
                 <div className="mt-3 flex flex-wrap items-center gap-3 text-body text-strong">
-                  <DayStatusBadge status={day.status} />
+                  <DayStatusBadge status={day.status} withTrainer={dayWithTrainer(day.items)} />
                   <span>
                     {[
                       state.program.openRule === "daily" ? formatDay(day.unlockAt) : null,

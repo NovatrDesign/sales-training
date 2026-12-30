@@ -46,9 +46,9 @@ export async function traineePerformance(userId: string) {
     .map((i) => {
       const t = i.activity.type;
       let result: ResultRow["result"];
-      if (t === "assessment" && pending.has(i.activity.id) && i.bestScore == null) result = { label: "Being marked", tone: "warning" };
+      if (t === "assessment" && pending.has(i.activity.id) && i.bestScore == null) result = { label: "With your trainer", tone: "warning" };
       else if (i.bestScore != null) result = passMark == null ? { label: `${i.bestScore}%`, tone: "neutral" } : i.bestScore >= passMark ? { label: "Passed", tone: "success" } : { label: "Below pass mark", tone: "error" };
-      else if (t === "assignment") result = { label: i.turnedIn?.status === "needs_resubmission" ? "Resubmit" : "Being reviewed", tone: "warning" };
+      else if (t === "assignment") result = { label: i.turnedIn?.status === "needs_resubmission" ? "Resubmit" : "With your trainer", tone: "warning" };
       else result = { label: "Not taken", tone: "neutral" };
       return {
         id: i.activity.id,

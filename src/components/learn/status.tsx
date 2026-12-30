@@ -1,15 +1,27 @@
 import { Calendar, Check, CircleAlert, Clock, Lock, CircleDashed, Hourglass, RotateCcw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { DAY_BADGE, STATUS_BADGE, type DayStatus, type ItemStatus } from "@/server/learning-badges";
+import { WITH_TRAINER } from "@/lib/with-trainer";
 import { cn } from "@/lib/cn";
 
-export function ItemStatusBadge({ status, upNext }: { status: ItemStatus; upNext?: boolean }) {
+export function WithTrainerBadge() {
+  return (
+    <Badge tone="warning">
+      <Hourglass className="size-3" aria-hidden /> {WITH_TRAINER}
+    </Badge>
+  );
+}
+
+/** `asked`: a locked test the trainee has asked the trainer to open. */
+export function ItemStatusBadge({ status, upNext, asked }: { status: ItemStatus; upNext?: boolean; asked?: boolean }) {
+  if (status === "submitted" || (asked && status === "locked")) return <WithTrainerBadge />;
   if (upNext && status !== "completed") return <Badge tone="brand-solid">Up next</Badge>;
   const b = STATUS_BADGE[status];
   return <Badge tone={b.tone}>{b.label}</Badge>;
 }
 
-export function DayStatusBadge({ status }: { status: DayStatus }) {
+export function DayStatusBadge({ status, withTrainer }: { status: DayStatus; withTrainer?: boolean }) {
+  if (withTrainer && status === "in_progress") return <WithTrainerBadge />;
   const b = DAY_BADGE[status];
   return <Badge tone={b.tone}>{b.label}</Badge>;
 }
@@ -29,7 +41,7 @@ export function ItemStatusIcon({ status, index, className }: { status: ItemStatu
     case "scheduled":
       return <span className={cn(base, "bg-info-bg text-info")}><Calendar className="size-3.5" aria-label="Scheduled" /></span>;
     case "submitted":
-      return <span className={cn(base, "bg-warning-bg text-warning")}><Hourglass className="size-3.5" aria-label="Pending review" /></span>;
+      return <span className={cn(base, "bg-warning-bg text-warning")}><Hourglass className="size-3.5" aria-label={WITH_TRAINER} /></span>;
     case "needs_resubmission":
       return <span className={cn(base, "bg-warning-bg text-warning")}><RotateCcw className="size-3.5" aria-label="Needs resubmission" /></span>;
     case "below_pass":

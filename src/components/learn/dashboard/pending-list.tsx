@@ -25,7 +25,7 @@ export function PendingList({ rows }: { rows: Row[] }) {
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-body-strong font-medium text-primary">{r.title}</span>
-                  <span className="block truncate text-caption text-muted">{r.meta}</span>
+                  <span className="line-clamp-2 text-caption text-muted">{r.meta}</span>
                 </span>
                 {r.badge}
                 <ChevronRight className="size-4 shrink-0 text-tertiary" aria-hidden />

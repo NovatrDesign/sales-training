@@ -11,12 +11,12 @@ export type ProgramCard = {
   enrolmentId: string;
   name: string;
   sub: string;
-  status: "Ongoing" | "Upcoming" | "Completed";
+  status: "Ongoing" | "Upcoming" | "Completed" | "With your trainer";
   percent: number;
   active: boolean;
 };
 
-const TONE = { Ongoing: "brand", Upcoming: "neutral", Completed: "success" } as const;
+const TONE = { Ongoing: "brand", Upcoming: "neutral", Completed: "success", "With your trainer": "warning" } as const;
 
 /** Training Studio's program cards (Figma 1244:3428): each of the trainee's programs; one is open. */
 export function ProgramCards({ cards, view = "grid" }: { cards: ProgramCard[]; view?: "grid" | "list" }) {

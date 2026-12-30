@@ -20,7 +20,7 @@ export const STATUS_BADGE: Record<ItemStatus, { label: string; tone: "success" |
   overdue: { label: "Overdue", tone: "error" },
   locked: { label: "Locked", tone: "neutral" },
   scheduled: { label: "Scheduled", tone: "info" },
-  submitted: { label: "Pending review", tone: "warning" },
+  submitted: { label: "With your trainer", tone: "warning" },
   needs_resubmission: { label: "Needs resubmission", tone: "warning" },
   below_pass: { label: "Below pass", tone: "error" },
 };

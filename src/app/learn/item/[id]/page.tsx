@@ -102,7 +102,7 @@ export default async function ItemPage({ params, searchParams }: Params) {
               .filter(Boolean)
               .join(" · ")}
           </span>
-          {!statusCard && <ItemStatusBadge status={item.status} />}
+          {!statusCard && <ItemStatusBadge status={item.status} asked={item.approval === "requested"} />}
           {a.required && <Badge tone="neutral">Required</Badge>}
         </div>
         <h1 className="mt-2 text-[26px] font-bold leading-[1.2] text-primary">{a.title}</h1>
@@ -172,7 +172,7 @@ export default async function ItemPage({ params, searchParams }: Params) {
                         <span className="block text-micro font-medium text-tertiary">{i.label}</span>
                         <span className="block truncate text-body font-medium text-primary">{i.activity.title}</span>
                       </span>
-                      {qaTime ? <Badge tone="info">{qaTime}</Badge> : <ItemStatusBadge status={i.status} upNext={i.upNext} />}
+                      {qaTime ? <Badge tone="info">{qaTime}</Badge> : <ItemStatusBadge status={i.status} upNext={i.upNext} asked={i.approval === "requested"} />}
                     </>
                   );
                   return (
@@ -354,9 +354,9 @@ async function AssessmentPanel({ item, state }: { item: ItemState; state: Progra
                 </Link>
               </p>
             </div>
-          ) : left > 0 && marking ? (
+          ) : marking ? (
             <p className="inline-flex items-start gap-2 text-body text-secondary">
-              <Clock className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden /> {AWAITING_MARKS}
+              <Clock className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden /> {left > 0 ? AWAITING_MARKS : "You've done your part. Your trainer is marking your answers, and your score shows here once they're done."}
             </p>
           ) : left > 0 ? (
             <StartAttemptButton activityId={a.id} label={submitted.length ? "Retake" : "Start assessment"} />
@@ -390,7 +390,7 @@ async function AssessmentPanel({ item, state }: { item: ItemState; state: Progra
                 {passMark != null && <Badge tone={latest.score >= passMark ? "success" : "error"}>{latest.score >= passMark ? "Passed" : "Below pass"}</Badge>}
               </div>
             ) : (
-              <Badge tone="warning">Waiting for your trainer to mark short answers</Badge>
+              <Badge tone="warning">Waiting for your trainer to mark it</Badge>
             )}
           </div>
           {latest.score != null && passMark != null && (latest.score >= passMark || left > 0) && (
