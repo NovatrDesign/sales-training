@@ -562,7 +562,9 @@ export function ItemEditor({
                   hint={
                     kind === "slides"
                       ? "Export slides as PDF so they open in the viewer."
-                      : "PDF, up to 25 MB."
+                      : kind === "reading"
+                        ? "PDF, PNG or JPG, up to 25 MB."
+                        : "PDF, up to 25 MB."
                   }
                 >
                   {(f) => (
