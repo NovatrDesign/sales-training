@@ -2,9 +2,8 @@ import "server-only";
 import { cache } from "react";
 import { asc, eq } from "drizzle-orm";
 import { db, schema as s } from "@/db";
-import { ROLL, workOutBadges } from "@/lib/badges";
+import { workOutBadges } from "@/lib/badges";
 import type { CelebrationEvent } from "@/lib/celebrations";
-import { istInstant } from "@/lib/time";
 import { workOutStreak, type Work } from "@/lib/streak";
 import type { ProgramState } from "./learning";
 
@@ -66,18 +65,15 @@ export const loadMotivation = cache(async (state: ProgramState, now = new Date()
   const units = state.days.filter((d) => d.status === "completed" && d.items.length).map((d) => ({ day: d.day, at: doneAt(d.items) }));
   const allDone = state.items.length > 0 && state.items.every((i) => i.completed);
   const programDone = allDone ? doneAt(state.items) : null;
-  const roll = streak.bestReached[ROLL];
 
   const badges = workOutBadges({
     unit: state.program.unitName,
-    units: state.days.length,
     passMark,
     finished: [...finishedAt.values()],
     tries,
     hasScored: state.items.some((i) => i.activity.type === "assessment" || i.activity.type === "assignment"),
     unitsDone: units.map((u) => u.at).filter((x): x is Date => !!x),
     programDone,
-    rollReached: roll ? (active.find((d) => d >= istInstant(roll)) ?? istInstant(roll)) : null,
     firstQuestion: firstQuestion?.createdAt ?? null,
   });
 

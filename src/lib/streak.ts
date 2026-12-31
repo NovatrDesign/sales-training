@@ -3,7 +3,7 @@ import { addDaysYmd, isWorkingDay, istYmd } from "./time";
 /** One thing to do: when it opened for them (null while it's still locked) and when they first dealt with it. */
 export type Work = { openAt: Date | null; handledAt: Date | null };
 export type WeekDay = { ymd: string; letter: string; state: "done" | "missed" | "today" | "ahead" | "nothing" };
-export type Streak = { days: number; best: number; bestReached: Record<number, string>; activeToday: boolean; week: WeekDay[] };
+export type Streak = { days: number; best: number; activeToday: boolean; week: WeekDay[] };
 
 const LETTERS = ["M", "T", "W", "T", "F"];
 
@@ -21,13 +21,11 @@ export function workOutStreak({ active, work, from, now }: { active: Date[]; wor
   const first = [istYmd(from), ...activeDays].sort()[0];
   let run = 0;
   let best = 0;
-  const bestReached: Record<number, string> = {};
   // a year is far longer than any program; the cap only guards against a bad date
   let cur = first < addDaysYmd(today, -366) ? addDaysYmd(today, -366) : first;
   for (; cur <= today; cur = addDaysYmd(cur, 1)) {
     if (activeDays.has(cur)) {
       run++;
-      if (run > best) bestReached[run] = cur;
       best = Math.max(best, run);
     } else if (cur !== today && isWorkingDay(cur) && hadWork(cur)) run = 0;
   }
@@ -40,5 +38,5 @@ export function workOutStreak({ active, work, from, now }: { active: Date[]; wor
     const state = activeDays.has(ymd) ? "done" : ymd === today ? "today" : ymd > today ? "ahead" : ymd >= istYmd(from) && hadWork(ymd) ? "missed" : "nothing";
     return { ymd, letter, state };
   });
-  return { days: run, best, bestReached, activeToday: activeDays.has(today), week };
+  return { days: run, best, activeToday: activeDays.has(today), week };
 }

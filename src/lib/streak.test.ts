@@ -44,10 +44,9 @@ describe("streak", () => {
     expect(s.activeToday).toBe(true);
   });
 
-  it("keeps the best run and when each length was reached", () => {
+  it("keeps the best run", () => {
     const s = workOutStreak({ ...base, from: at("2026-12-14", 9), active: ["14", "15", "16", "21"].map((d) => at(`2026-12-${d}`)), work: [open("2026-12-14")] });
     expect(s.best).toBe(3);
-    expect(s.bestReached[3]).toBe("2026-12-16");
     expect(s.days).toBe(0);
   });
 });
