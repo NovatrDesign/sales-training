@@ -8,6 +8,7 @@ import { istYmd, nthWorkingDay } from "@/lib/time";
 import { audit } from "@/server/audit";
 import { batchLength } from "@/server/batch-length";
 import { notifyUsers } from "@/server/notify";
+import { addTrainers } from "@/server/program-trainers";
 import { checkCurriculum, loadCurriculum, publishVersion, submittedDraft } from "@/server/programs";
 import { actionUser, fullName } from "@/server/session";
 
@@ -26,18 +27,18 @@ async function program(programId: string) {
   return db.query.programs.findFirst({ where: eq(s.programs.id, programId) });
 }
 
-/** Listing a trainer on a program lets them edit and publish it, like its owner. */
-export async function addProgramTrainer(programId: string, userId: string): Promise<Result> {
+/** Add one or more trainers to a program, so they can edit it and submit it like its owner. */
+export async function addProgramTrainers(programId: string, userIds: string[]): Promise<Result> {
   const admin = await actionUser("admin");
   const p = await program(programId);
   if (!p) return { ok: false, error: "This program no longer exists." };
-  if (!uuid.safeParse(userId).success) return { ok: false, error: "Pick a trainer." };
-  const u = await db.query.users.findFirst({ where: eq(s.users.id, userId) });
-  if (!u || u.role !== "trainer" || u.status === "deactivated") return { ok: false, error: "Pick an active trainer." };
-  if (u.id === p.ownerId) return { ok: true };
-  await db.insert(s.programTrainers).values({ programId, userId }).onConflictDoNothing();
-  await audit({ actorId: admin.id, action: "program.add_trainer", targetType: "program", targetId: programId, after: { userId } });
-  await notifyUsers([u.id], { event: "program_trainer", title: `You can now edit ${p.name}`, body: "An admin added you as a trainer on this program.", href: `/train/programs/${p.id}` }, { inApp: true, email: false });
+  const ids = z.array(uuid).min(1).max(50).safeParse(userIds);
+  if (!ids.success) return { ok: false, error: "Pick at least one trainer." };
+  try {
+    await addTrainers(admin.id, p, ids.data);
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
   done(programId);
   return { ok: true };
 }

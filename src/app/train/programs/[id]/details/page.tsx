@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { ProgramDetailsForm } from "@/components/staff/program-details-form";
 import { db, schema as s } from "@/db";
+import { trainerOptions } from "@/server/admin-programs";
+import { listedTrainers } from "@/server/program-trainers";
 import { checkCurriculum, departmentsFor, loadCurriculum, programIdsFor } from "@/server/programs";
 import { ProgramSteps, stepsDone } from "@/components/staff/program-steps";
 import { requireStaff } from "@/server/session";
@@ -18,14 +20,20 @@ export default async function ProgramDetails({ params }: { params: Promise<{ id:
     await redirectIfDeleted("program", id);
     notFound();
   }
-  const [program, departments] = await Promise.all([db.query.programs.findFirst({ where: eq(s.programs.id, id) }), departmentsFor(user)]);
+  const isAdmin = user.role === "admin";
+  const [program, departments, trainers, listed] = await Promise.all([
+    db.query.programs.findFirst({ where: eq(s.programs.id, id) }),
+    departmentsFor(user),
+    isAdmin ? trainerOptions() : null,
+    isAdmin ? listedTrainers(id) : [],
+  ]);
   if (!program) notFound();
   const c = program.status === "draft" ? await loadCurriculum(id) : null;
   const steps = c && (
     <ProgramSteps
       programId={id}
       at={1}
-      publish={user.role === "admin"}
+      publish={isAdmin}
       done={stepsDone({ submitted: !!c.version.submittedAt, items: c.days.flatMap((d) => d.items).length, blocked: checkCurriculum(c).issues.some((i) => i.level === "error"), onPreview: false })}
     />
   );
@@ -34,6 +42,7 @@ export default async function ProgramDetails({ params }: { params: Promise<{ id:
       mode={{ kind: "edit", programId: id }}
       steps={steps}
       departments={departments}
+      trainers={trainers ? { options: trainers, listed: listed.filter((x) => x !== program.ownerId), ownerId: program.ownerId } : undefined}
       initial={{ name: program.name, description: program.description ?? "", passMark: program.passMark, departmentIds: program.audienceDepartmentIds, unitName: program.unitName, openRule: program.openRule }}
     />
   );

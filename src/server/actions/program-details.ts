@@ -8,6 +8,8 @@ import { db, schema as s } from "@/db";
 import { audit } from "@/server/audit";
 import { parseProgramSheet, SHEET_LIMITS } from "@/lib/program-sheet";
 import { assertNotArchived, copyVersion, programIdsFor, renumber } from "@/server/programs";
+import { trainerChanges } from "@/lib/program-trainers";
+import { addTrainers, checkTrainers, listedTrainers, setTrainers } from "@/server/program-trainers";
 import { actionStaff } from "@/server/session";
 import { cleanUnitName, untitledUnit } from "@/lib/units";
 
@@ -22,6 +24,8 @@ const details = z.object({
   /** "Day", "Module"… (singular) */
   unitName: z.string().trim().min(2, "Type what the program is split into, e.g. Sprint.").max(20, "Keep that name under 20 characters.").transform(cleanUnitName).default("Day"),
   openRule: z.enum(["daily", "after_previous", "all_open"]).default("daily"),
+  /** the other trainers on the program; only admins choose them, and leaving it out changes nothing */
+  trainerIds: z.array(z.string().uuid()).max(50, "Pick at most 50 trainers.").optional(),
 });
 
 /** New programs aren't asked for a pass mark or length: they start at 70% with one empty day. */
@@ -29,7 +33,7 @@ const NEW_PASS_MARK = 70;
 const createInput = details.omit({ passMark: true }).extend({
   start: z.union([z.literal("blank"), z.string().uuid()]),
 });
-const importInput = details.omit({ passMark: true });
+const importInput = details.omit({ passMark: true, trainerIds: true });
 
 export type ProgramDetailsInput = z.input<typeof details>;
 export type CreateProgramInput = z.input<typeof createInput>;
@@ -55,6 +59,8 @@ export async function createProgram(input: CreateProgramInput): Promise<Result> 
     await requirePermission(user, "programs.create");
     const d = createInput.parse(input);
     const departmentIds = await checkDepartments(d.departmentIds);
+    const trainerIds = user.role === "admin" ? [...new Set(d.trainerIds ?? [])] : [];
+    await checkTrainers(trainerIds);
     let source: { versionId: string; days: number; feedbackQuestions: (typeof s.programs.$inferSelect)["feedbackQuestions"] } | null = null;
     if (d.start !== "blank") {
       const v = await db.query.programVersions.findFirst({
@@ -81,6 +87,7 @@ export async function createProgram(input: CreateProgramInput): Promise<Result> 
       return id;
     });
     await audit({ actorId: user.id, action: "program.create", targetType: "program", targetId: programId, after: { name: d.name, start: d.start, days: source?.days ?? 1 } });
+    if (trainerIds.length) await addTrainers(user.id, { id: programId, name: d.name, ownerId: user.id }, trainerIds);
     revalidatePath("/train/programs");
     revalidatePath("/admin/programs", "layout");
     return { ok: true, href: `/train/programs/${programId}` };
@@ -99,6 +106,9 @@ export async function updateProgramDetails(programId: string, input: ProgramDeta
     const d = details.parse(input);
     const departmentIds = await checkDepartments(d.departmentIds);
     const before = await db.query.programs.findFirst({ where: eq(s.programs.id, programId) });
+    const trainerIds = user.role === "admin" ? d.trainerIds : undefined;
+    // before anything is saved, so a trainer who has just left can't leave it half done
+    if (trainerIds) await checkTrainers(trainerChanges(await listedTrainers(programId), trainerIds, before?.ownerId ?? null).add);
     await db
       .update(s.programs)
       .set({ name: d.name, description: d.description || null, passMark: d.passMark, audienceDepartmentIds: departmentIds, unitName: d.unitName, openRule: d.openRule, updatedAt: new Date() })
@@ -119,6 +129,7 @@ export async function updateProgramDetails(programId: string, input: ProgramDeta
       before: before && { name: before.name, passMark: before.passMark, audienceDepartmentIds: before.audienceDepartmentIds, unitName: before.unitName, openRule: before.openRule },
       after: { name: d.name, passMark: d.passMark, audienceDepartmentIds: departmentIds, unitName: d.unitName, openRule: d.openRule },
     });
+    if (trainerIds) await setTrainers(user.id, { id: programId, name: d.name, ownerId: before?.ownerId ?? null }, trainerIds);
     revalidatePath("/train/programs");
     revalidatePath("/admin/programs", "layout");
     revalidatePath(`/train/programs/${programId}`);
