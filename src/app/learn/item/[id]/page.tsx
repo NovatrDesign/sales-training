@@ -164,7 +164,7 @@ export default async function ItemPage({ params, searchParams }: Params) {
             {after.length ? (
               <ol className="mt-3 flex flex-col">
                 {after.map((i) => {
-                  const faded = i !== focus;
+                  const faded = !i.completed && i !== focus;
                   const Icon = iconOf(i.activity);
                   const qaTime = i.activity.type === "qa" && i.status === "scheduled" && i.activity.config.startsAt ? formatTime(new Date(i.activity.config.startsAt)) : null;
                   const inner = (

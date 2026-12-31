@@ -10,8 +10,11 @@ describe("nextInList", () => {
   it("else the first one they can still do", () => {
     expect(nextInList([it_("a", "completed"), it_("b", "locked"), it_("c", "submitted"), it_("d")])!.id).toBe("d");
   });
-  it("else the next one along, when everything is done", () => {
-    expect(nextInList([it_("a", "completed"), it_("b", "completed")])!.id).toBe("a");
+  it("else the first one not done yet", () => {
+    expect(nextInList([it_("a", "completed"), it_("b", "locked"), it_("c", "locked")])!.id).toBe("b");
+  });
+  it("is null when everything is done", () => {
+    expect(nextInList([it_("a", "completed"), it_("b", "completed")])).toBeNull();
     expect(nextInList([])).toBeNull();
   });
 });
