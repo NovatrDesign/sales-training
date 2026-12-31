@@ -10,6 +10,7 @@ import { Modal } from "@/components/ui/modal";
 import { useNextStep } from "@/components/sketch/next-step";
 import { useToast } from "@/components/ui/toast";
 import { canJoin, listNames } from "@/lib/audience";
+import { TrainerPicker } from "@/components/staff/trainer-picker";
 import { cn } from "@/lib/cn";
 import { formatDay, istInstant, nthWorkingDay } from "@/lib/time";
 import { addToBatch, createBatch } from "@/server/actions/batches";
@@ -401,32 +402,7 @@ export function CreateBatchForm({
             <Card title="Trainers" titleId="trainers">
               <fieldset>
                 <legend className="mb-3 text-body text-tertiary">Who runs this batch. The first one you tick leads it.</legend>
-                {trainers.length ? (
-                  <ul className="grid gap-2 sm:grid-cols-2">
-                    {trainers.map((tr) => {
-                      const on = trainerIds.includes(tr.id);
-                      return (
-                        <li key={tr.id}>
-                          <label className={cn("flex cursor-pointer items-center gap-3 rounded-md border px-3 py-2.5", on ? "border-brand-600 bg-brand-50" : "border-subtle hover:bg-inset")}>
-                            <input
-                              type="checkbox"
-                              className="size-4 accent-[var(--color-brand-600)]"
-                              checked={on}
-                              onChange={() => setTrainerIds((cur) => (on ? cur.filter((x) => x !== tr.id) : [...cur, tr.id]))}
-                            />
-                            <span className="min-w-0 flex-1">
-                              <span className="block truncate text-body font-semibold text-primary">{tr.name}</span>
-                              <span className="block truncate text-caption text-tertiary">{tr.email}</span>
-                            </span>
-                            {trainerIds[0] === tr.id && <span className="text-caption font-semibold text-brand-600">Lead</span>}
-                          </label>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                ) : (
-                  <p className="text-body text-tertiary">There are no active trainers yet. Invite one from Users first.</p>
-                )}
+                <TrainerPicker options={trainers} value={trainerIds} onChange={setTrainerIds} lead />
               </fieldset>
             </Card>
           )}

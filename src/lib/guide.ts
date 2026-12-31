@@ -221,6 +221,7 @@ export const GUIDES: Record<GuideRole, Guide> = {
           "Open “Programs”, then “Waiting for approval”.",
           "Check the program, then approve it to make it live.",
           "To build one yourself, press “New program” or “Import from a sheet”. Your own programs don't need approval.",
+          "To let several trainers work on a program, tick them under “Trainers” in its details.",
         ],
       },
       {

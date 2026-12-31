@@ -11,6 +11,7 @@ import { createProgram, updateProgramDetails } from "@/server/actions/program-de
 import { ProgramSteps } from "./program-steps";
 import { AudiencePicker } from "./audience-picker";
 import { RadioCard } from "./radio-card";
+import { TrainerPicker, type TrainerOption } from "./trainer-picker";
 import { cleanUnitName, OPEN_RULES, UNIT_PRESETS, unitLabel, unitPlural, type OpenRule } from "@/lib/units";
 import { useConfirm } from "@/components/ui/confirm";
 import { useUnsavedGuard } from "@/components/ui/use-unsaved-guard";
@@ -27,6 +28,7 @@ export function ProgramDetailsForm({
   sources = [],
   initial,
   steps,
+  trainers,
 }: {
   /** setup progress, for a program that has never been published */
   steps?: ReactNode;
@@ -35,6 +37,8 @@ export function ProgramDetailsForm({
   departments: Option[];
   /** published programs that can be copied */
   sources?: Source[];
+  /** admins only: active trainers, who is on the program now, and the owner if they are a trainer */
+  trainers?: { options: TrainerOption[]; listed: string[]; ownerId: string | null };
   initial?: { name: string; description: string; passMark: number | null; departmentIds: string[] | null; unitName: string; openRule: OpenRule };
 }) {
   const ask = useConfirm();
@@ -54,6 +58,8 @@ export function ProgramDetailsForm({
   const [audience, setAudience] = useState<string>(firstDept);
   const [startFrom, setStartFrom] = useState<"blank" | "copy">("blank");
   const [copyId, setCopyId] = useState(sources[0]?.id ?? "");
+  const [trainerIds, setTrainerIds] = useState<string[]>(trainers?.listed ?? []);
+  const trainersChanged = !!trainers && [...trainerIds].sort().join() !== [...trainers.listed].sort().join();
   const [error, setError] = useState<string | null>(null);
   const [goingNext, setGoingNext] = useState(true);
   const creating = mode.kind === "create";
@@ -61,7 +67,7 @@ export function ProgramDetailsForm({
   const copySource = sources.find((p) => p.id === copyId);
   // keep a department that isn't offered any more (e.g. set by someone else) selectable
   const offered = initial?.departmentIds?.filter((id) => !departments.some((d) => d.id === id)).length ? [...departments, ...initial.departmentIds.filter((id) => !departments.some((d) => d.id === id)).map((id) => ({ id, name: "Another department" }))] : departments;
-  const dirty = name !== (initial?.name ?? "") || description !== (initial?.description ?? "") || unitName !== startUnit || openRule !== (initial?.openRule ?? "daily") || passMark !== (initial === undefined ? 70 : initial.passMark) || audience !== firstDept || startFrom !== "blank";
+  const dirty = name !== (initial?.name ?? "") || description !== (initial?.description ?? "") || unitName !== startUnit || openRule !== (initial?.openRule ?? "daily") || passMark !== (initial === undefined ? 70 : initial.passMark) || audience !== firstDept || startFrom !== "blank" || trainersChanged;
   useUnsavedGuard(dirty && !pending);
 
   const submit = (next: boolean) => {
@@ -72,7 +78,7 @@ export function ProgramDetailsForm({
       const extra = audience === firstDept && initial?.departmentIds && initial.departmentIds.length > 1;
       if (unitChoice === "custom" && customUnit.trim().length < 2) return setError("Type what the program is split into, e.g. Sprint.");
       if (!audience) return setError("Choose who the program is for.");
-      const base = { name, description, unitName, openRule, departmentIds: audience === "all" ? null : extra ? initial!.departmentIds : [audience] };
+      const base = { name, description, unitName, openRule, departmentIds: audience === "all" ? null : extra ? initial!.departmentIds : [audience], trainerIds: trainersChanged ? trainerIds : undefined };
       const res = creating ? await createProgram({ ...base, start: copying ? copyId : "blank" }) : await updateProgramDetails(mode.programId, { ...base, passMark });
       if (!res.ok) return setError(res.error);
       toast({ tone: "success", message: creating ? (next ? "Program created. Now add content." : "Saved as a draft.") : "Details saved." });
@@ -210,6 +216,15 @@ export function ProgramDetailsForm({
               <p className="mt-3 text-caption text-tertiary">An admin also assigned this program to {initial.departmentIds.length - 1} other department{initial.departmentIds.length === 2 ? "" : "s"}. They stay assigned unless you pick a different audience.</p>
             )}
           </Card>
+
+          {trainers && (
+            <Card title="Trainers" titleId="program-trainers" action={trainers.options.length > 0 && <span className="text-caption text-tertiary">{trainers.options.filter((t) => t.id === trainers.ownerId || trainerIds.includes(t.id)).length} selected</span>}>
+              <fieldset>
+                <legend className="mb-3 text-body text-tertiary">Tick everyone who should be able to edit this program and submit it for approval. You choose who runs each batch when you create it.</legend>
+                <TrainerPicker options={trainers.options} value={trainerIds} onChange={setTrainerIds} locked={trainers.ownerId ? { id: trainers.ownerId, label: "Owner" } : undefined} />
+              </fieldset>
+            </Card>
+          )}
         </div>
       </div>
 

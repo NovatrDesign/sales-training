@@ -1,14 +1,15 @@
 "use client";
 
-import { AlertTriangle, Archive, Check, ClipboardCheck, RotateCcw, X } from "lucide-react";
+import { AlertTriangle, Archive, Check, ClipboardCheck, RotateCcw, UserPlus, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { Button, IconButton } from "@/components/ui/button";
-import { Field, Select, Textarea } from "@/components/ui/form";
+import { Field, Textarea } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
-import { addProgramTrainer, approveProgram, archiveProgram, restoreProgram, sendBackProgram } from "@/server/actions/admin-programs";
+import { addProgramTrainers, approveProgram, archiveProgram, restoreProgram, sendBackProgram } from "@/server/actions/admin-programs";
+import { TrainerPicker } from "@/components/staff/trainer-picker";
 import { BatchPicker, busyText } from "@/components/staff/batch-version";
 import { updateBatches } from "@/server/actions/batch-version";
 import { cn } from "@/lib/cn";
@@ -35,10 +36,11 @@ function useRun() {
 }
 
 export function ProgramTrainers({ programId, trainers, options }: { programId: string; trainers: { id: string; name: string; owner: boolean }[]; options: { id: string; name: string; email: string }[] }) {
-  const { pending, error, run } = useRun();
+  const { pending, error, setError, run } = useRun();
   const undo = useUndoDelete();
   const hidden = useUndoHiddenSet();
-  const [pick, setPick] = useState("");
+  const [open, setOpen] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
   const free = options.filter((o) => !trainers.some((t) => t.id === o.id));
   return (
     <div className="flex flex-col gap-4">
@@ -65,29 +67,34 @@ export function ProgramTrainers({ programId, trainers, options }: { programId: s
         <p className="text-body text-tertiary">No trainers yet.</p>
       )}
       {free.length > 0 && (
-        <div className="flex gap-2">
-          <label className="min-w-0 flex-1">
-            <span className="sr-only">Trainer to add</span>
-            <Select value={pick} onChange={(e) => setPick(e.target.value)}>
-              <option value="">Add a trainer</option>
-              {free.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.name}
-                </option>
-              ))}
-            </Select>
-          </label>
-          <Button variant="secondary" disabled={!pick} loading={pending} onClick={() => run(() => addProgramTrainer(programId, pick), "Trainer added.", () => setPick(""))}>
-            Add
-          </Button>
-        </div>
+        <Button variant="secondary" icon={<UserPlus className="size-4" aria-hidden />} className="self-start" onClick={() => (setPicked([]), setError(null), setOpen(true))}>
+          Add trainers
+        </Button>
       )}
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        title="Add trainers"
+        description="Tick everyone who should be able to edit this program."
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
+            <Button disabled={!picked.length} loading={pending} onClick={() => run(() => addProgramTrainers(programId, picked), picked.length === 1 ? "Trainer added." : `${picked.length} trainers added.`, () => setOpen(false))}>
+              {picked.length > 1 ? `Add ${picked.length} trainers` : "Add trainer"}
+            </Button>
+          </>
+        }
+      >
+        <TrainerPicker options={free} value={picked} onChange={setPicked} wide />
+        {error && (
+          <p role="alert" className="mt-3 text-caption font-medium text-error">
+            {error}
+          </p>
+        )}
+      </Modal>
       <p className="text-caption text-tertiary">Trainers here can edit the program and submit it for approval. They’re told in the app when you add them.</p>
-      {error && (
-        <p role="alert" className="text-caption font-medium text-error">
-          {error}
-        </p>
-      )}
     </div>
   );
 }
