@@ -27,6 +27,7 @@ import { passPointsFor } from "@/lib/completion";
 import { AWAITING_MARKS, awaitingMarks, answersVisible, shortAnswerMarks, shortAnswerRight } from "@/lib/quiz-review";
 import { jumpSeconds } from "@/lib/video-notes";
 import { notesOnVideo } from "@/server/video-notes";
+import { nextInList } from "@/lib/next-in-list";
 import { attemptsAllowed } from "@/lib/attempts";
 import { retakePlans, retakeLock } from "@/server/retraining";
 import { myRating } from "@/server/ratings";
@@ -112,6 +113,7 @@ export default async function ItemPage({ params, searchParams }: Params) {
     </div>
   );
 
+  const focus = nextInList(after);
   return (
     <>
       <nav aria-label="Breadcrumb" className="-mb-2 flex flex-wrap items-center gap-1.5 text-body text-muted">
@@ -162,6 +164,7 @@ export default async function ItemPage({ params, searchParams }: Params) {
             {after.length ? (
               <ol className="mt-3 flex flex-col">
                 {after.map((i) => {
+                  const faded = !i.completed && i !== focus;
                   const Icon = iconOf(i.activity);
                   const qaTime = i.activity.type === "qa" && i.status === "scheduled" && i.activity.config.startsAt ? formatTime(new Date(i.activity.config.startsAt)) : null;
                   const inner = (
@@ -179,11 +182,11 @@ export default async function ItemPage({ params, searchParams }: Params) {
                   return (
                     <li key={i.activity.id}>
                       {i.status === "locked" ? (
-                        <div className="flex items-center gap-3 rounded-md px-1 py-2" title={i.lockReason ?? undefined}>
+                        <div className={cn("flex items-center gap-3 rounded-md px-1 py-2", faded && "opacity-45")} title={i.lockReason ?? undefined}>
                           {inner}
                         </div>
                       ) : (
-                        <Link href={`/learn/item/${i.activity.id}`} className="-mx-1 flex items-center gap-3 rounded-md px-2 py-2 hover:bg-inset">
+                        <Link href={`/learn/item/${i.activity.id}`} className={cn("-mx-1 flex items-center gap-3 rounded-md px-2 py-2 transition-opacity hover:bg-inset", faded && "opacity-45 hover:opacity-100 focus-visible:opacity-100")}>
                           {inner}
                         </Link>
                       )}
