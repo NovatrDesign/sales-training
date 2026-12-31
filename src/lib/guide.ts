@@ -11,7 +11,7 @@ export const GUIDES: Record<GuideRole, Guide> = {
     home: "/learn",
     title: "Getting started",
     intro: "Finish your lessons, get help and see how you're doing.",
-    length: "3 minutes",
+    length: "3½ minutes",
     sections: [
       {
         id: "dashboard",
