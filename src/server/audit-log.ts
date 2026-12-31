@@ -199,6 +199,8 @@ function detail(e: Ev, n: Lookup): string {
       return target;
     case "batch.update_version":
       return `${target} moved to version ${a.version}`;
+    case "batch.remove_trainee":
+      return `${n.get(b.userId)?.name ?? b.person ?? "Someone"} removed from ${target}`;
     case "batch.add_trainees":
       return `${plural(arr(a.userIds).length, "trainee")} added to ${target}`;
     case "announcement.create":

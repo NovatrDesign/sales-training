@@ -68,7 +68,7 @@ export async function enrol(batch: typeof s.batches.$inferSelect, traineeIds: st
 /**
  * "Whole company" batches: add these people to every batch that takes new trainees automatically,
  * hasn't finished, and that they can join (the program's audience, and the department a trainer
- * was limited to when they made it). Called when people are invited, imported, reactivated or
+ * was limited to when they made it), except batches an admin removed them from. Called when people are invited, imported, reactivated or
  * change role or department. Never throws: a failure here mustn't undo the change that caused it.
  */
 export async function autoEnrol(userIds: string[], actorId: string) {
@@ -92,7 +92,13 @@ export async function autoEnrol(userIds: string[], actorId: string) {
         .filter((p) => canJoin(audience, p.departmentId, null) || (p.departmentId == null && canJoin(audience, null, b.departmentId)))
         .filter((p) => !b.autoAddDepartmentId || p.departmentId == null || p.departmentId === b.autoAddDepartmentId)
         .map((p) => p.id);
-      if (who.length) await enrol(b, who, actorId);
+      if (!who.length) continue;
+      // an admin took these people out of this batch, so don't put them straight back
+      const out = new Set(
+        (await db.query.auditEvents.findMany({ where: and(eq(s.auditEvents.action, "batch.remove_trainee"), eq(s.auditEvents.targetId, b.id)), columns: { before: true } })).map((e) => (e.before as { userId?: string } | null)?.userId),
+      );
+      const left = who.filter((id) => !out.has(id));
+      if (left.length) await enrol(b, left, actorId);
     }
   } catch (e) {
     console.error("autoEnrol failed", e);

@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Avatar } from "@/components/ui/avatar";
+import { placeKey } from "@/lib/removal";
+import { RemoveTraineeButton } from "@/components/staff/remove-trainee";
+import { UndoHide } from "@/components/ui/undo";
 import { Badge } from "@/components/ui/badge";
 import { Card, PageHeader } from "@/components/ui/card";
 import { formatDateTime, formatRelative } from "@/lib/time";
@@ -41,13 +44,16 @@ export async function UserDetail({ id, me }: { id: string; me: string }) {
               d.enrolments.length ? (
                 <ul className="-my-3 divide-y divide-subtle">
                   {d.enrolments.map((e) => (
-                    <li key={e.batchId} className="flex items-center justify-between gap-3 py-3">
-                      <span>
-                        <span className="block font-semibold text-primary">{e.program}</span>
-                        <span className="block text-caption text-tertiary">{e.batch}</span>
-                      </span>
-                      <Badge tone={e.status === "completed" ? "success" : e.status === "on_track" ? "brand" : e.status === "upcoming" ? "neutral" : "warning"}>{ENROL_LABEL[e.status] ?? e.status}</Badge>
-                    </li>
+                    <UndoHide key={e.batchId} k={placeKey(e.id)}>
+                      <li className="flex items-center justify-between gap-3 py-3">
+                        <span className="min-w-0 flex-1">
+                          <span className="block font-semibold text-primary">{e.program}</span>
+                          <span className="block text-caption text-tertiary">{e.batch}</span>
+                        </span>
+                        <Badge tone={e.status === "completed" ? "success" : e.status === "on_track" ? "brand" : e.status === "upcoming" ? "neutral" : "warning"}>{ENROL_LABEL[e.status] ?? e.status}</Badge>
+                        <RemoveTraineeButton enrolmentId={e.id} name={name} batch={e.batch} />
+                      </li>
+                    </UndoHide>
                   ))}
                 </ul>
               ) : (
