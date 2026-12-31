@@ -87,9 +87,15 @@ export function Celebrate({ storageKey, events, hold }: { storageKey: string; ev
           </Button>
         }
       >
-        <div className="flex h-[190px] items-end justify-center overflow-hidden rounded-lg bg-brand-50 pt-4">
-          <Sketch pose={top.kind === "program" ? "build" : "cheer"} height={168} />
-        </div>
+        {!big && badges.length === 1 ? (
+          <div className="flex h-[212px] items-center justify-center rounded-lg bg-brand-50">
+            <BadgeSign badge={top.badge!} size={180} />
+          </div>
+        ) : (
+          <div className="flex h-[190px] items-end justify-center overflow-hidden rounded-lg bg-brand-50 pt-4">
+            <Sketch pose={top.kind === "program" ? "build" : "cheer"} height={168} />
+          </div>
+        )}
         {(big ? badges.length > 0 : badges.length > 1) && (
           <ul className="mt-4 flex flex-col gap-3">
             {badges.map((b) => (
@@ -102,13 +108,6 @@ export function Celebrate({ storageKey, events, hold }: { storageKey: string; ev
               </li>
             ))}
           </ul>
-        )}
-        {!big && badges.length === 1 && (
-          <div className="-mt-9 flex justify-center">
-            <span className="rounded-full bg-surface p-1.5">
-              <BadgeSign badge={top.badge!} size={72} />
-            </span>
-          </div>
         )}
       </Modal>
     </>

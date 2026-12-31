@@ -4,14 +4,14 @@ import { unseen, type CelebrationEvent } from "./celebrations";
 import { guideLine } from "./sketch";
 
 const d = (n: number) => new Date(Date.UTC(2026, 11, n, 6));
-const facts: BadgeFacts = { unit: "Day", units: 5, passMark: 70, finished: [], tries: [], hasScored: true, unitsDone: [], programDone: null, rollReached: null, firstQuestion: null };
+const facts: BadgeFacts = { unit: "Day", passMark: 70, finished: [], tries: [], hasScored: true, unitsDone: [], programDone: null, firstQuestion: null };
 const won = (f: Partial<BadgeFacts>) => workOutBadges({ ...facts, ...f }).filter((b) => b.at).map((b) => b.key);
 
 describe("badges", () => {
   it("starts with none, and says how to earn each", () => {
     const all = workOutBadges(facts);
-    expect(all).toHaveLength(8);
-    expect(all.every((b) => b.at === null && b.how.length > 0)).toBe(true);
+    expect(all).toHaveLength(7);
+    expect(all.every((b) => b.at === null && b.how.length > 0 && b.line.length > 0)).toBe(true);
   });
   it("gives quiz whiz only for a first try that passes", () => {
     expect(won({ tries: [[{ at: d(1), score: 80 }]] })).toEqual(["quiz_whiz"]);
@@ -24,10 +24,12 @@ describe("badges", () => {
   });
   it("follows the program's own pass mark and the name of its parts", () => {
     expect(won({ passMark: 50, tries: [[{ at: d(1), score: 55 }]] })).toEqual(["quiz_whiz"]);
-    expect(workOutBadges({ ...facts, unit: "Module" }).find((b) => b.key === "part_done")!.name).toBe("Module done");
+    const boss = workOutBadges({ ...facts, unit: "Module" }).find((b) => b.key === "part_done")!;
+    expect(boss.how).toBe("Finish everything in a module");
+    expect(boss.line).toBe("Clears the whole module's list.");
   });
   it("doesn't offer badges the program can't give", () => {
-    const keys = workOutBadges({ ...facts, units: 2, hasScored: false }).map((b) => b.key);
+    const keys = workOutBadges({ ...facts, hasScored: false }).map((b) => b.key);
     expect(keys).toEqual(["first_step", "part_done", "curious_cat", "finish_line"]);
   });
 });

@@ -9,12 +9,13 @@ export function BadgeWall({ badges }: { badges: EarnedBadge[] }) {
   return (
     <div id="badges" className="scroll-mt-24">
       <Card title="Badges" titleId="badges-title" action={<span className="text-body text-tertiary">{won} of {badges.length} earned</span>}>
-        <ul className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-4">
+        <ul className="flex flex-wrap justify-center gap-y-7">
           {badges.map((b) => (
-            <li key={b.key} className="flex flex-col items-center text-center">
-              <BadgeSign badge={b.key} earned={!!b.at} size={76} />
-              <p className="mt-2.5 text-body-strong font-semibold text-primary">{b.name}</p>
-              <p className="mt-0.5 text-caption text-secondary">{b.how}</p>
+            <li key={b.key} className="flex w-1/2 flex-col items-center px-2 text-center sm:w-1/3 lg:w-1/4">
+              <BadgeSign badge={b.key} earned={!!b.at} size={128} />
+              <p className="mt-2 text-body-strong font-semibold text-primary">{b.name}</p>
+              <p className="mt-0.5 text-body text-secondary">{b.line}</p>
+              <p className="mt-1 text-caption text-tertiary">{b.how}</p>
               {b.at && <p className="mt-0.5 text-caption font-medium text-success">Earned {formatDay(new Date(b.at))}</p>}
             </li>
           ))}
