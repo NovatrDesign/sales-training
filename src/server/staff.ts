@@ -462,6 +462,7 @@ export function describeAudit(action: string, targetType: string): string {
     "role.update": "changed role permissions",
     "batch.add_trainees": "added trainees to a batch",
     "batch.auto_add_off": "stopped adding trainees automatically",
+    "batch.update_version": "moved a batch to a new version",
     "batch.nudge": "sent a nudge",
     "announcement.create": "posted an announcement",
     "announcement.delete": "removed an announcement",

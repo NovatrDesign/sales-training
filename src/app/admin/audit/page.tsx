@@ -44,7 +44,7 @@ export default async function AuditLog({ searchParams }: { searchParams: Promise
     <>
       <PageHeader
         title="Audit log"
-        subtitle="Every publish, role change, reassignment and sign-in. Records are kept long-term and can't be edited."
+        subtitle="Every publish, role change and reassignment. Records are kept long-term and can't be edited."
         actions={
           <a href={exportHref} className={buttonClass("secondary")} download>
             <Download className="size-4" aria-hidden />
