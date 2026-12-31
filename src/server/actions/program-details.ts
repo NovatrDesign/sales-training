@@ -6,6 +6,7 @@ import { z } from "zod";
 import { requirePermission } from "@/server/permissions";
 import { db, schema as s } from "@/db";
 import { audit } from "@/server/audit";
+import { MAX_ATTEMPTS } from "@/lib/attempts";
 import { parseProgramSheet, SHEET_LIMITS } from "@/lib/program-sheet";
 import { assertNotArchived, copyVersion, programIdsFor, renumber } from "@/server/programs";
 import { trainerChanges } from "@/lib/program-trainers";
@@ -181,7 +182,7 @@ export async function importProgram(input: ImportProgramInput, rows: string[][])
             day.items.map((a, order) => {
               const config: typeof s.activities.$inferInsert.config = {};
               if (a.type === "reading") config.format = a.format;
-              if (a.type === "assessment") Object.assign(config, { assessmentKind: a.assessmentKind, attempts: 1, showAnswers: true, shuffle: false });
+              if (a.type === "assessment") Object.assign(config, { assessmentKind: a.assessmentKind, attempts: MAX_ATTEMPTS, showAnswers: true, shuffle: false });
               if (a.type === "assignment") Object.assign(config, { steps: a.steps, allowResubmission: true, maxPoints: 10 });
               if (a.type === "activity" || a.type === "floor") config.steps = a.steps;
               if (a.toolUrl) config.toolUrl = a.toolUrl;

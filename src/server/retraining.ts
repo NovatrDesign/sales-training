@@ -18,12 +18,12 @@ export type PlanView = {
   overdue: boolean;
 };
 
-/** Extra attempts granted by retraining plans (cancelled ones keep the grant if already used). */
-export async function extraAttempts(enrolmentId: string, activityId: string) {
-  const plans = await db.query.retrainingPlans.findMany({
+/** The retraining plans that give a retake of this assessment, for attemptsAllowed. */
+export async function retakePlans(enrolmentId: string, activityId: string) {
+  return db.query.retrainingPlans.findMany({
     where: and(eq(s.retrainingPlans.enrolmentId, enrolmentId), eq(s.retrainingPlans.assessmentId, activityId), ne(s.retrainingPlans.status, "cancelled")),
+    columns: { status: true, createdAt: true },
   });
-  return plans.length;
 }
 
 /**

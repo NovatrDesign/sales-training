@@ -5,6 +5,7 @@ import { and, asc, eq, inArray, ne } from "drizzle-orm";
 import { z } from "zod";
 import { requirePermission } from "@/server/permissions";
 import { db, schema as s } from "@/db";
+import { itemAttempts } from "@/lib/attempts";
 import { itemIssueText } from "@/lib/question-errors";
 import { driveLink } from "@/lib/drive";
 import { youtubeId } from "@/lib/program-sheet";
@@ -460,7 +461,7 @@ export async function saveItem(input: ItemInput): Promise<{ ok: true; href: stri
       case "assessment": {
         config.assessmentKind = d.assessmentKind ?? "quiz";
         config.timeLimitMinutes = d.timeLimitMinutes || undefined;
-        config.attempts = d.attempts ?? 1;
+        config.attempts = itemAttempts(d.attempts);
         config.shuffle = !!d.shuffle;
         config.showAnswers = !!d.showAnswers;
         if (d.openBy && d.openBy !== "auto") config.openBy = d.openBy;

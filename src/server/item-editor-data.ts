@@ -2,6 +2,7 @@ import "server-only";
 import { asc, eq } from "drizzle-orm";
 import type { EditorValue } from "@/components/staff/item-editor";
 import { db, schema as s } from "@/db";
+import { itemAttempts, MAX_ATTEMPTS } from "@/lib/attempts";
 import { istInstant } from "@/lib/time";
 import { unitLabel } from "@/lib/units";
 import { loadCurriculum } from "@/server/programs";
@@ -33,7 +34,7 @@ export async function itemEditorData(programId: string, activityId: string | nul
       completionPercent: 90,
       format: "pdf",
       assessmentKind: "quiz",
-      attempts: 1,
+      attempts: MAX_ATTEMPTS,
       timeLimitMinutes: 15,
       showAnswers: true,
       durationMinutes: 60,
@@ -94,7 +95,7 @@ export async function itemEditorData(programId: string, activityId: string | nul
     rubric: rubric.map((r) => ({ label: r.label, maxPoints: r.maxPoints })),
     assessmentKind: cf.assessmentKind ?? "quiz",
     timeLimitMinutes: cf.timeLimitMinutes ?? 0,
-    attempts: cf.attempts ?? 1,
+    attempts: itemAttempts(cf.attempts),
     shuffle: !!cf.shuffle,
     showAnswers: !!cf.showAnswers,
     lockUntilLecturesDone: a.lockUntilLecturesDone,

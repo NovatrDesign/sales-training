@@ -4,7 +4,8 @@ import { db, schema as s } from "@/db";
 import { average } from "@/lib/scoring";
 import { getTraineeEnrolments, loadProgramState, type ItemState, type ProgramState } from "@/server/learning";
 import { remarksFor, weekOf } from "@/server/reports";
-import { extraAttempts, loadPlans } from "@/server/retraining";
+import { attemptsAllowed } from "@/lib/attempts";
+import { retakePlans, loadPlans } from "@/server/retraining";
 
 /** Batch averages are only shown when enough others have a score, so nobody's result can be worked out. */
 export const MIN_FOR_AVERAGE = 3;
@@ -106,7 +107,7 @@ export async function assessmentResult(userId: string, activityId: string) {
   const best = new Map<string, number>();
   for (const o of others) best.set(o.e, Math.max(best.get(o.e) ?? 0, o.score!));
   const batchAvg = best.size >= MIN_FOR_AVERAGE ? average([...best.values()]) : null;
-  const allowed = (a.config.attempts ?? 1) + (await extraAttempts(enrolmentId, a.id));
+  const allowed = attemptsAllowed(a.config.attempts, await retakePlans(enrolmentId, a.id), attempts.map((x) => x.startedAt));
   const brushIds = [...new Set(questions.filter((q) => q.kind === "mcq" && latest.answers[q.id] !== q.correct && q.brushUpActivityId).map((q) => q.brushUpActivityId!))];
   const brush = brushIds.length ? await db.query.activities.findMany({ where: inArray(s.activities.id, brushIds) }) : [];
   const brushUp = brushIds

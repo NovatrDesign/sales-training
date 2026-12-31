@@ -31,6 +31,7 @@ import {
 import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/confirm";
 import { useUnsavedGuard } from "@/components/ui/use-unsaved-guard";
+import { itemAttempts } from "@/lib/attempts";
 import { cn } from "@/lib/cn";
 import { uploadFile } from "@/lib/upload-client";
 import { ACCEPT_ATTR } from "@/lib/uploads";
@@ -1189,18 +1190,15 @@ export function ItemEditor({
                     </Select>
                   )}
                 </Field>
-                <Field label="Attempts">
+                <Field label="Retakes">
                   {(f) => (
                     <Select
                       {...f}
-                      value={v.attempts ?? 1}
+                      value={itemAttempts(v.attempts)}
                       onChange={(e) => set("attempts", Number(e.target.value))}
                     >
-                      {[1, 2, 3, 5].map((m) => (
-                        <option key={m} value={m}>
-                          {m}
-                        </option>
-                      ))}
+                      <option value={1}>No retake</option>
+                      <option value={2}>1 retake</option>
                     </Select>
                   )}
                 </Field>

@@ -27,7 +27,8 @@ import { passPointsFor } from "@/lib/completion";
 import { AWAITING_MARKS, awaitingMarks, answersVisible, shortAnswerMarks, shortAnswerRight } from "@/lib/quiz-review";
 import { jumpSeconds } from "@/lib/video-notes";
 import { notesOnVideo } from "@/server/video-notes";
-import { extraAttempts, retakeLock } from "@/server/retraining";
+import { attemptsAllowed } from "@/lib/attempts";
+import { retakePlans, retakeLock } from "@/server/retraining";
 import { myRating } from "@/server/ratings";
 import { rateable } from "@/lib/ratings";
 import { VideoNotes } from "@/components/learn/items/video-notes";
@@ -313,8 +314,8 @@ async function AssessmentPanel({ item, state }: { item: ItemState; state: Progra
     db.query.assessmentAttempts.findMany({ where: and(eq(s.assessmentAttempts.enrolmentId, state.enrolment.id), eq(s.assessmentAttempts.activityId, a.id)), orderBy: desc(s.assessmentAttempts.attempt) }),
   ]);
   const passMark = state.batch.passMarkOverride ?? state.program.passMark;
-  const [extra, lock] = await Promise.all([extraAttempts(state.enrolment.id, a.id), retakeLock(state.enrolment.id, a.id)]);
-  const allowed = (a.config.attempts ?? 1) + extra;
+  const [plans, lock] = await Promise.all([retakePlans(state.enrolment.id, a.id), retakeLock(state.enrolment.id, a.id)]);
+  const allowed = attemptsAllowed(a.config.attempts, plans, attempts.map((x) => x.startedAt));
   const submitted = attempts.filter((x) => x.submittedAt);
   const open = attempts.find((x) => !x.submittedAt);
   const left = allowed - attempts.length + (open ? 1 : 0);
