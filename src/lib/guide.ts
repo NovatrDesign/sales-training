@@ -42,7 +42,7 @@ export const GUIDES: Record<GuideRole, Guide> = {
           "Pick an answer and press “Save and next”. Watch the timer at the top right.",
           "Submit when you're done. If the timer reaches zero, the quiz is submitted for you.",
           "Multiple choice results show straight away. Your trainer marks written answers.",
-          "If you have attempts left, press “Retake” to try again.",
+          "If you have an attempt left, press “Retake” to try again. Most quizzes and assessments allow one retake.",
         ],
       },
       {

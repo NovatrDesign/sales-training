@@ -10,6 +10,7 @@ import { OfficeViewer } from "@/components/learn/items/office-viewer";
 import { OFFICE_EXT, officeViewerFor } from "@/server/file-links";
 import { VideoPlayer } from "@/components/learn/items/video-player";
 import { kindLabel } from "@/components/learn/item-meta";
+import { itemAttempts } from "@/lib/attempts";
 import { unitLabel } from "@/lib/units";
 import { Badge, CategoryTag } from "@/components/ui/badge";
 import { LinkButton } from "@/components/ui/button";
@@ -200,7 +201,7 @@ async function Body({ a, passMark }: { a: Activity; passMark: number | null }) {
                 ["Questions", String(qs.length)],
                 ["Time limit", cf.timeLimitMinutes ? `${cf.timeLimitMinutes} min` : "None"],
                 ["Pass mark", passMark == null ? "None" : `${passMark}%`],
-                ["Attempts", String(cf.attempts ?? 1)],
+                ["Attempts", String(itemAttempts(cf.attempts))],
               ].map(([k, v]) => (
                 <div key={k} className="rounded-lg bg-inset px-4 py-3">
                   <dt className="text-caption text-muted">{k}</dt>

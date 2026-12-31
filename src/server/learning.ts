@@ -3,6 +3,7 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import { and, asc, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import { db, schema as s } from "@/db";
+import { attemptsAllowed } from "@/lib/attempts";
 import { dayUnlockAt, formatDateTime, istYmd, planStart } from "@/lib/time";
 import { categoryOf, TYPE_LABEL, type Category } from "@/lib/categories";
 import { average, overallScore } from "@/lib/scoring";
@@ -102,7 +103,7 @@ type StateData = {
   attempts: (typeof s.assessmentAttempts.$inferSelect)[];
   attend: (typeof s.attendance.$inferSelect)[];
   access: (typeof s.assessmentAccess.$inferSelect)[];
-  retakes: { enrolmentId: string; assessmentId: string | null; status: (typeof s.retrainingPlans.$inferSelect)["status"] }[];
+  retakes: { enrolmentId: string; assessmentId: string | null; status: (typeof s.retrainingPlans.$inferSelect)["status"]; createdAt: Date }[];
 };
 
 /**
@@ -153,7 +154,7 @@ async function fetchStateData(pairs: { enrolmentId: string; userId: string }[]):
       .where(inArray(s.enrolments.id, ids))
       .then((r) => [...new Map(r.map((y) => [y.x.id, y.x])).values()]),
     db
-      .select({ enrolmentId: s.retrainingPlans.enrolmentId, assessmentId: s.retrainingPlans.assessmentId, status: s.retrainingPlans.status })
+      .select({ enrolmentId: s.retrainingPlans.enrolmentId, assessmentId: s.retrainingPlans.assessmentId, status: s.retrainingPlans.status, createdAt: s.retrainingPlans.createdAt })
       .from(s.retrainingPlans)
       .where(and(inArray(s.retrainingPlans.enrolmentId, ids), isNotNull(s.retrainingPlans.assessmentId))),
   ]);
@@ -294,6 +295,7 @@ function buildProgramState({ enrolment, batch, version, program, dayRows, acts, 
             ? Math.round((bestReviewed.get(a.id)! / (a.config.maxPoints ?? 10)) * 100)
             : null;
 
+      const starts = attempts.filter((x) => x.activityId === a.id).map((x) => x.startedAt);
       return {
         activity: a,
         dayOrder: day.order,
@@ -316,7 +318,7 @@ function buildProgramState({ enrolment, batch, version, program, dayRows, acts, 
         turnedIn,
         attemptsLeft:
           a.type === "assessment"
-            ? Math.max(0, (a.config.attempts ?? 1) + retakes.filter((x) => x.assessmentId === a.id && x.status !== "cancelled").length - attempts.filter((x) => x.activityId === a.id).length)
+            ? attemptsAllowed(a.config.attempts, retakes.filter((x) => x.assessmentId === a.id), starts) - starts.length
             : null,
         bestScore,
         attended: attended.has(a.id),
