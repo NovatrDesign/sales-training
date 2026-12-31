@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { deleteProgram } from "@/server/actions/program-delete";
 import { deleteDay, deleteItem, deleteSection } from "@/server/actions/programs";
+import { removeFromBatch } from "@/server/actions/batch-remove";
 import { deleteDepartment, removeTeam, setProgramAudience } from "@/server/actions/departments";
 import { removeProgramTrainer } from "@/server/actions/admin-programs";
 import { cancelRetraining } from "@/server/actions/trainees";
@@ -27,6 +28,7 @@ const deleteOp = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("team"), teamId: id }),
   z.object({ kind: z.literal("department-program"), departmentId: id, programId: id }),
   z.object({ kind: z.literal("program-trainer"), programId: id, userId: id }),
+  z.object({ kind: z.literal("enrolment"), enrolmentId: id }),
   z.object({ kind: z.literal("retraining"), planId: id }),
   z.object({ kind: z.literal("report-schedule"), scheduleId: id }),
   z.object({ kind: z.literal("note"), noteId: id }),
@@ -57,6 +59,8 @@ export async function commitDelete(raw: DeleteOp): Promise<{ ok: true } | { ok: 
         return setProgramAudience(op.departmentId, op.programId, false);
       case "program-trainer":
         return removeProgramTrainer(op.programId, op.userId);
+      case "enrolment":
+        return removeFromBatch(op.enrolmentId);
       case "retraining":
         return cancelRetraining(op.planId);
       case "report-schedule":

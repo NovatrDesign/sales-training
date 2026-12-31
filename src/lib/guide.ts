@@ -231,6 +231,7 @@ export const GUIDES: Record<GuideRole, Guide> = {
           "Open “Batches” and press “Create batch”.",
           "Choose the program and start date, then pick the trainers and trainees.",
           "Check the summary on the right, then press “Create batch”.",
+          "To take someone out later, open the batch and press “Remove” at the end of their row. What they did in that batch is deleted.",
         ],
       },
       {

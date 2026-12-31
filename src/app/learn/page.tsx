@@ -32,7 +32,7 @@ export default async function TraineeDashboard() {
   const news = <AnnouncementCards items={(await announcementsFor(user.id)).filter((a) => a.onDashboard)} />;
 
   if (!active) {
-    // batches only go away when their program is deleted
+    // they were taken out of their batch, or its program was deleted
     const hadOne = !!(await db.query.notifications.findFirst({ where: and(eq(s.notifications.userId, user.id), inArray(s.notifications.event, ["batch_added", "program_removed"])), columns: { id: true } }));
     return (
       <>
@@ -40,7 +40,7 @@ export default async function TraineeDashboard() {
         {news}
         <div className="rounded-xl border border-subtle bg-surface">
           {hadOne ? (
-            <EmptyState icon={GraduationCap} title="You're not in a batch right now" body="The training you were in has been removed, and its lessons and scores aren't available any more. Ask your trainer or L&D admin what's next." />
+            <EmptyState icon={GraduationCap} title="You're not in a batch right now" body="You've been taken out of the training you were in, or it was removed. Its lessons and scores aren't available any more. Ask your trainer or L&D admin what's next." />
           ) : (
             <EmptyState icon={GraduationCap} title="You're not in a batch yet" body={`Your trainer will add you to a batch. ${emailConfigured() ? "You'll get an email when it's ready." : "It shows here when it's ready."}`} />
           )}

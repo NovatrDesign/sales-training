@@ -92,6 +92,7 @@ const CAPABILITIES: Record<Role, { intro: string; groups: [string, Line[]][] }> 
           ["Choose who can edit a program, archive and restore programs", true],
           ["Create, edit and delete programs", true],
           ["Create batches", true, "They pick the trainer who runs it"],
+          ["Remove trainees from a batch", true, "Their work in that batch goes too"],
         ],
       ],
     ],

@@ -23,6 +23,9 @@ import { liveVersion, versionChange } from "@/server/batch-version";
 import { emailConfigured } from "@/server/email";
 import { batchAudience, traineePool } from "@/server/batch-form";
 import { loadProgramStates } from "@/server/learning";
+import { UndoHide } from "@/components/ui/undo";
+import { placeKey } from "@/lib/removal";
+import { RemoveTraineeButton } from "@/components/staff/remove-trainee";
 import { requireStaff } from "@/server/session";
 import { trainerCan } from "@/server/permissions";
 import { trainerBatchSummaries } from "@/server/staff";
@@ -246,28 +249,36 @@ export default async function BatchDetail({ params }: { params: Promise<{ id: st
           )}
           <Card title="Trainees" titleId="trainees" action={b.trainees > 0 && !isAdmin ? <CardLink href={`/train/trainees?batch=${b.id}`}>See all {b.trainees}</CardLink> : undefined}>
             {rows.length ? (
-              <Table head={["Trainee", "Progress", "Score", "Status"]}>
-                {rows.slice(0, SHOWN).map((r) => {
+              <Table head={["Trainee", "Progress", "Score", "Status", ...(isAdmin ? [<span key="remove" className="sr-only">Remove</span>] : [])]}>
+                {/* trainers get the rest from "See all" */}
+                {(isAdmin ? rows : rows.slice(0, SHOWN)).map((r) => {
                   const st = STATUS_LABEL[statusOf(r)];
                   return (
-                    <tr key={r.enrolmentId}>
-                      <Td>
-                        <Link href={isAdmin ? `/admin/users/${r.userId}` : `/train/trainees/${r.userId}`} className="flex items-center gap-2.5 font-semibold text-primary hover:text-brand-600">
-                          <Avatar name={r.name} size={32} />
-                          {r.name}
-                        </Link>
-                      </Td>
-                      <Td className="min-w-[150px]">
-                        <div className="flex items-center gap-2.5">
-                          <ProgressBar value={r.percent} className="w-24" label={`${r.name} progress`} />
-                          <span className="text-caption font-semibold text-secondary">{r.percent}%</span>
-                        </div>
-                      </Td>
-                      <Td>{r.score != null ? `${r.score}%` : "–"}</Td>
-                      <Td>
-                        <Badge tone={st.tone}>{st.label}</Badge>
-                      </Td>
-                    </tr>
+                    <UndoHide key={r.enrolmentId} k={placeKey(r.enrolmentId)}>
+                      <tr>
+                        <Td>
+                          <Link href={isAdmin ? `/admin/users/${r.userId}` : `/train/trainees/${r.userId}`} className="flex items-center gap-2.5 font-semibold text-primary hover:text-brand-600">
+                            <Avatar name={r.name} size={32} />
+                            {r.name}
+                          </Link>
+                        </Td>
+                        <Td className="min-w-[150px]">
+                          <div className="flex items-center gap-2.5">
+                            <ProgressBar value={r.percent} className="w-24" label={`${r.name} progress`} />
+                            <span className="text-caption font-semibold text-secondary">{r.percent}%</span>
+                          </div>
+                        </Td>
+                        <Td>{r.score != null ? `${r.score}%` : "–"}</Td>
+                        <Td>
+                          <Badge tone={st.tone}>{st.label}</Badge>
+                        </Td>
+                        {isAdmin && (
+                          <Td className="w-24 text-right">
+                            <RemoveTraineeButton enrolmentId={r.enrolmentId} name={r.name} batch={b.name} />
+                          </Td>
+                        )}
+                      </tr>
+                    </UndoHide>
                   );
                 })}
               </Table>

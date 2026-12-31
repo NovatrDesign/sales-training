@@ -93,7 +93,7 @@ export async function adminUserDetail(id: string) {
   const [dept, enrolled, trainerBatches, ownedPrograms, openQueries, invite, progress] = await Promise.all([
     user.departmentId ? db.query.departments.findFirst({ where: eq(s.departments.id, user.departmentId) }) : null,
     db
-      .select({ batch: s.batches.name, batchId: s.batches.id, program: s.programs.name, status: s.enrolments.status })
+      .select({ id: s.enrolments.id, batch: s.batches.name, batchId: s.batches.id, program: s.programs.name, status: s.enrolments.status })
       .from(s.enrolments)
       .innerJoin(s.batches, eq(s.batches.id, s.enrolments.batchId))
       .innerJoin(s.programVersions, eq(s.programVersions.id, s.batches.programVersionId))
