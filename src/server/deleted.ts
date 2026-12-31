@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { and, count, desc, eq, gt, inArray, sql } from "drizzle-orm";
 import { auth } from "@/auth";
 import { db, schema as s } from "@/db";
-import { AUDIT_PAGE } from "@/server/audit-log";
+import { AUDIT_PAGE, SHOWN_IN_LOG } from "@/server/audit-log";
 
 /*
  * Opening a link to something that has since been deleted (an old bookmark, a notification, a
@@ -40,7 +40,7 @@ export async function redirectIfDeleted(kind: Kind, id: string): Promise<void> {
   const me = session?.user?.id ? await db.query.users.findFirst({ where: eq(s.users.id, session.user.id) }) : null;
   if (me?.role === "admin") {
     // the page of the full log (all time, every kind) that holds this entry
-    const [newer] = await db.select({ n: count() }).from(s.auditEvents).where(gt(s.auditEvents.createdAt, ev.createdAt));
+    const [newer] = await db.select({ n: count() }).from(s.auditEvents).where(and(SHOWN_IN_LOG, gt(s.auditEvents.createdAt, ev.createdAt)));
     const page = Math.floor((newer?.n ?? 0) / AUDIT_PAGE) + 1;
     redirect(`/admin/audit?period=all${page > 1 ? `&page=${page}` : ""}&highlight=${ev.id}&deleted=${kind}`);
   }

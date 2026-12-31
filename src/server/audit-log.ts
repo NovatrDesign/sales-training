@@ -1,6 +1,6 @@
 import "server-only";
 import { TRAINER_PERMISSIONS } from "@/lib/permissions";
-import { and, count, desc, eq, gte, inArray, like, or, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, like, ne, or, type SQL } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { escalateLabel, sessionLabel } from "@/lib/org-settings";
 import { formatDateTime, formatDay, formatTime, istYmd } from "@/lib/time";
@@ -11,10 +11,9 @@ import { describeAudit } from "@/server/staff";
 type Tone = "brand" | "info" | "warning" | "success" | "neutral" | "error";
 export const AUDIT_KINDS = {
   programs: { label: "Programs", tone: "brand", prefixes: ["program.", "resource."] },
-  people: { label: "People and roles", tone: "info", prefixes: ["user.", "department.", "team.", "trainer.", "role."] },
+  people: { label: "People and roles", tone: "info", prefixes: ["user.", "department.", "team.", "trainer.", "role.", "auth."] },
   queries: { label: "Queries", tone: "warning", prefixes: ["query."] },
   training: { label: "Training", tone: "success", prefixes: ["batch.", "attendance.", "retraining.", "enrolment.", "assessment.", "announcement."] },
-  signins: { label: "Sign-ins", tone: "neutral", prefixes: ["auth."] },
   system: { label: "Settings and data", tone: "error", prefixes: ["settings.", "data.", "report_schedule.", "jobs."] },
 } as const satisfies Record<string, { label: string; tone: Tone; prefixes: readonly string[] }>;
 export type AuditKind = keyof typeof AUDIT_KINDS;
@@ -26,9 +25,12 @@ export type AuditPeriod = keyof typeof AUDIT_PERIODS;
 export const asAuditPeriod = (p: string | undefined): AuditPeriod => (p && p in AUDIT_PERIODS ? (p as AuditPeriod) : "30d");
 const PERIOD_DAYS: Record<AuditPeriod, number | null> = { "7d": 7, "30d": 30, "90d": 90, all: null };
 
+/** Sign-ins are still recorded (Settings counts them), but the log and its export leave them out. */
+export const SHOWN_IN_LOG = ne(s.auditEvents.action, "auth.sign_in");
+
 function where(kind: AuditKind | null, period: AuditPeriod, now: Date): SQL | undefined {
   const days = PERIOD_DAYS[period];
-  const conds: (SQL | undefined)[] = [];
+  const conds: (SQL | undefined)[] = [SHOWN_IN_LOG];
   if (days) conds.push(gte(s.auditEvents.createdAt, new Date(now.getTime() - days * 86_400_000)));
   if (kind) conds.push(or(...AUDIT_KINDS[kind].prefixes.map((p) => like(s.auditEvents.action, `${p}%`))));
   return and(...conds);

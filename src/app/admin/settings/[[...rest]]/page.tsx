@@ -197,7 +197,7 @@ async function DataAndAccess() {
               <SettingRow title="Training records" body="Scores, progress, submissions and remarks for every trainee.">
                 <Badge tone="success">Kept long-term</Badge>
               </SettingRow>
-              <SettingRow title="Audit log" body="Every admin and trainer change, and every sign-in. Nobody can edit or delete it, admins included.">
+              <SettingRow title="Audit log" body="Every admin and trainer change. Nobody can edit or delete it, admins included.">
                 <Badge tone="success">Kept long-term</Badge>
               </SettingRow>
               <SettingRow title="Query threads" body="Questions, replies and attachments.">
