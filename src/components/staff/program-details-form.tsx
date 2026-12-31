@@ -223,6 +223,13 @@ export function ProgramDetailsForm({
                 <legend className="mb-3 text-body text-tertiary">Tick everyone who should be able to edit this program and submit it for approval. You choose who runs each batch when you create it.</legend>
                 <TrainerPicker options={trainers.options} value={trainerIds} onChange={setTrainerIds} locked={trainers.ownerId ? { id: trainers.ownerId, label: "Owner" } : undefined} />
               </fieldset>
+              <p className="mt-3 text-caption text-tertiary">
+                Can&apos;t find someone? Only people with the Trainer role show here. Invite them or change their role in{" "}
+                <a href="/admin/users" className="font-semibold text-brand-600 hover:underline">
+                  Users and roles
+                </a>
+                .
+              </p>
             </Card>
           )}
         </div>

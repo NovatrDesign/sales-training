@@ -1,6 +1,7 @@
 "use client";
 
 import { AlertTriangle, Archive, Check, ClipboardCheck, RotateCcw, UserPlus, X } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Avatar } from "@/components/ui/avatar";
@@ -70,6 +71,15 @@ export function ProgramTrainers({ programId, trainers, options }: { programId: s
         <Button variant="secondary" icon={<UserPlus className="size-4" aria-hidden />} className="self-start" onClick={() => (setPicked([]), setError(null), setOpen(true))}>
           Add trainers
         </Button>
+      )}
+      {!free.length && (
+        <p className="rounded-lg bg-inset px-3 py-2.5 text-caption text-secondary">
+          {options.length ? "Everyone with the Trainer role is already here." : "Nobody has the Trainer role yet."} To add someone else, invite them as a trainer or change their role in{" "}
+          <Link href="/admin/users" className="font-semibold text-brand-600 hover:underline">
+            Users and roles
+          </Link>
+          .
+        </p>
       )}
       <Modal
         open={open}
